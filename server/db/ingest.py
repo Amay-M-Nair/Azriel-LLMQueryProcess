@@ -1,0 +1,250 @@
+"""Load filings into Neon: fetch -> parse -> chunk -> embed -> upsert (ROADMAP 2.4).
+
+    python -m db.ingest --snapshot                 # the 72 pinned filings, into DATABASE_URL
+    python -m db.ingest --ticker AAPL --latest     # one company's newest filings
+    python -m db.ingest --status                   # what is in the database, change nothing
+    ... --test                                     # the Neon test branch instead
+
+Every step but the last is the FAISS index's own (`ingestion.filings`): the
+same HTML-to-text loader, the same chunker, the same embedder, the same chunk
+names and metadata, filings in the same order. So Postgres holds exactly the
+chunks the baseline was measured on, with row ids in FAISS's order, which is
+what the parity check (2.6) compares.
+
+Each filing is written in one transaction - its row, then its chunks by binary
+COPY, so the vectors arrive as exact float32 - and a failure leaves none of it
+behind. A filing already stored with the same SHA-256 is skipped, so a rerun
+inserts nothing; one whose file changed is replaced. The schema migrations run
+first, so a fresh Neon branch needs nothing else.
+
+Lives in db/ rather than ingestion/ so the baseline is not marked stale before
+2.6 (see NEO.md, 2.2).
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Iterable, Sequence
+
+import numpy as np
+import psycopg
+
+from ingestion.chunker import Chunk, chunk_pages
+from ingestion.filings import load_filing_text, source_name
+from utils import logs
+
+log = logs.get(__name__)
+
+COPY_CHUNKS = (
+    "COPY chunks (chunk_id, accession, ticker, cik, form, fiscal_year, fiscal_period, section, kind,"
+    " page, start_char, end_char, start_word, end_word, words, text, embedding) FROM STDIN WITH (FORMAT BINARY)"
+)
+COPY_TYPES = ["text", "text", "text", "text", "text", "int4", "text", "text", "text",
+              "int4", "int4", "int4", "int4", "int4", "int4", "text", "vector"]
+
+
+@dataclass(frozen=True)
+class Source:
+    """One filing to ingest: its snapshot-shaped record and its file on disk."""
+
+    record: dict      # ticker, cik, company, form, accession, filing_date, report_date,
+    path: Path        # primary_document, fiscal_year_end, fiscal_year, fiscal_period, sha256
+
+
+@dataclass
+class IngestReport:
+    inserted: list[str] = field(default_factory=list)
+    replaced: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)      # already stored with the same hash
+    chunks: int = 0
+    seconds: float = 0.0
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.inserted or self.replaced)
+
+
+def snapshot_sources(snapshot: dict, cache_dir: Path | None = None) -> list[Source]:
+    """The pinned filings in the order the FAISS index added them: company by
+    company, in `snapshot["companies"]` order, each company's filings in
+    snapshot order."""
+    from evaluation import snapshot as snap
+
+    paths = dict(zip((f["accession"] for f in snapshot["filings"]), snap.paths(snapshot, cache_dir)))
+    return [Source(f, paths[f["accession"]])
+            for ticker in snapshot["companies"]
+            for f in snapshot["filings"] if f["ticker"] == ticker]
+
+
+def chunks_of(source: Source) -> list[Chunk]:
+    """The filing's chunks, exactly as `ingestion.filings.index_snapshot` makes them."""
+    r = source.record
+    text = load_filing_text(source.path, r["sha256"])      # refuses a file that is not the pinned one
+    chunks = chunk_pages([(1, text)], source=source_name(r))
+    for chunk in chunks:
+        chunk.ticker, chunk.accession, chunk.form = r["ticker"], r["accession"], r["form"]
+        chunk.fiscal_year, chunk.fiscal_period = r["fiscal_year"], r["fiscal_period"]
+    return chunks
+
+
+def stored(conn: psycopg.Connection) -> dict[str, str]:
+    """accession -> sha256 of every filing in the database."""
+    return dict(conn.execute("SELECT accession, sha256 FROM filings").fetchall())
+
+
+def write(conn: psycopg.Connection, source: Source, chunks: Sequence[Chunk], vectors: np.ndarray,
+          replace: bool) -> None:
+    """The filing and its chunks, in one transaction."""
+    r = source.record
+    if len(vectors) != len(chunks):
+        raise ValueError(f"{len(vectors)} vectors for {len(chunks)} chunks")
+    with conn.transaction():
+        if replace:
+            conn.execute("DELETE FROM filings WHERE accession = %s", (r["accession"],))   # chunks cascade
+        conn.execute(
+            "INSERT INTO filings (accession, cik, ticker, company, form, fiscal_year, fiscal_period,"
+            " fiscal_year_end, period_end, filed, primary_document, sha256)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (r["accession"], r["cik"], r["ticker"], r["company"], r["form"], r["fiscal_year"],
+             r["fiscal_period"], r.get("fiscal_year_end") or None, r.get("report_date") or None,
+             r["filing_date"], r["primary_document"], r["sha256"]),
+        )
+        with conn.cursor() as cur, cur.copy(COPY_CHUNKS) as copy:
+            copy.set_types(COPY_TYPES)
+            for chunk, vector in zip(chunks, vectors):
+                copy.write_row((
+                    chunk.chunk_id, chunk.accession, chunk.ticker, r["cik"], chunk.form, chunk.fiscal_year,
+                    chunk.fiscal_period, None, "text", chunk.page, chunk.start_char, chunk.end_char,
+                    chunk.start_word, chunk.end_word, len(chunk.text.split()), chunk.text,
+                    np.ascontiguousarray(vector, dtype=np.float32),
+                ))
+
+
+def ingest(conn: psycopg.Connection, sources: Iterable[Source],
+           embed: Callable[[list[str]], np.ndarray] | None = None,
+           on_progress: Callable[[str], None] | None = None) -> IngestReport:
+    """Store each source not already stored with the same hash.
+
+    `conn` needs pgvector's types registered and the schema migrated. It is
+    switched to autocommit so each filing's transaction commits on its own:
+    an interrupted run keeps every filing it finished, and a rerun resumes.
+    """
+    if embed is None:
+        from ingestion import embedder
+
+        embed = embedder.embed
+    say = on_progress or (lambda _message: None)
+    if not conn.autocommit:
+        conn.commit()
+        conn.autocommit = True
+    report, started = IngestReport(), time.monotonic()
+    have = stored(conn)
+    for source in sources:
+        r = source.record
+        name = source_name(r)
+        if have.get(r["accession"]) == r["sha256"]:
+            report.skipped.append(name)
+            continue
+        say(f"reading {name}")
+        chunks = chunks_of(source)
+        say(f"embedding {len(chunks)} chunks of {name}")
+        vectors = embed([c.text for c in chunks])
+        replace = r["accession"] in have
+        write(conn, source, chunks, vectors, replace)
+        have[r["accession"]] = r["sha256"]
+        (report.replaced if replace else report.inserted).append(name)
+        report.chunks += len(chunks)
+        log.info("%s %s: %d chunks", "replaced" if replace else "stored", name, len(chunks))
+    report.seconds = time.monotonic() - started
+    return report
+
+
+# --- One company's newest filings ------------------------------------------------
+
+def newest_after(listed: Sequence, newest_stored: str | None) -> list:
+    """Of EDGAR's listing (newest first), the filings to add: those filed after
+    the newest one already stored for the company. With none stored, its latest
+    10-K and everything filed since - one fiscal year to start from."""
+    if newest_stored is not None:
+        return [f for f in listed if f.filing_date > newest_stored]
+    tenk = next((f for f in listed if f.form == "10-K"), None)
+    return [f for f in listed if tenk is not None and f.filing_date >= tenk.filing_date]
+
+
+def latest_sources(conn: psycopg.Connection, ticker: str, client=None) -> list[Source]:
+    """Download (or reuse from the cache) the company's filings newer than what
+    the database holds, oldest first, so they are stored in filing order."""
+    from ingestion import edgar
+
+    ticker = edgar.normalise_ticker(ticker)
+    newest = conn.execute("SELECT max(filed)::text FROM filings WHERE ticker = %s", (ticker,)).fetchone()[0]
+    with (client or edgar.EdgarClient()) as edgar_client:
+        wanted = newest_after(edgar_client.list_filings(ticker), newest)
+        downloads = [edgar_client.download(f) for f in reversed(wanted)]
+    return [Source(d.record(), d.path) for d in downloads]
+
+
+# --- CLI -------------------------------------------------------------------------
+
+def status(conn: psycopg.Connection) -> str:
+    filings, chunks = conn.execute("SELECT (SELECT count(*) FROM filings), (SELECT count(*) FROM chunks)").fetchone()
+    by_company = conn.execute(
+        "SELECT ticker, count(*), min(fiscal_year), max(fiscal_year) FROM filings GROUP BY ticker ORDER BY ticker"
+    ).fetchall()
+    sizes = conn.execute(
+        "SELECT pg_total_relation_size('chunks'), pg_total_relation_size('filings'), pg_database_size(current_database())"
+    ).fetchone()
+    lines = [f"{filings} filings, {chunks} chunks; chunks table {sizes[0] / 1e6:.1f} MB,"
+             f" filings {sizes[1] / 1e6:.2f} MB, whole database {sizes[2] / 1e6:.1f} MB"]
+    lines += [f"  {t}: {n} filings, fiscal {lo}-{hi}" for t, n, lo, hi in by_company]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    from pgvector.psycopg import register_vector
+
+    from db import connection, migrate
+    from evaluation import snapshot as snap
+
+    parser = argparse.ArgumentParser(prog="python -m db.ingest", description=__doc__.split("\n\n")[0])
+    what = parser.add_mutually_exclusive_group(required=True)
+    what.add_argument("--snapshot", action="store_true", help="the pinned snapshot's filings")
+    what.add_argument("--ticker", help="one company (with --latest)")
+    what.add_argument("--status", action="store_true", help="report what is stored, change nothing")
+    parser.add_argument("--latest", action="store_true", help="with --ticker: its filings newer than those stored")
+    parser.add_argument("--test", action="store_true", help="the Neon test branch (TEST_DATABASE_URL)")
+    args = parser.parse_args(argv)
+    if args.ticker and not args.latest:
+        parser.error("--ticker needs --latest")
+
+    variable = connection.TEST if args.test else connection.LIVE
+    try:
+        with connection.connect(variable, register_vector=False) as conn:
+            applied = migrate.migrate(conn)
+            if applied:
+                print(f"{variable}: applied {', '.join(applied)}")
+            register_vector(conn)
+            if args.status:
+                print(status(conn))
+                return 0
+            if args.snapshot:
+                sources = snapshot_sources(snap.load())
+            else:
+                sources = latest_sources(conn, args.ticker)
+                print(f"{args.ticker.upper()}: {len(sources)} filing(s) newer than what is stored")
+            report = ingest(conn, sources, on_progress=lambda m: print(m, flush=True))
+            print(f"{variable}: {len(report.inserted)} inserted, {len(report.replaced)} replaced, "
+                  f"{len(report.skipped)} already stored; {report.chunks} chunks in {report.seconds:.0f}s")
+            print(status(conn))
+    except (migrate.MigrationError, connection.DatabaseNotConfigured, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

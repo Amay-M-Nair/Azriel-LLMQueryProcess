@@ -85,6 +85,34 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
   - **Version risk.** `lakebase_text` is 0.1.3, and Neon has just retired `pg_search`. If it is adopted, keep `CompactBM25` in the code as the fallback until it has proved itself.
 - **Storage:** the tsvector column and index at full size are estimated at ~30–40 MB of Neon's 1 GB. Measured when the row runs.
 
+### 2.4 — The snapshot in Neon (2026-11-28)
+- **CLI:** `python -m db.ingest --snapshot | --ticker X --latest | --status [--test]` (`server/db/ingest.py`). It lives in `db/` rather than `ingestion/` (as the roadmap names it), for the same reason as 2.2: so the baseline isn't marked stale before 2.6. It runs the migrations first.
+- **The same pipeline as the FAISS index:** the same loader, chunker, embedder, chunk names and metadata, and filings in the same order (company by company in `snapshot["companies"]` order). Only the last step is new.
+  - Each filing goes in one transaction: its row, then its chunks by **binary COPY**, so the vectors arrive as exact float32.
+  - A filing stored with the same SHA-256 is skipped, and one whose file changed is replaced, its old chunks removed with it.
+- **`--ticker X --latest`** takes what EDGAR lists for the company that was filed after its newest stored filing. A company with nothing stored starts from its latest 10-K. Files come through the 1.1 cache. 2.7 builds on it.
+- **The real load:** 72 filings, 31,119 chunks, **1,173 s**, into the `production` branch (migrations 001 and 002 applied on the way).
+  - **Rerun: "0 inserted, 0 replaced, 72 already stored"**, in 11 s. That meets the *done when*.
+  - **Size:** the chunks table is **82.6 MB** (29.6 MB of table rows, the rest TOAST and indexes), filings 0.1 MB, the whole database **91.3 MB** of the free 1 GB. That matches the ~100 MB estimate.
+- **Neon equals FAISS** (all 31,119 read back and compared):
+  - Every vector is **bit-identical**.
+  - Every `Chunk` is equal, in the same order, and row ids follow FAISS's positions (1..31,119, no gaps).
+  - `sources` and `total_words` (4,115,320) are equal.
+  - The real embedder reproduces the index exactly, so nothing had to be copied from FAISS.
+- **But scores are not bit-identical, and so parity cannot be bit-exact (found here, matters for 2.6):**
+  - pgvector's `<#>` and FAISS add up the 384 products in a different order. On the same float32 vectors, cosines differ by up to **3.6e-7**.
+  - On the first 10 golden questions, the 50-chunk candidate pool held the same chunks every time. **9 of 10 had the identical full hybrid top 5.** In the tenth, two chunks were 1.2e-7 apart (0.38551608 vs 0.38551620), effectively a tie, and the engines ordered them differently.
+  - **Parity at 2.6 therefore means:** the same candidate pools; rankings that differ only where scores are within 1e-6 of each other; and metrics equal at the Results table's precision, with the paired difference reported. The report counts the questions whose retrieved lists differ, and says why each one does.
+  - Recomputing cosines in Python would not help: FAISS's own summation order (its SIMD kernels) is what the baseline used, and it can't be reproduced exactly outside FAISS.
+- **Timings from this machine (India → Neon in Ohio):**
+  - Round trip ~0.3–0.6 s. **Download ~0.13 MB/s.** Uploads were fine, which is why the ingest was quick.
+  - Reading all chunks and vectors back took 918 s. **Loading the keyword index from Neon (35 MB of text) took 271 s.**
+  - The exact scan takes **113 ms** inside Postgres (free compute, 31k rows, no index).
+  - A whole hybrid search takes 0.65 s wall time from here (3 round trips).
+  - A server next to the database (a deployment near Ohio) would load the keyword index in seconds.
+  - **For evaluation runs from this machine** (2.6 onward), a local cache of the keyword index, rebuilt when the chunks change, would save ~4.5 minutes per run. Decide at 2.6.
+- **Tests:** `tests/test_db_ingest.py` (8) uses made-up filings through the real loader and chunker, with a stand-in embedder: what lands in each column, ingest order, a rerun inserting nothing, a changed file replacing its filing, a failure leaving no half-written filing (and a rerun resuming), a wrong file refused by its hash, and how sources are chosen. `pytest` ticked 2.4.
+
 ### 2.3 — Keyword search that fits (2026-11-28)
 - **Today's BM25 does not fit:** over the snapshot's 31,119 chunks, `vectorstore/keyword.BM25` holds **331 MB** and peaks at **+399 MB**, against 0.7's ~75 MB of headroom. The cause is storage, not data: 2.0 million postings, each kept as a Python tuple.
 - **`CompactBM25` (`server/db/keyword.py`)** keeps the same postings in flat numpy arrays (compressed sparse rows by term). Measured by `python -m tools.bm25_memory`, each version in a fresh process (`evaluation/results/bm25_memory.json`):
