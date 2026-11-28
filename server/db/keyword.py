@@ -10,20 +10,29 @@ a time. `tests/test_db_keyword.py` checks the equality on the real chunks.
 
 `KeywordIndex` puts database ids on it, and `KeywordIndex.load` builds it from
 Postgres at startup, reading chunks in batches so all their text is never in
-memory at once.
+memory at once. `KeywordIndex.cached` keeps a copy on disk and rebuilds it only
+when the chunks change: from far away, downloading 31k texts takes minutes.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 from array import array
 from collections import Counter
+from pathlib import Path
 from typing import Iterable, Iterator, Sequence
 
 import numpy as np
 import psycopg
 
+from utils import logs
 from vectorstore.keyword import B, K1, tokenize
+
+log = logs.get(__name__)
+
+CACHE_FORMAT = 1   # bump when the arrays saved by KeywordIndex.save change
 
 
 def _view(values: array, dtype) -> np.ndarray:
@@ -183,3 +192,67 @@ class KeywordIndex:
 
     def nbytes(self) -> int:
         return self.bm25.nbytes() + self._order.nbytes + self._sorted.nbytes
+
+    # --- A copy on disk, so a start-up need not download every chunk ----------
+
+    def save(self, path: Path, fingerprint: dict) -> None:
+        """The index's arrays and the fingerprint of the chunks it was built from."""
+        b = self.bm25
+        words = "\n".join(sorted(b.vocabulary, key=b.vocabulary.__getitem__)).encode("utf-8")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp.npz")
+        np.savez(tmp, docs=b.docs, freqs=b.freqs, starts=b.starts, idf=b.idf, lengths=b.lengths,
+                 avg_length=np.float64(b.avg_length), order=self._order, sorted_ids=self._sorted,
+                 words=np.frombuffer(words, dtype=np.uint8),
+                 fingerprint=np.frombuffer(json.dumps(fingerprint, sort_keys=True).encode(), dtype=np.uint8))
+        tmp.replace(path)     # never a half-written cache
+
+    @classmethod
+    def from_file(cls, path: Path) -> tuple[KeywordIndex, dict]:
+        with np.load(path) as f:
+            b = CompactBM25.__new__(CompactBM25)
+            b.docs, b.freqs, b.starts, b.idf, b.lengths = f["docs"], f["freqs"], f["starts"], f["idf"], f["lengths"]
+            b.avg_length = float(f["avg_length"])
+            b.count = len(b.lengths)
+            words = f["words"].tobytes().decode("utf-8")
+            b.vocabulary = {w: n for n, w in enumerate(words.split("\n"))} if words else {}
+            index = cls.__new__(cls)
+            index.bm25, index._order, index._sorted = b, f["order"], f["sorted_ids"]
+            fingerprint = json.loads(f["fingerprint"].tobytes().decode())
+        return index, fingerprint
+
+    @classmethod
+    def cached(cls, conn: psycopg.Connection, scope=None, cache_dir: Path | None = None) -> tuple[KeywordIndex, bool]:
+        """The index from the disk cache when it still matches the database's
+        chunks, otherwise built from Postgres and cached. Returns (index, came
+        from the cache). One cheap query decides; the texts are only
+        downloaded when the chunks changed."""
+        from utils import config
+
+        current = fingerprint(conn, scope)
+        name = hashlib.sha256(json.dumps({k: current[k] for k in ("database", "scope")}, sort_keys=True)
+                              .encode()).hexdigest()[:16]
+        path = Path(cache_dir or config.KEYWORD_CACHE_DIR) / f"{name}.npz"
+        if path.exists():
+            try:
+                index, saved = cls.from_file(path)
+                if saved == current:
+                    return index, True
+            except (OSError, ValueError, KeyError) as error:
+                log.warning("keyword cache %s unreadable (%s); rebuilding", path.name, error)
+        index = cls.load(conn, scope)
+        index.save(path, current)
+        return index, False
+
+
+def fingerprint(conn: psycopg.Connection, scope=None) -> dict:
+    """What the keyword index depends on: which database, which chunks.
+    Ingest only inserts and deletes whole filings, so count, highest id and
+    total words change whenever the chunks do."""
+    from db.store import where
+
+    clause, params = where(scope)
+    count, top, words = conn.execute(
+        f"SELECT count(*), coalesce(max(id), 0), coalesce(sum(words), 0) FROM chunks{clause}", params).fetchone()
+    return {"format": CACHE_FORMAT, "database": f"{conn.info.host}/{conn.info.dbname}",
+            "scope": [clause, [list(p) for p in params]], "count": count, "max_id": top, "words": int(words)}

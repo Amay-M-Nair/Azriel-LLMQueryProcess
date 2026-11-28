@@ -71,10 +71,11 @@ openai==3.3.0
 # Postgres install is needed on Windows or on Render.
 psycopg[binary]==3.3.9
 pgvector==0.5.1           # numpy <-> vector(384) adapters for psycopg
+psycopg-pool==3.3.3       # the API's connection pool (2.5)
 
 # --- Service (Phase 2) -----------------------------------------------------
 fastapi==0.165.0
-uvicorn==0.54.0
+uvicorn==0.55.0           # newest; taken in 2.5, which serves the API with it
 
 # --- Development -----------------------------------------------------------
 pytest==9.2.0

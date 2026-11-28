@@ -85,6 +85,37 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
   - **Version risk.** `lakebase_text` is 0.1.3, and Neon has just retired `pg_search`. If it is adopted, keep `CompactBM25` in the code as the fallback until it has proved itself.
 - **Storage:** the tsvector column and index at full size are estimated at ~30–40 MB of Neon's 1 GB. Measured when the row runs.
 
+### 2.5 — The API (2026-11-28)
+- **Versions:** fastapi 0.165.0 (newest), **uvicorn 0.54.0 → 0.55.0** (newest; taken here since this step serves with it), **psycopg-pool 3.3.3** (new: the connection pool). httpx 0.29.0 exists but is held at 0.28.1: EDGAR fetching uses it, and this step doesn't touch that code. `pip check` is clean.
+- **Where:** `server/api/` (`app.py`, `events.py`, `limits.py`, `services.py`). It calls `query_processor.process` and its answer stream **unchanged**, so nothing in `backend/` moved and the baseline is not stale. Run it with `uvicorn api.app:app` from `server/`; the port comes from `$PORT` when hosted.
+- **Endpoints:**
+  - `POST /ask` answers as NDJSON events: `stage` (live progress), `route`, `sources` (numbered as the answer cites them), `token`…, then `done` (timings, tokens, cost, calls). A failure ends with `error` instead of `done`. `message` replaces the tokens when there is nothing to answer.
+  - `GET /filings` lists the stored filings, for the React filter.
+  - `GET /health` never touches Neon, so it never wakes the compute; `?deep=1` does.
+- **The request:** `question` (≤1,000 characters), `history` (≤4 `{question, answer}` turns), and optional `filters` (tickers, forms, fiscal years, fiscal periods). Filters narrow the search through the store's scope, with no pipeline change. 4.3 will read them from the question.
+- **Guards:**
+  - CORS for `ALLOWED_ORIGINS` only (default: the Vite dev server).
+  - A per-IP limit of 10 a minute and 100 a day, held in memory. `X-Forwarded-For` is trusted only with `TRUST_FORWARDED_FOR=1`, behind a real proxy.
+  - Bodies are capped at 8 KB. Invalid requests get 422, oversized ones 413, rate-limited ones 429 with `Retry-After`.
+  - Unexpected errors reach the client as one generic sentence; the details go to the log.
+- **Shared between requests (`Services`):**
+  - A connection pool (0–4 connections, idle ones closed after 60 s so Neon can still scale to zero).
+  - The keyword index, rechecked every 5 minutes against the chunks' fingerprint and rebuilt if an ingest changed them.
+  - The provider, and the embedder warmed at start.
+- **Keyword index disk cache** (`KeywordIndex.cached`, `data/keyword_cache/`):
+  - The compact arrays saved as one 17 MB `.npz`, keyed by database and scope, and valid while the chunks' fingerprint (count, highest id, total words) matches.
+  - From this machine, the first build took **134 s** and a cached start **7 s**, most of it connecting to Neon. Inside the running server it loaded in **0.5 s**.
+  - The 2.6 evaluation can use the same cache.
+- **Checked live** against Neon production and Groq:
+  - The server was ready in ~12 s. `/health?deep=1` saw 31,119 chunks.
+  - `POST /ask` "What were Apple's total net sales in fiscal 2026?" (filtered to AAPL, 2026) streamed 3 stages, the route, 5 sources (all Apple FY2026 filings), 23 token events and `done` in **3.7 s** (classify 1.2 s, retrieve 1.2 s, answer 1.3 s). It cost $0.00035 at paid-tier prices.
+  - **The answer:** "$478,834 million", citing the FY2026 10-K. That is the golden reference exactly.
+  - **For the frontend:** gpt-oss wrote the citation as `【2】` rather than `[2]`. The UI (9.2), or Phase 3's structured answers, must accept both.
+- **Tests:** `tests/test_api.py` (13) runs the real app and pipeline on two made-up filings in a throwaway schema on the test branch, with a stand-in model and embedder. It covers the event order and contents, filters, history reaching the rewriter, a failing answer and an unexpected failure, size and validation refusals, the rate limit (including its windows), CORS, `/health` not touching the database, `/filings`, and the disk cache (reused, then rebuilt when the chunks change, and in the running service).
+  - **Bug the tests caught:** a filter value refused by its validator made pydantic's error details unserialisable, so the client got a 500 instead of a 422. The context is now left out.
+  - `pytest` ticked 2.5.
+- **Owner's question on two Groq accounts (2026-11-28):** not built. Using a second free account to raise one project's quota works around Groq's rate limits. The routes recorded instead: visitors' own keys (9.5), the paid Developer tier if traffic warrants it, and spending fewer tokens.
+
 ### 2.4 — The snapshot in Neon (2026-11-28)
 - **CLI:** `python -m db.ingest --snapshot | --ticker X --latest | --status [--test]` (`server/db/ingest.py`). It lives in `db/` rather than `ingestion/` (as the roadmap names it), for the same reason as 2.2: so the baseline isn't marked stale before 2.6. It runs the migrations first.
 - **The same pipeline as the FAISS index:** the same loader, chunker, embedder, chunk names and metadata, and filings in the same order (company by company in `snapshot["companies"]` order). Only the last step is new.

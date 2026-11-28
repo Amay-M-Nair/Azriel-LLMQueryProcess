@@ -1,5 +1,6 @@
 """Every tunable number in the project, in one place."""
 
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -117,6 +118,9 @@ FILINGS_DIR = DATA_DIR / "filings"
 # The evaluation's FAISS index of the pinned snapshot, one folder per
 # snapshot version: data/snapshot_index/v1/ (ROADMAP 1.3).
 SNAPSHOT_INDEX_DIR = DATA_DIR / "snapshot_index"
+# The keyword index built from Postgres, cached on disk and rebuilt only when
+# the chunks change (db/keyword.py, ROADMAP 2.5).
+KEYWORD_CACHE_DIR = DATA_DIR / "keyword_cache"
 
 # The SEC's fair-access policy allows at most 10 requests per second per
 # client, and answers a client that goes faster with a 403 lockout rather
@@ -149,6 +153,23 @@ JUDGE_CONCURRENCY = 8           # grades in flight at once; a throttled one back
 JUDGE_CACHE_DIR = DATA_DIR / "judge_cache"
 ANSWER_CACHE_DIR = DATA_DIR / "answer_cache"
 
+
+# --- The API (ROADMAP 2.5) --------------------------------------------------
+# Browsers may call the API only from these origins. Comma-separated in the
+# environment variable; the default is the Vite dev server (Phase 9).
+API_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get(
+    "ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
+API_RATE_PER_MINUTE = 10       # questions per visitor (IP address)
+API_RATE_PER_DAY = 100
+API_MAX_BODY_BYTES = 8_192     # a question, a few turns of history and filters fit in far less
+API_MAX_QUESTION_CHARS = 1_000
+API_MAX_HISTORY_TURNS = 4      # turns kept for follow-ups; HISTORY_TURNS is what the prompt uses
+API_MAX_HISTORY_CHARS = 4_000  # per turn
+# Behind a proxy (Cloud Run, Render) the client's address is in
+# X-Forwarded-For. Only trust that header when such a proxy is in front:
+# otherwise anyone can claim any address and dodge the rate limit.
+API_TRUST_FORWARDED_FOR = os.environ.get("TRUST_FORWARDED_FOR", "") == "1"
+API_KEYWORD_RECHECK_SECONDS = 300   # how often to check whether the chunks changed
 
 # --- Logging ---------------------------------------------------------------
 # Where the detail goes when the user gets a sentence. Set LOG_FILE to None to

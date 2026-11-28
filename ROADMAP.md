@@ -32,7 +32,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 |---|---|---|
 | 0 Foundations | 7/7 | complete |
 | 1 Data and baseline | 9/9 | complete |
-| 2 Database and API | 4/7 | 2.5 FastAPI service |
+| 2 Database and API | 5/7 | 2.6 Parity check |
 | 3 Structured outputs | 0/3 | 3.1 Schemas |
 | 4 Parsing and hybrid retrieval | 0/6 | 4.1 Layout-aware 10-K and 10-Q parsing |
 | 5 Reranking, expansion, refusal | 0/5 | 5.1 Cross-encoder reranker |
@@ -210,7 +210,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
   - `python -m ingestion.ingest --snapshot`: fetch → parse → chunk → embed → upsert, deduplicated by hash.
   - `--ticker X --latest` ingests one company's newest filings the same way.
   - *Done when:* a rerun inserts nothing.
-- [ ] **2.5 FastAPI service**
+- [x] **2.5 FastAPI service**
   - Endpoints: `POST /ask` (NDJSON stream), `GET /filings`, `GET /health`.
   - CORS, per-IP rate limit, request size cap.
   - *Done when:* API tests pass and `/ask` streams locally.
