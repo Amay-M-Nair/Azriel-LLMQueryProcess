@@ -257,19 +257,26 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--order", type=int, default=0, help="the row's position in the Results table")
     parser.add_argument("--answers-only", action="store_true", help="generate answers and stop")
     parser.add_argument("--no-judge", action="store_true", help="write the row without RAGAS")
+    parser.add_argument("--keyword", choices=answers.KEYWORD_ENGINES, default=config.KEYWORD_ENGINE,
+                        help="the keyword half of hybrid search (NEO, 2.6)")
     args = parser.parse_args(argv)
     logs.setup()
+    snapshot = snap.load()
+    with answers.open_store(snapshot, args.keyword) as store:
+        return run(args, snapshot, store)
+
+
+def run(args, snapshot: dict, store) -> int:
     # Every answer from its stage's own model. In the app a busy model falls back
     # to the next; here that would make the score depend on rate-limit timing
     # (it did: one baseline answer came from 20b), so a busy model is waited out.
     config.GROQ_FALLBACK_MODELS = []
 
-    snapshot = snap.load()
     cases = golden.load(golden.GOLDEN)
-    store = answers.load_store(snapshot)
-    answer_set = answers.fingerprint(snapshot)
+    answer_set = answers.fingerprint(store, snapshot)
     answer_dir = config.ANSWER_CACHE_DIR / answer_set
-    print(f"{len(cases)} cases, snapshot v{snapshot['version']}, answers {answer_set}", flush=True)
+    print(f"{len(cases)} cases, snapshot v{snapshot['version']}, {len(store)} chunks in Neon "
+          f"({args.keyword} keywords), answers {answer_set}", flush=True)
 
     warm_up(store)
     started = time.monotonic()

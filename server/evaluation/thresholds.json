@@ -1,6 +1,6 @@
 {
-  "result": "baseline",
-  "configuration": "Baseline (current pipeline)",
+  "result": "postgres_lakebase",
+  "configuration": "Baseline (FAISS, 1.8)",
   "snapshot": "v1",
   "set_from": {
     "date": "2026-11-26",

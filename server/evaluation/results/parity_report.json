@@ -1,0 +1,1006 @@
+{
+  "cases": 89,
+  "faiss_reproduces_baseline": true,
+  "baseline_top5_mismatch": [],
+  "near_tie": 1e-06,
+  "reconnects": [],
+  "parity": {
+    "lists_differ": 7,
+    "lists_differ_by_k": {
+      "5": 5,
+      "10": 7
+    },
+    "paired_vs_faiss": {
+      "all": {
+        "recall_at_5": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "recall_at_10": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "mrr": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "ndcg_at_10": {
+          "value": -0.0001670030598917378,
+          "ci": [
+            -0.0005010091796752134,
+            0.0
+          ]
+        }
+      },
+      "table_lookup": {
+        "n": 22,
+        "recall_at_5": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "recall_at_10": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "mrr": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "ndcg_at_10": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "pools_differ": [
+      {
+        "case": "jpm-cet1-fy2025",
+        "k": 10,
+        "only_faiss": [
+          13182
+        ],
+        "only_postgres": [
+          11136
+        ],
+        "duplicates": true
+      },
+      {
+        "case": "jpm-employees-fy2025",
+        "k": 5,
+        "only_faiss": [
+          13610
+        ],
+        "only_postgres": [
+          8906
+        ],
+        "duplicates": true
+      },
+      {
+        "case": "jpm-results-summary-fy2025",
+        "k": 5,
+        "only_faiss": [
+          12218
+        ],
+        "only_postgres": [
+          7414
+        ],
+        "duplicates": true
+      },
+      {
+        "case": "cvx-production-fy2025",
+        "k": 5,
+        "only_faiss": [
+          30711
+        ],
+        "only_postgres": [
+          29339
+        ],
+        "duplicates": true
+      },
+      {
+        "case": "cvx-oil-equivalent-definition",
+        "k": 5,
+        "only_faiss": [
+          30850
+        ],
+        "only_postgres": [
+          29469
+        ],
+        "duplicates": true
+      },
+      {
+        "case": "jpm-q3-summary-2025",
+        "k": 5,
+        "only_faiss": [
+          11729,
+          12759
+        ],
+        "only_postgres": [
+          8005,
+          10768
+        ],
+        "duplicates": true
+      }
+    ],
+    "all_explained": true,
+    "swaps_by_reason": {
+      "duplicate": 18
+    },
+    "metrics_equal_exactly": false,
+    "cases_whose_scores_moved": [
+      "aapl-services-definition"
+    ],
+    "metrics_equal_at_table_precision": true,
+    "differences": [
+      {
+        "case": "jpm-employees-fy2025",
+        "k": 5,
+        "swapped": [
+          {
+            "chunks": [
+              7559,
+              6472
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      },
+      {
+        "case": "jpm-employees-fy2025",
+        "k": 10,
+        "swapped": [
+          {
+            "chunks": [
+              7559,
+              6472
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      },
+      {
+        "case": "jpm-results-summary-fy2025",
+        "k": 5,
+        "swapped": [
+          {
+            "chunks": [
+              6472,
+              7559
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      },
+      {
+        "case": "jpm-results-summary-fy2025",
+        "k": 10,
+        "swapped": [
+          {
+            "chunks": [
+              7559,
+              6472
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      },
+      {
+        "case": "jnj-fiscal-year-definition",
+        "k": 10,
+        "swapped": [
+          {
+            "chunks": [
+              23872,
+              22466
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      },
+      {
+        "case": "wmt-associates-fy2026",
+        "k": 10,
+        "swapped": [
+          {
+            "chunks": [
+              24248,
+              24051
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      },
+      {
+        "case": "wmt-comparable-sales-definition",
+        "k": 5,
+        "swapped": [
+          {
+            "chunks": [
+              24342,
+              24139
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          },
+          {
+            "chunks": [
+              24342,
+              23954
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          },
+          {
+            "chunks": [
+              24139,
+              23954
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      },
+      {
+        "case": "wmt-comparable-sales-definition",
+        "k": 10,
+        "swapped": [
+          {
+            "chunks": [
+              24342,
+              24139
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          },
+          {
+            "chunks": [
+              24342,
+              23954
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          },
+          {
+            "chunks": [
+              24139,
+              23954
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          },
+          {
+            "chunks": [
+              25447,
+              25251
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      },
+      {
+        "case": "jpm-q3-summary-2025",
+        "k": 5,
+        "swapped": [
+          {
+            "chunks": [
+              7559,
+              6472
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      },
+      {
+        "case": "jpm-q3-summary-2025",
+        "k": 10,
+        "swapped": [
+          {
+            "chunks": [
+              7559,
+              6472
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      },
+      {
+        "case": "aapl-services-definition",
+        "k": 5,
+        "swapped": [
+          {
+            "chunks": [
+              1493,
+              869
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      },
+      {
+        "case": "aapl-services-definition",
+        "k": 10,
+        "swapped": [
+          {
+            "chunks": [
+              1493,
+              869
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          },
+          {
+            "chunks": [
+              1494,
+              870
+            ],
+            "why": "duplicate",
+            "gap": 0.0
+          }
+        ],
+        "only_in_one": [],
+        "explained": true
+      }
+    ]
+  },
+  "lakebase": {
+    "lists_differ": 79,
+    "lists_differ_by_k": {
+      "5": 55,
+      "10": 79
+    },
+    "paired_vs_faiss": {
+      "all": {
+        "recall_at_5": {
+          "value": 0.006741573033707866,
+          "ci": [
+            0.0,
+            0.017977528089887642
+          ]
+        },
+        "recall_at_10": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "mrr": {
+          "value": 0.004458712323880863,
+          "ci": [
+            0.00020064205457463876,
+            0.010968432316746924
+          ]
+        },
+        "ndcg_at_10": {
+          "value": 0.0015940050210778774,
+          "ci": [
+            0.0,
+            0.003758848375216741
+          ]
+        }
+      },
+      "table_lookup": {
+        "n": 22,
+        "recall_at_5": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "recall_at_10": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "mrr": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        },
+        "ndcg_at_10": {
+          "value": 0.0,
+          "ci": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "differences": [
+      {
+        "case": "aapl-net-income-fy2026",
+        "k": 10
+      },
+      {
+        "case": "aapl-employees-fy2026",
+        "k": 5
+      },
+      {
+        "case": "aapl-employees-fy2026",
+        "k": 10
+      },
+      {
+        "case": "aapl-buybacks-9m-2026",
+        "k": 10
+      },
+      {
+        "case": "aapl-services-growth-fy2026",
+        "k": 10
+      },
+      {
+        "case": "aapl-q4-net-sales-fy2026",
+        "k": 10
+      },
+      {
+        "case": "aapl-buybacks-followup-q3-2026",
+        "k": 5
+      },
+      {
+        "case": "aapl-buybacks-followup-q3-2026",
+        "k": 10
+      },
+      {
+        "case": "aapl-wearables-definition",
+        "k": 5
+      },
+      {
+        "case": "aapl-wearables-definition",
+        "k": 10
+      },
+      {
+        "case": "aapl-fiscal-year-definition",
+        "k": 5
+      },
+      {
+        "case": "aapl-fiscal-year-definition",
+        "k": 10
+      },
+      {
+        "case": "aapl-sales-drivers-fy2026",
+        "k": 5
+      },
+      {
+        "case": "aapl-sales-drivers-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-revenue-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-net-income-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-revenue-q3-2026",
+        "k": 10
+      },
+      {
+        "case": "msft-us-revenue-fy2026",
+        "k": 5
+      },
+      {
+        "case": "msft-us-revenue-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-employees-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-azure-growth-fy2026",
+        "k": 5
+      },
+      {
+        "case": "msft-azure-growth-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-openai-net-income-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-cloud-growth-fy2026",
+        "k": 5
+      },
+      {
+        "case": "msft-cloud-growth-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-cloud-quarters-fy2026",
+        "k": 5
+      },
+      {
+        "case": "msft-cloud-quarters-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-q4-revenue-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-net-income-followup-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-azure-followup-fy2026",
+        "k": 5
+      },
+      {
+        "case": "msft-azure-followup-fy2026",
+        "k": 10
+      },
+      {
+        "case": "msft-cloud-definition",
+        "k": 10
+      },
+      {
+        "case": "msft-intelligent-cloud-summary-fy2026",
+        "k": 5
+      },
+      {
+        "case": "msft-intelligent-cloud-summary-fy2026",
+        "k": 10
+      },
+      {
+        "case": "jpm-net-revenue-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jpm-segment-revenue-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jpm-cet1-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jpm-cet1-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jpm-net-income-q3-2025",
+        "k": 10
+      },
+      {
+        "case": "jpm-employees-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jpm-employees-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jpm-net-income-fy2025-text",
+        "k": 5
+      },
+      {
+        "case": "jpm-net-income-fy2025-text",
+        "k": 10
+      },
+      {
+        "case": "jpm-revenue-followup-fy2024",
+        "k": 5
+      },
+      {
+        "case": "jpm-revenue-followup-fy2024",
+        "k": 10
+      },
+      {
+        "case": "jpm-expense-followup-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jpm-expense-followup-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jpm-overhead-ratio-definition",
+        "k": 10
+      },
+      {
+        "case": "jpm-rotce-definition",
+        "k": 5
+      },
+      {
+        "case": "jpm-rotce-definition",
+        "k": 10
+      },
+      {
+        "case": "jpm-results-summary-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jpm-results-summary-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jpm-net-income-change-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jpm-q4-net-income-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jnj-sales-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-sales-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jnj-darzalex-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jnj-net-earnings-q3-2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-net-earnings-q3-2025",
+        "k": 10
+      },
+      {
+        "case": "jnj-employees-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-employees-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jnj-us-sales-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-us-sales-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jnj-stelara-decline-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-stelara-decline-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jnj-q4-sales-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-q4-sales-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jnj-q3-sales-yoy-2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-q3-sales-yoy-2025",
+        "k": 10
+      },
+      {
+        "case": "jnj-net-earnings-followup-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-net-earnings-followup-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jnj-fiscal-year-definition",
+        "k": 5
+      },
+      {
+        "case": "jnj-fiscal-year-definition",
+        "k": 10
+      },
+      {
+        "case": "jnj-segments-summary-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-segments-summary-fy2025",
+        "k": 10
+      },
+      {
+        "case": "jnj-stelara-share-fy2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-stelara-share-fy2025",
+        "k": 10
+      },
+      {
+        "case": "wmt-revenue-fy2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-revenue-fy2026",
+        "k": 10
+      },
+      {
+        "case": "wmt-net-income-fy2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-net-income-fy2026",
+        "k": 10
+      },
+      {
+        "case": "wmt-net-income-q3-2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-net-income-q3-2026",
+        "k": 10
+      },
+      {
+        "case": "wmt-associates-fy2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-associates-fy2026",
+        "k": 10
+      },
+      {
+        "case": "wmt-sams-club-fy2026",
+        "k": 10
+      },
+      {
+        "case": "wmt-international-share-fy2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-international-share-fy2026",
+        "k": 10
+      },
+      {
+        "case": "wmt-revenue-growth-fy2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-revenue-growth-fy2026",
+        "k": 10
+      },
+      {
+        "case": "wmt-comparable-sales-definition",
+        "k": 5
+      },
+      {
+        "case": "wmt-comparable-sales-definition",
+        "k": 10
+      },
+      {
+        "case": "wmt-segments-summary-fy2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-segments-summary-fy2026",
+        "k": 10
+      },
+      {
+        "case": "wmt-q4-revenue-fy2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-q4-revenue-fy2026",
+        "k": 10
+      },
+      {
+        "case": "cvx-employees-fy2025",
+        "k": 10
+      },
+      {
+        "case": "cvx-production-fy2025",
+        "k": 5
+      },
+      {
+        "case": "cvx-production-fy2025",
+        "k": 10
+      },
+      {
+        "case": "cvx-production-outlook-2026",
+        "k": 5
+      },
+      {
+        "case": "cvx-production-outlook-2026",
+        "k": 10
+      },
+      {
+        "case": "cvx-dividend-fy2025",
+        "k": 5
+      },
+      {
+        "case": "cvx-dividend-fy2025",
+        "k": 10
+      },
+      {
+        "case": "cvx-revenue-followup-fy2025",
+        "k": 10
+      },
+      {
+        "case": "cvx-opec-followup-fy2025",
+        "k": 10
+      },
+      {
+        "case": "cvx-oil-equivalent-definition",
+        "k": 5
+      },
+      {
+        "case": "cvx-oil-equivalent-definition",
+        "k": 10
+      },
+      {
+        "case": "cvx-mboed-definition",
+        "k": 5
+      },
+      {
+        "case": "cvx-mboed-definition",
+        "k": 10
+      },
+      {
+        "case": "cvx-year-summary-fy2025",
+        "k": 5
+      },
+      {
+        "case": "cvx-year-summary-fy2025",
+        "k": 10
+      },
+      {
+        "case": "cvx-revenue-q3-2025",
+        "k": 5
+      },
+      {
+        "case": "cvx-revenue-q3-2025",
+        "k": 10
+      },
+      {
+        "case": "wmt-china-q3-2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-china-q3-2026",
+        "k": 10
+      },
+      {
+        "case": "wmt-us-ecommerce-q3-2026",
+        "k": 10
+      },
+      {
+        "case": "wmt-comp-sales-q3-2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-comp-sales-q3-2026",
+        "k": 10
+      },
+      {
+        "case": "msft-azure-q3-2026",
+        "k": 5
+      },
+      {
+        "case": "msft-azure-q3-2026",
+        "k": 10
+      },
+      {
+        "case": "jnj-nine-month-sales-2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-nine-month-sales-2025",
+        "k": 10
+      },
+      {
+        "case": "wmt-grocery-q3-2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-grocery-q3-2026",
+        "k": 10
+      },
+      {
+        "case": "jpm-q3-summary-2025",
+        "k": 5
+      },
+      {
+        "case": "jpm-q3-summary-2025",
+        "k": 10
+      },
+      {
+        "case": "aapl-q3-summary-2026",
+        "k": 5
+      },
+      {
+        "case": "aapl-q3-summary-2026",
+        "k": 10
+      },
+      {
+        "case": "jnj-q3-segments-summary-2025",
+        "k": 5
+      },
+      {
+        "case": "jnj-q3-segments-summary-2025",
+        "k": 10
+      },
+      {
+        "case": "wmt-q3-summary-2026",
+        "k": 5
+      },
+      {
+        "case": "wmt-q3-summary-2026",
+        "k": 10
+      },
+      {
+        "case": "aapl-services-definition",
+        "k": 5
+      },
+      {
+        "case": "aapl-services-definition",
+        "k": 10
+      }
+    ]
+  }
+}

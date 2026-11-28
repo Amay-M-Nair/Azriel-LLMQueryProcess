@@ -33,6 +33,7 @@ from typing import Callable, Iterable, Sequence
 import numpy as np
 import psycopg
 
+from db.keyword import LakebaseKeyword
 from ingestion.chunker import Chunk, chunk_pages
 from ingestion.filings import load_filing_text, source_name
 from utils import logs
@@ -143,22 +144,28 @@ def ingest(conn: psycopg.Connection, sources: Iterable[Source],
         conn.autocommit = True
     report, started = IngestReport(), time.monotonic()
     have = stored(conn)
-    for source in sources:
-        r = source.record
-        name = source_name(r)
-        if have.get(r["accession"]) == r["sha256"]:
-            report.skipped.append(name)
-            continue
-        say(f"reading {name}")
-        chunks = chunks_of(source)
-        say(f"embedding {len(chunks)} chunks of {name}")
-        vectors = embed([c.text for c in chunks])
-        replace = r["accession"] in have
-        write(conn, source, chunks, vectors, replace)
-        have[r["accession"]] = r["sha256"]
-        (report.replaced if replace else report.inserted).append(name)
-        report.chunks += len(chunks)
-        log.info("%s %s: %d chunks", "replaced" if replace else "stored", name, len(chunks))
+    try:
+        for source in sources:
+            r = source.record
+            name = source_name(r)
+            if have.get(r["accession"]) == r["sha256"]:
+                report.skipped.append(name)
+                continue
+            say(f"reading {name}")
+            chunks = chunks_of(source)
+            say(f"embedding {len(chunks)} chunks of {name}")
+            vectors = embed([c.text for c in chunks])
+            replace = r["accession"] in have
+            write(conn, source, chunks, vectors, replace)
+            have[r["accession"]] = r["sha256"]
+            (report.replaced if replace else report.inserted).append(name)
+            report.chunks += len(chunks)
+            log.info("%s %s: %d chunks", "replaced" if replace else "stored", name, len(chunks))
+    finally:
+        # Even after a failure: the filings written before it changed the keyword statistics.
+        if report.changed:
+            say("reindexing keyword search")
+            LakebaseKeyword.reindex(conn)
     report.seconds = time.monotonic() - started
     return report
 

@@ -10,7 +10,7 @@
 - Anything that differs from ROADMAP.md is listed under **Departures**, with who decided it and when.
 - Proposals stay marked as proposals until agreed.
 
-Last checked against ROADMAP.md: 2026-11-28.
+Last checked against ROADMAP.md: 2026-11-29.
 
 ---
 
@@ -50,6 +50,17 @@ Last checked against ROADMAP.md: 2026-11-28.
   - `streamlit`, still needed by the local golden-set review tool.
 - **Until Phase 9 there is no web page to try the system in.** The API (2.5) is the next way to ask it questions.
 
+### D4. Keyword search runs inside Postgres (lakebase_text), not in server memory
+- **Status:** decided by the owner on 2026-11-29, after the 2.6 comparison came out tied. CompactBM25 stays in the code as the fallback.
+- **ROADMAP.md says:** "Chunks loaded into `vectorstore/keyword.BM25` at startup; `pg_search` checked as an alternative" (2.3).
+- **What changed:**
+  - `config.KEYWORD_ENGINE = "lakebase"`. The API and the evaluation score the keyword half of hybrid search with Neon's `lakebase_text` BM25. Setting it to `"bm25"` brings back CompactBM25, with no other change.
+  - Migration 003 adds `chunks.tsv` (generated, `to_tsvector('english', text)`) and the `chunks_tsv_bm25` index.
+  - The service no longer holds or builds a keyword index: 23 MB and the startup build are gone from Render's 512 MB.
+  - Everything else in the hybrid search is unchanged: the same pool, the same blend and the same keyword rescue.
+- **Why:** it tied CompactBM25 on the golden set and was never worse (see *2.6* below), and it takes the tightest risk in the deployment (75 MB of headroom, 0.7) off the server.
+- **The price:** one more round trip per search (about 0.4 s from this machine, ~1–2 ms from a server in Ohio), and version risk: `lakebase_text` is 0.1.3.
+
 ---
 
 ## Decisions within the roadmap
@@ -67,7 +78,57 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
 
 `pip check` is clean.
 
+### 2.6 — Parity, and the keyword engine (2026-11-29)
+- **Tool:** `python -m evaluation.parity [--lakebase]` (from `server/`). It runs every answerable golden question through FAISS and Postgres, using the exact query the baseline searched with (from its answer record). That isolates retrieval from the classifier and the rewriter. No LLM calls. It writes `results/parity.json`, `results/lakebase.json` (Results rows) and `results/parity_report.json` (the detail).
+- **FAISS reproduces the 1.8 baseline exactly:** every question's retrieval scores and every top 5.
+- **Parity holds: pgvector + CompactBM25 equals the baseline.**
+  - Recall@5 0.169, recall@10 0.231, MRR 0.137, nDCG@10 0.148: equal at the table's precision. The paired differences all include 0 (nDCG@10 −0.000, [−0.001, 0.000]).
+  - 7 of 89 questions got a differently ordered list. **Every one of the 18 swapped pairs is two chunks with identical text in different filings** (boilerplate repeated in each 10-Q, such as a JPMorgan or Walmart paragraph). Identical text gives the same vector and the same BM25 score, an exact tie that FAISS and Postgres break in different orders. The 6 candidate pools that differed did so at their last place, by the same kind of tie. None was the 1e-7 summation drift that 2.4 expected.
+  - Only one question's score moved: `aapl-services-definition`, nDCG@10 by less than 0.001.
+  - *For Phase 4:* the top 5 sometimes holds the same paragraph from several filings (`wmt-comparable-sales-definition` has three duplicate pairs). Removing duplicates would free those slots.
+- **lakebase_text vs CompactBM25 (retrieval only, the same 89 questions):**
+
+  | | CompactBM25 | lakebase_text | Paired difference [95% CI] |
+  |---|---|---|---|
+  | Recall@5 | 0.169 | 0.175 | +0.007 [0.000, +0.018] |
+  | Recall@10 | 0.231 | 0.231 | 0 |
+  | MRR | 0.137 | 0.142 | +0.004 [+0.0002, +0.011] |
+  | nDCG@10 | 0.148 | 0.150 | +0.002 [0.000, +0.004] |
+
+  - By the rule below this is a **tie**: the recall@5 interval touches 0. It was never worse: 2 questions improved on recall@5 and 4 on MRR, and none got worse. The 22 table questions were unchanged, so Postgres's parser did not hurt the figures.
+  - Its keyword-only lead (0.40 vs 0.27 in 2.3) mostly disappears in hybrid search: the keyword score only reorders the 50 candidates the vector search picked.
+  - **The owner adopted it (D4).**
+- **The open questions, answered:**
+  - **Scope:** the evaluation has its own table, `eval_kw.snapshot_v1` (the snapshot's chunks only) with its own index. It is stamped with a hash of the chunks it was built from and rebuilt when they change (re-chunking in 4.1, 4.4, 4.6). The live index covers every chunk.
+  - **The query:** any of the question's words is enough. An unknown word is ignored, stemming works ("sale" matches "sales"), and a chunk with no match scores 0.
+  - **The fallback:** CompactBM25 stays (`KEYWORD_ENGINE = "bm25"`).
+- **Found: the index's statistics drift as rows change.** After inserts and a delete, scores differ from a freshly built index, and `REINDEX` restores them exactly. So `db.ingest` reindexes the live index whenever it stores or replaces a filing, even after a failure partway through. The 2.7 refresh goes through the same path.
+- **Storage:** the database is **168 MB** of the free 1 GB. `chunks` went from 83 to 122 MB with the tsvector column, plus 5.6 MB of index. The evaluation table is 37 MB plus 5.5 MB.
+- **The full run on Postgres + lakebase** (`results/postgres_lakebase.json`, the new current pipeline; answers `ae0c0d017245`):
+
+  | Metric | Baseline (FAISS, 1.8) | Postgres + lakebase | Paired difference [95% CI] |
+  |---|---|---|---|
+  | Recall@5 | 0.169 | 0.142 | −0.027 [−0.072, +0.007] |
+  | MRR | 0.137 | 0.113 | −0.024 [−0.061, +0.004] |
+  | nDCG@10 | 0.148 | 0.120 | −0.028 [−0.066, +0.001] |
+  | Faithfulness | 0.749 | 0.751 | +0.008 [−0.065, +0.078] |
+  | Answer relevancy | 0.679 | 0.612 | −0.067 [−0.168, +0.034] |
+  | Context precision | 0.186 | 0.155 | −0.031 [−0.073, +0.004] |
+  | Context recall | 0.302 | 0.245 | −0.057 [−0.113, −0.010] |
+  | Answer correctness | 0.435 | 0.388 | −0.047 [−0.104, +0.006] |
+  | $/query | $0.00048 | $0.00046 | |
+  | p50 / p95 | 10.2 / 16.2 s | 8.4 / 14.7 s | |
+
+  - **The drop is the classifier, not the database.** On the 78 questions where the route and the search query matched the baseline's, retrieval is identical to the lakebase row, question for question. The classifier (gpt-oss-20b at temperature 1.0) sent 10 questions to clarify this time, against 5 in the baseline. 7 that went to retrieval in the baseline now came back `unknown`, 3 of which had been found (recall 1.0). Those retrieve nothing, which is the one interval that excludes 0 (context recall).
+  - This is 1.7's follow-up weakness plus sampling noise: two runs of the same pipeline route differently. It is the strongest case yet for 1.7's suggested fix (classify the rewritten question, or give the classifier the history), and for the 6.2 temperature ablation.
+  - The regression check passes (`thresholds.json` now checks this row; the floors stay those of 1.8). Answer correctness, 0.388 against its floor of 0.380, is the closest.
+  - One judge reply hit its 8,192-token limit (`cvx-revenue-q3-2025`, answer correctness). The rerun graded it from 2 calls.
+- **Cost of the run:** Groq about 170K tokens of gpt-oss-120b's 200K daily (1,243 s of answering), and about 510 judge calls on Bedrock (about $0.55).
+- **FAISS is out of the pipeline:** the evaluation and the API search Neon, and `backend/` no longer imports FAISS. The FAISS code stays for now (P5).
+- **Tests:** `tests/test_parity.py` (17). It checks how a difference is explained (duplicate, near tie, unexplained, pool edge) and holds the recorded run to the definition of parity. On the test branch it checks lakebase's scores, any-word matching, the snapshot-only table and its rebuild when the text changes, that an ingest keeps the live statistics exact (and fails without the reindex), and that the service uses the configured engine. `pytest` ticked 2.6.
+
 ### 2.6 — Both keyword engines are measured; lakebase_text is used if it is worth it (owner, 2026-11-28)
+- **Outcome (2026-11-29):** tied, and adopted by the owner (D4). See *2.6 — Parity, and the keyword engine* above.
 - **Decided by the owner:** when 2.6 creates the Postgres baseline, run both keyword engines on the full golden set. If `lakebase_text` is worth it, hybrid search uses it from then on.
 - **Why:** on 15 Apple questions it found more golden passages with keyword search alone (recall@10 0.40 vs 0.27, see *2.3* below), probably thanks to Postgres's English stemming. It would also take keyword search off the server entirely: no 23 MB index, no startup build.
 - **Two rows, same run, same golden set, same snapshot scope:**
@@ -353,4 +414,5 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
 - **P1. RAGAS only on key runs.** Run RAGAS on the baseline, on the best configuration of each phase, and on the final system: about 6–8 runs, not one per ablation. Retrieval metrics still run on every experiment, since they cost nothing. On Bedrock this is about $20–30 in all; RAGAS on every ablation (~20 runs) would be about $65.
 - **P3. Check the judge early, not only in 7.5.** After the 1.8 run, the owner hand-labels about 25 grades (faithfulness and answer correctness). Agreement is reported as Cohen's kappa with a CI (`metrics.py` already has it), before the baseline numbers are used to decide anything. 7.5 keeps the full ~50-label calibration. Cost: the owner's time, $0.
 - **P4. An exact figure check beside answer correctness.** Free and deterministic: does the answer state the reference's figures (allowing rounding and millions written as billions), and does it state figures the reference does not? `golden check` already matches numbers this way. For financial questions this is a firmer signal than an LLM's statement matching, and it catches the case above, where the judge's leniency did not.
+- **P5. Remove the FAISS code in 4.1, not at 2.6.** ROADMAP.md says "FAISS is retired afterwards" (2.6). The pipeline no longer uses it. But the 1.3 check (indexing the snapshot), the 2.2 check (Postgres against FAISS), the in-memory store the backend tests use, and the old upload path (D3, due to go in 4.1) are all built on it, and `evaluation.parity` needs it to rerun. Proposed: delete `vectorstore/faiss_store.py`, `faiss-cpu` and the FAISS index on disk in 4.1, together with the upload path, rewriting those checks against Postgres.
 - **P2. Somewhere to see online metrics.** The roadmap records traces (8.3 MLflow tracing), but nothing aggregates live metrics into a view, feedback signal or alert. Could join Phase 8 or 9.

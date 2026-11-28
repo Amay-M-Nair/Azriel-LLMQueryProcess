@@ -256,3 +256,103 @@ def fingerprint(conn: psycopg.Connection, scope=None) -> dict:
         f"SELECT count(*), coalesce(max(id), 0), coalesce(sum(words), 0) FROM chunks{clause}", params).fetchone()
     return {"format": CACHE_FORMAT, "database": f"{conn.info.host}/{conn.info.dbname}",
             "scope": [clause, [list(p) for p in params]], "count": count, "max_id": top, "words": int(words)}
+
+
+# --- Keyword search inside Postgres: lakebase_text (NEO, 2.6) -----------------
+
+class LakebaseKeyword:
+    """Keyword scores from a `lakebase_bm25` index, in place of a KeywordIndex.
+
+    The same interface (`scores(query, ids)`), so `PgVectorStore` blends it
+    exactly as it blends CompactBM25. Neon's BM25 scores are negative, lower
+    being better; they are negated here, so a stronger match is a larger
+    number and a chunk with no match scores 0, as in ours.
+
+    It tokenizes with Postgres's English text search (stemming, its own
+    stopwords), so it is its own Results row, never parity.
+    """
+
+    SCHEMA = "eval_kw"
+    LIVE_INDEX = "chunks_tsv_bm25"   # migration 003, over every chunk in the live index
+
+    def __init__(self, conn: psycopg.Connection, table: str, index: str):
+        self.conn, self.table, self.index = conn, table, index
+
+    @classmethod
+    def live(cls, conn: psycopg.Connection) -> LakebaseKeyword:
+        """Over every chunk in `chunks` (what the service searches), on the
+        connection's search path."""
+        return cls(conn, "chunks", cls.LIVE_INDEX)
+
+    @classmethod
+    def reindex(cls, conn: psycopg.Connection) -> None:
+        """Rebuild the live index's statistics, which drift as filings are
+        added or replaced after it was built (checked on Neon, 2026-11-29)."""
+        if conn.execute("SELECT to_regclass(%s)", [cls.LIVE_INDEX]).fetchone()[0] is not None:
+            conn.execute(f"REINDEX INDEX {cls.LIVE_INDEX}")
+            log.info("lakebase: reindexed %s", cls.LIVE_INDEX)
+
+    @classmethod
+    def for_snapshot(cls, conn: psycopg.Connection, snapshot: dict, schema: str = SCHEMA) -> LakebaseKeyword:
+        """Over the pinned snapshot's chunks alone, in a table of their own.
+
+        BM25's statistics (document frequencies, average length) come from
+        every row its index covers. An index over all of `chunks` would shift
+        the evaluation's scores as soon as the refresh job (2.7) adds filings,
+        so the evaluation gets its own table, one per snapshot version.
+
+        The table is stamped with what it was built from (the chunks' ids and
+        a hash of their text, computed inside Postgres) and rebuilt when that
+        changes: re-chunking or a new parser (4.1, 4.4, 4.6) re-ingests the
+        same filings with new text. It copies from `chunks` on the
+        connection's search path (tests use a throwaway schema, which then
+        holds the table too).
+        """
+        from psycopg import sql
+
+        table = f"snapshot_v{snapshot['version']}"
+        index = f"{table}_bm25"
+        accessions = [f["accession"] for f in snapshot["filings"]]
+        conn.execute("CREATE EXTENSION IF NOT EXISTS lakebase_text")
+        conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
+        name = sql.Identifier(schema, table)
+        count, top, digest = conn.execute(
+            "SELECT count(*), coalesce(max(id), 0), md5(coalesce(string_agg(id || ':' || md5(text), ',' ORDER BY id), ''))"
+            " FROM chunks WHERE accession = ANY(%s)", [accessions]).fetchone()
+        stamp = json.dumps({"chunks": count, "max_id": top, "text_md5": digest}, sort_keys=True)
+        built = conn.execute("SELECT obj_description(to_regclass(%s), 'pg_class')",
+                             [f'"{schema}".{table}']).fetchone()[0]
+        has_index = conn.execute("SELECT to_regclass(%s)", [f'"{schema}".{index}']).fetchone()[0] is not None
+        if built != stamp or not has_index:
+            conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(name))
+            conn.execute(sql.SQL(
+                "CREATE TABLE {} AS SELECT id, to_tsvector('english', text) AS tsv FROM chunks"
+                " WHERE accession = ANY({})").format(name, sql.Literal(accessions)))
+            conn.execute(sql.SQL("ALTER TABLE {} ADD PRIMARY KEY (id)").format(name))
+            # Built after loading, so the statistics are those of the full table.
+            conn.execute(sql.SQL("CREATE INDEX {} ON {} USING lakebase_bm25 (tsv)")
+                         .format(sql.Identifier(index), name))
+            conn.execute(sql.SQL("COMMENT ON TABLE {} IS {}").format(name, sql.Literal(stamp)))
+            log.info("lakebase: built %s.%s from %d chunks", schema, index, count)
+        return cls(conn, name.as_string(conn), f'"{schema}".{index}')
+
+    def __len__(self) -> int:
+        return self.conn.execute(f"SELECT count(*) FROM {self.table}").fetchone()[0]
+
+    def scores(self, query: str, ids: Sequence[int]) -> np.ndarray:
+        ids = [int(i) for i in ids]
+        rows = self.conn.execute(
+            f"SELECT id, tsv <@> to_bm25query(to_tsvector('english', %s), %s) FROM {self.table}"
+            " WHERE id = ANY(%s)", [query, self.index, ids]).fetchall()
+        found = {i: -(s or 0.0) for i, s in rows}
+        if len(found) != len(ids):
+            missing = next(i for i in ids if i not in found)
+            raise LookupError(f"chunk id {missing} is not in {self.table}")
+        return np.array([found[i] for i in ids], dtype=np.float32)
+
+    def top(self, query: str, k: int) -> list[int]:
+        """Keyword search alone: the k best matches, through the index."""
+        return [r[0] for r in self.conn.execute(
+            f"SELECT id FROM (SELECT id, tsv <@> to_bm25query(to_tsvector('english', %s), %s) AS score"
+            f" FROM {self.table}) AS scored WHERE score < 0 ORDER BY score, id LIMIT %s",
+            [query, self.index, k]).fetchall()]

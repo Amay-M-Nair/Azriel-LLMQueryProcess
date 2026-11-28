@@ -13,7 +13,7 @@ the app is exactly what gets measured.
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Callable, Iterator
+from typing import Callable, Iterator, Protocol
 
 from backend import calculator, intent_classifier, pricing, query_rewriter, rag, router
 from backend.intent_classifier import Intent
@@ -26,7 +26,19 @@ from utils import config, logs, prompts
 
 log = logs.get(__name__)
 from utils.preprocessing import Query, preprocess
-from vectorstore.faiss_store import VectorStore
+
+
+class Store(Protocol):
+    """What the pipeline asks of an index: `db.store.PgVectorStore` in the
+    service and the evaluation (2.6), or any store with the same answers."""
+
+    sources: list[str]
+    total_words: int
+
+    def __len__(self) -> int: ...
+
+    def search(self, query_vector, k: int, query: str | None = None,
+               min_similarity: float | None = None) -> list[tuple[Chunk, float]]: ...
 
 
 @dataclass
@@ -100,7 +112,7 @@ class Plan:
 
 def process(
     question: str,
-    store: VectorStore | None = None,
+    store: Store | None = None,
     history: list[dict] | None = None,
     provider: Provider | None = None,
     on_stage: Callable[[str], None] | None = None,

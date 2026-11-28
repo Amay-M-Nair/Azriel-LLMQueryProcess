@@ -18,18 +18,21 @@ from __future__ import annotations
 
 import hashlib
 import json
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Iterator
 
 import numpy as np
 
 from backend.llm import get_provider
 from backend.query_processor import answer_now, process
+from db.keyword import KeywordIndex, LakebaseKeyword
+from db.keyword import fingerprint as keyword_fingerprint
+from db.store import Filters, PgVectorStore
 from evaluation import golden
 from evaluation import snapshot as snap
-from ingestion import filings
 from utils import config
-from vectorstore.faiss_store import VectorStore
 
 
 # Bumped when what an answer record holds, or how it is produced, changes.
@@ -38,14 +41,20 @@ from vectorstore.faiss_store import VectorStore
 RECORD_VERSION = 2
 
 
-def fingerprint(snapshot: dict | None = None) -> str:
-    """A short hash of everything that decides what an answer will be."""
+def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
+    """A short hash of everything that decides what an answer will be.
+
+    The index is described by the chunks the store searches (count, highest
+    id, total words, scope) and its keyword engine, so the FAISS-era answers
+    (whose fingerprint held the FAISS manifest) are never mixed with these.
+    """
     snapshot = snapshot or snap.load()
-    manifest = filings.load_manifest(filings.index_dir(snapshot)) or {}
+    chunks = keyword_fingerprint(store.conn, store.scope)
     settings = {
         "record": RECORD_VERSION,
         "snapshot": snapshot["version"],
-        "index": manifest,
+        "index": {"store": "postgres", "keyword": keyword_engine(store),
+                  **{k: chunks[k] for k in ("scope", "count", "max_id", "words")}},
         "provider": config.PROVIDER,
         "stages": config.GROQ_STAGES,
         "temperature": config.GROQ_TEMPERATURE,
@@ -63,7 +72,7 @@ def history_of(case: golden.GoldenCase) -> list[dict]:
     return [{"question": t.question, "answer": t.answer} for t in case.history]
 
 
-def answer(case: golden.GoldenCase, store: VectorStore, cache_dir: Path, provider=None) -> dict:
+def answer(case: golden.GoldenCase, store: PgVectorStore, cache_dir: Path, provider=None) -> dict:
     """The pipeline's answer to one case: from the cache, or generated and cached.
 
     The configured provider unless one is given. Never none: with no provider
@@ -105,12 +114,36 @@ def answer(case: golden.GoldenCase, store: VectorStore, cache_dir: Path, provide
     return record
 
 
-def load_store(snapshot: dict | None = None) -> VectorStore:
+KEYWORD_ENGINES = ("bm25", "lakebase")
+
+
+def keyword_engine(store: PgVectorStore) -> str:
+    return "lakebase" if isinstance(store.keyword, LakebaseKeyword) else "bm25"
+
+
+@contextmanager
+def open_store(snapshot: dict | None = None, keyword: str | None = None) -> Iterator[PgVectorStore]:
+    """The live index in Neon (DATABASE_URL), scoped to the pinned snapshot's
+    filings, so filings the refresh job (2.7) adds never move a score.
+
+    `keyword` picks the keyword half of hybrid search: our CompactBM25 (from
+    the disk cache when the chunks are unchanged), or lakebase_text (NEO, 2.6).
+    """
+    from db import connection
+
     snapshot = snapshot or snap.load()
-    store = VectorStore.load(filings.index_dir(snapshot))
-    if store is None:
-        raise FileNotFoundError("no snapshot index: run  python -m ingestion.filings  (from server/)")
-    return store
+    keyword = keyword or config.KEYWORD_ENGINE
+    if keyword not in KEYWORD_ENGINES:
+        raise ValueError(f"keyword engine is one of {KEYWORD_ENGINES}, not {keyword!r}")
+    with connection.connect() as conn:
+        conn.autocommit = True
+        scope = Filters.snapshot(snapshot)
+        engine = (LakebaseKeyword.for_snapshot(conn, snapshot) if keyword == "lakebase"
+                  else KeywordIndex.cached(conn, scope)[0])
+        store = PgVectorStore(conn, scope=scope, keyword=engine)
+        if len(store) == 0:
+            raise LookupError("no snapshot chunks in Neon: run  python -m db.ingest --snapshot  (from server/)")
+        yield store
 
 
 def summarize(records: list[dict]) -> dict:

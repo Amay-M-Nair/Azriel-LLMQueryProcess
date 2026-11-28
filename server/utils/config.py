@@ -47,6 +47,13 @@ FULL_CONTEXT_WORDS = 4000
 # like a name or an error code; meaning matters for everything else.
 KEYWORD_WEIGHT = 0.35
 
+# Which engine scores the keyword half (NEO, 2.6, owner 2026-11-29):
+#   "lakebase"  Neon's lakebase_text BM25 inside Postgres: no server memory, no
+#               startup build. It tied CompactBM25 on the golden set, never worse.
+#   "bm25"      our CompactBM25 in memory (~23 MB), the fallback while
+#               lakebase_text (0.1.3) proves itself.
+KEYWORD_ENGINE = "lakebase"
+
 # Blending BM25 into the ranking needs a candidate set that already contains
 # the chunk which wins on keywords. Up to this many chunks the store scores
 # every one of them, so the blend is exact. Past it, it takes a pool of the

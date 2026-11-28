@@ -2,10 +2,12 @@
 
 - Database connections, from a small pool that closes idle ones, so Neon's
   compute can still scale to zero when nobody is asking.
-- The keyword index, from the disk cache when it still matches the chunks
-  (db/keyword.py). Every few minutes one cheap query checks whether the
-  chunks changed (an ingest or the 2.7 refresh), and the index is rebuilt if
-  they did.
+- Keyword search. By default it runs inside Neon (lakebase_text, NEO 2.6),
+  so there is nothing to hold or rebuild here. With the fallback
+  (`config.KEYWORD_ENGINE = "bm25"`) it is CompactBM25 in memory, from the
+  disk cache when it still matches the chunks (db/keyword.py); every few
+  minutes one cheap query checks whether the chunks changed (an ingest or the
+  2.7 refresh), and the index is rebuilt if they did.
 - The answer provider (Groq by default), metered per question by the pipeline.
 
 The query embedder is loaded at start, not on the first question, so the
@@ -22,7 +24,7 @@ from typing import Callable
 import psycopg
 
 from backend.providers.base import Provider
-from db.keyword import KeywordIndex, fingerprint
+from db.keyword import KeywordIndex, LakebaseKeyword, fingerprint
 from db.store import Filters, PgVectorStore
 from utils import config, logs
 
@@ -59,8 +61,9 @@ class Services:
         pool = ConnectionPool(connection.url(connection.LIVE), min_size=0, max_size=4, max_idle=60,
                               kwargs={"connect_timeout": 15}, configure=configure, open=True)
         services = cls(pool.connection, get_provider(), close=pool.close)
-        with services.connect() as conn:
-            services.keyword_index(conn)
+        if config.KEYWORD_ENGINE == "bm25":
+            with services.connect() as conn:
+                services.keyword_index(conn)
         embedder.embed(["warm-up"])
         return services
 
@@ -88,7 +91,8 @@ class Services:
         """A store over the live index, narrowed to `filters` (a UI's company /
         year / quarter choice). Keyword statistics stay those of every chunk,
         as in the FAISS store."""
-        return PgVectorStore(conn, scope=filters, keyword=self.keyword_index(conn))
+        keyword = LakebaseKeyword.live(conn) if config.KEYWORD_ENGINE == "lakebase" else self.keyword_index(conn)
+        return PgVectorStore(conn, scope=filters, keyword=keyword)
 
 
 @contextmanager

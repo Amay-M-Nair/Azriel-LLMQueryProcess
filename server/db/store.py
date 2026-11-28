@@ -164,39 +164,13 @@ class PgVectorStore:
         k = min(k, total)
         hybrid = bool(query) and self.keyword is not None
 
-        # The candidate pool, sized exactly as the FAISS store sizes it.
-        if hybrid and total <= config.HYBRID_EXACT_LIMIT:
-            pool = total
-        elif hybrid:
-            pool = min(total, max(k * config.HYBRID_POOL_MULTIPLIER, config.HYBRID_POOL_MIN))
-        else:
-            pool = k
-
-        probe = np.ascontiguousarray(query_vector, dtype="float32").reshape(-1)
-        clause, params = where(self.scope, filters)
-        rows = self.conn.execute(
-            f"SELECT id, -(embedding <#> %s) FROM chunks{clause} ORDER BY embedding <#> %s, id LIMIT %s",
-            [probe, *params, probe, pool],
-        ).fetchall()
-        if not rows:
+        cosine, ids = self.candidates(query_vector, pool_size(k, total, hybrid), filters)
+        if not len(ids):
             return []
-        ids = np.array([r[0] for r in rows], dtype="int64")
-        cosine = np.array([r[1] for r in rows], dtype="float32")
 
-        # From here on, the FAISS store's blend, unchanged.
         lexical = None
         if hybrid:
-            raw = self.keyword.scores(query, ids)
-            if raw.max() > 0:
-                lexical = raw / raw.max()
-                spread = cosine.max() - cosine.min()
-                dense = (cosine - cosine.min()) / spread if spread else cosine * 0
-                ranking = (
-                    (1 - config.KEYWORD_WEIGHT) * dense
-                    + config.KEYWORD_WEIGHT * lexical
-                )
-                order = np.argsort(-ranking)
-                cosine, ids, lexical = cosine[order], ids[order], lexical[order]
+            cosine, ids, lexical, _ranking = blend(cosine, ids, self.keyword.scores(query, ids))
 
         if min_similarity is not None:
             related = cosine >= min_similarity
@@ -208,11 +182,51 @@ class PgVectorStore:
         chunks = self.chunks_by_id(chosen)
         return [(chunks[i], float(score)) for i, score in zip(chosen, cosine[:k])]
 
+    def candidates(self, query_vector: np.ndarray, pool: int,
+                   filters: Filters | None = None) -> tuple[np.ndarray, np.ndarray]:
+        """The `pool` chunks nearest in meaning, as (cosine, ids), best first."""
+        probe = np.ascontiguousarray(query_vector, dtype="float32").reshape(-1)
+        clause, params = where(self.scope, filters)
+        rows = self.conn.execute(
+            f"SELECT id, -(embedding <#> %s) FROM chunks{clause} ORDER BY embedding <#> %s, id LIMIT %s",
+            [probe, *params, probe, pool],
+        ).fetchall()
+        return (np.array([r[1] for r in rows], dtype="float32"),
+                np.array([r[0] for r in rows], dtype="int64"))
+
     def chunks_by_id(self, ids: Sequence[int]) -> dict[int, Chunk]:
         if not ids:
             return {}
         rows = self.conn.execute(f"SELECT {CHUNK_COLUMNS} FROM chunks WHERE id = ANY(%s)", [list(ids)])
         return {row[0]: to_chunk(row) for row in rows.fetchall()}
+
+
+def pool_size(k: int, total: int, hybrid: bool) -> int:
+    """How many candidates a search ranks, sized exactly as the FAISS store
+    sizes them: every chunk below the limit, which makes the blend exact."""
+    if hybrid and total <= config.HYBRID_EXACT_LIMIT:
+        return total
+    if hybrid:
+        return min(total, max(k * config.HYBRID_POOL_MULTIPLIER, config.HYBRID_POOL_MIN))
+    return k
+
+
+def blend(cosine: np.ndarray, ids: np.ndarray, raw: np.ndarray):
+    """The FAISS store's hybrid blend, unchanged: both signals on a 0-1 scale,
+    weighted, and the pool re-ordered by the result.
+
+    Returns (cosine, ids, lexical, ranking) in the new order. With no keyword
+    match at all, the pool keeps its order by meaning and lexical and ranking
+    are None.
+    """
+    if raw.max() <= 0:
+        return cosine, ids, None, None
+    lexical = raw / raw.max()
+    spread = cosine.max() - cosine.min()
+    dense = (cosine - cosine.min()) / spread if spread else cosine * 0
+    ranking = (1 - config.KEYWORD_WEIGHT) * dense + config.KEYWORD_WEIGHT * lexical
+    order = np.argsort(-ranking)
+    return cosine[order], ids[order], lexical[order], ranking[order]
 
 
 def to_chunk(row) -> Chunk:
