@@ -49,7 +49,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Baseline (FAISS, 1.8) | 0.169 [0.096–0.247] | 0.137 [0.079–0.204] | 0.148 [0.091–0.211] | 0.749 [0.679–0.814] |  |  | $0.0005 | 16.2s | 2026-11-26 · 05d823f · v1 |
 | Parity: pgvector + BM25 (retrieval only) | 0.169 [0.096–0.247] | 0.137 [0.079–0.204] | 0.148 [0.090–0.211] |  |  |  |  |  | 2026-11-28 · f422f62 · v1 |
 | pgvector + lakebase_text BM25 (retrieval only) | 0.175 [0.103–0.253] | 0.142 [0.083–0.209] | 0.150 [0.092–0.213] |  |  |  |  |  | 2026-11-28 · f422f62 · v1 |
-| Postgres + lakebase_text (current pipeline) | 0.142 [0.078–0.212] | 0.113 [0.061–0.174] | 0.120 [0.069–0.177] | 0.751 [0.678–0.819] |  |  | $0.0005 | 14.7s | 2026-11-28 · f422f62 · v1 |
+| Postgres + lakebase_text (current pipeline) | 0.142 [0.078–0.212] | 0.113 [0.061–0.174] | 0.120 [0.069–0.177] | 0.751 [0.678–0.819] |  |  | $0.0005 | 14.7s | 2026-11-28 · 693b418 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
