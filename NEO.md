@@ -10,7 +10,7 @@
 - Anything that differs from ROADMAP.md is listed under **Departures**, with who decided it and when.
 - Proposals stay marked as proposals until agreed.
 
-Last checked against ROADMAP.md: 2026-11-29.
+Last checked against ROADMAP.md: 2026-11-30.
 
 ---
 
@@ -120,6 +120,40 @@ Last checked against ROADMAP.md: 2026-11-29.
 ---
 
 ## Decisions within the roadmap
+
+### Phase 3 — Versions checked (2026-11-30)
+Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is not edited.
+
+| Library / service | Version | Note |
+|---|---|---|
+| groq | 1.7.0 | Still the newest. `response_format` takes `{"type": "json_schema", "json_schema": {name, schema, strict}}`. |
+| pydantic | 2.14.4 | Still the newest. |
+| Ollama | not installed | Its `format` (a JSON schema) is wired in 3.2 and tested with a stand-in, as the provider is today. |
+| Gemini `response_schema` | not needed | ROADMAP 3.2 names it; Gemini is gone (D2). |
+
+**Groq structured outputs, as documented (console.groq.com/docs/structured-outputs, read 2026-11-30):**
+- **Strict mode** (constrained decoding, the reply always fits the schema) is on gpt-oss-20b and gpt-oss-120b, the two models this project uses.
+- Strict schemas: every property required, every object `additionalProperties: false`, optional values as a union with null. `enum`, `anyOf` and `$defs`/`$ref` are supported. Keywords such as `minLength`, `maximum` or `pattern` are not documented either way, so the schemas leave them out.
+- Best-effort mode (`strict: false`) can fail with a 400 ("Generated JSON does not match the expected schema").
+- The page says **"Streaming and tool use are not currently supported with Structured Outputs."**
+
+### 3.1 — The schemas (2026-11-30)
+- **Where:** `server/schemas.py`. Not in `backend/`: nothing in the pipeline uses them until 3.2, and a commit under `backend/` marks the Results stale (as with 2.2 and 2.4). The API and the backend both import it.
+- **`IntentResult`:** `intent` (one of the five intents the classifier knows; a test keeps the two lists equal) and `requires_retrieval`. This is the reply `parse_reply` digs out by hand today.
+- **`RewriteResult`:** `question`, one non-empty line of at most 500 characters. The rewriter keeps its own check against a rewrite many times longer than the question.
+- **`Answer`:** `claims` (each `text` + `citations`, the excerpt numbers), `declined`, `decline_reason`.
+  - Not declined: at least one claim. `decline_reason` may still name a part of the question the excerpts leave open ("they do not give the fourth quarter").
+  - Declined: no claims, and `decline_reason` says what is missing.
+  - **Citations are checked against the question's own excerpts** (`Answer.parse(raw, sources=n)`): with n excerpts, every claim cites at least one, numbered 1..n. A direct answer (n = 0) cites nothing.
+  - `Answer.text()` renders it as prose with `[1]` / `[2, 4]` markers, the style the prompts have always asked for. That is what the reader sees and the judge grades. gpt-oss's `【2】` (2.5) can no longer happen.
+- **Strict mode is built in:** `response_schema()` turns pydantic's schema into Groq's strict subset (all required, closed objects, no titles or defaults). Length and range checks are pydantic validators instead, so they never reach the schema but run on every reply. Their messages are written to be fed back to the model (3.3).
+- **Types are strict:** `"no"` is not `false` and `"2"` is not `2`. Pydantic's default would quietly convert both.
+- **Checked live on Groq** (a probe script, 8 calls, not a test): all three schemas were accepted in strict mode on both gpt-oss-20b and 120b, and every reply validated, including a correct decline ("do not contain information about the number of employees").
+- **Found: a strict-schema "stream" arrives in one piece.** Groq accepts `stream=True` with a strict schema but sends the whole JSON as a single chunk, matching the docs. So the owner's choice, "stream text from JSON" (2026-11-30), cannot be had from strict mode. To decide at 3.2:
+  - **Strict, not streamed:** the answer is generated whole (about 1 s in the 2.5 test), validated, then sent as `token` events of the claims' text plus an `answer` event. Invalid JSON ≈ 0 by construction.
+  - **Streamed JSON without the schema:** the prompt asks for the same JSON, its claims' text is streamed as it arrives, and it is validated at the end. A retry after invalid output would replace text the reader has already seen.
+- **For the owner, at 3.3: "Beyond your documents" cannot fit this schema.** Every claim in a retrieval answer must cite an excerpt, so the uncited section today's prompt allows has nowhere to go. A question the excerpts do not answer becomes a decline. ROADMAP 5.4 replaces that section anyway ("The filing does not say"); with structured answers it would go at 3.3, measured by the 3.3 run.
+- **Tests:** `tests/test_schemas.py` (36, marked 3.1): each schema in the strict subset, nullable-but-required, the keyword clean-up sparing fields named like keywords, good and bad replies for each schema, citations held to the excerpts, strict types, and a JSON round trip as the API sends it.
 
 ### Phase 2 — Versions checked (2026-11-28)
 Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is not edited.
