@@ -33,7 +33,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 0 Foundations | 7/7 | complete |
 | 1 Data and baseline | 9/9 | complete |
 | 2 Database and API | 7/7 | complete |
-| 3 Structured outputs | 0/3 | 3.1 Schemas |
+| 3 Structured outputs | 1/3 | 3.2 Structured completion |
 | 4 Parsing and hybrid retrieval | 0/6 | 4.1 Layout-aware 10-K and 10-Q parsing |
 | 5 Reranking, expansion, refusal | 0/5 | 5.1 Cross-encoder reranker |
 | 6 Routing and cost | 0/3 | 6.1 Decompose route |
@@ -230,7 +230,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 ## Phase 3 — Structured outputs (doc step 2)
 *Goal: every model reply is validated data.*
 
-- [ ] **3.1 Schemas**
+- [x] **3.1 Schemas**
   - `IntentResult`, `RewriteResult`, `Answer` (claims with citation ids, `declined`, `decline_reason`). These double as API models.
 - [ ] **3.2 Structured completion**
   - `Provider.complete_structured(schema)` using each provider's native JSON-schema mode (Groq `response_format`, Gemini `response_schema`, Ollama `format`).
