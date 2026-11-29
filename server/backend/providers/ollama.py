@@ -13,7 +13,8 @@ import urllib.error
 import urllib.request
 from typing import Iterator
 
-from backend.providers.base import Provider, ProviderError, ProviderNotReady
+from backend.providers.base import (R, Provider, ProviderError, ProviderNotReady,
+                                    schema_instruction, validate_reply)
 from utils import config
 
 
@@ -46,9 +47,7 @@ class OllamaProvider(Provider):
                 f"    ollama pull {self.model}"
             )
 
-    def stream(self, system: str, prompt: str) -> Iterator[str]:
-        self.check_ready()
-
+    def _request(self, system: str, prompt: str, stream: bool, **extra) -> urllib.request.Request:
         payload = json.dumps(
             {
                 "model": self.model,
@@ -56,19 +55,43 @@ class OllamaProvider(Provider):
                     {"role": "system", "content": system},
                     {"role": "user", "content": prompt},
                 ],
-                "stream": True,
+                "stream": stream,
                 "options": {
                     "temperature": config.TEMPERATURE,
                     "num_predict": config.OLLAMA_NUM_PREDICT,
                 },
+                **extra,
             }
         ).encode("utf-8")
-
-        request = urllib.request.Request(
+        return urllib.request.Request(
             f"{self.host}/api/chat",
             data=payload,
             headers={"Content-Type": "application/json"},
         )
+
+    def complete_structured(self, system: str, prompt: str, schema: type[R],
+                            sources: int | None = None) -> R:
+        """A reply held to the schema by Ollama's `format` (ROADMAP 3.2).
+
+        `format` takes a JSON schema and constrains the output to it. The
+        system prompt names the schema as well: Ollama's docs advise it, since
+        a small model follows the constraint better when told what it is for.
+        """
+        self.check_ready()
+        request = self._request(f"{system}\n\n{schema_instruction(schema)}", prompt,
+                                stream=False, format=schema.response_schema())
+        try:
+            with urllib.request.urlopen(request, timeout=config.OLLAMA_TIMEOUT) as response:
+                event = json.loads(response.read())
+        except urllib.error.URLError as exc:
+            raise ProviderError(f"Ollama request failed: {exc}") from exc
+        if event.get("error"):
+            raise ProviderError(f"Ollama error: {event['error']}")
+        return validate_reply(schema, event.get("message", {}).get("content", ""), sources)
+
+    def stream(self, system: str, prompt: str) -> Iterator[str]:
+        self.check_ready()
+        request = self._request(system, prompt, stream=True)
 
         try:
             with urllib.request.urlopen(request, timeout=config.OLLAMA_TIMEOUT) as response:

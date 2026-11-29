@@ -19,7 +19,7 @@ import os
 import time
 from typing import Iterator
 
-from backend.providers.base import Provider, ProviderError, ProviderNotReady
+from backend.providers.base import R, Provider, ProviderError, ProviderNotReady, validate_reply
 from utils import config
 
 ENV_VAR = "GROQ_API_KEY"
@@ -126,13 +126,78 @@ class GroqProvider(Provider):
                     busy.append(exc.model)
                     last = exc
 
-        tried = ", ".join(dict.fromkeys(busy))
-        if last is not None and last.code == 429:
-            raise ProviderError(
-                f"Groq rate limit reached on: {tried}. Wait a minute and try "
-                "again, or switch the provider."
+        raise _gave_up(busy, last)
+
+    def complete_structured(self, system: str, prompt: str, schema: type[R],
+                            sources: int | None = None) -> R:
+        """A reply in Groq's strict structured-output mode (ROADMAP 3.2).
+
+        Strict mode is constrained decoding: gpt-oss can only produce JSON
+        that fits the schema, so a reply fails validation only on what the
+        schema cannot say (excerpt numbers, a decline with no reason). Not
+        streamed: Groq's docs say structured outputs do not stream, and a
+        "stream" of one arrives as a single chunk (NEO, 3.1). The retries and
+        the model fallback are the same as for `stream`.
+        """
+        response_format = {"type": "json_schema", "json_schema": {
+            "name": schema.schema_name(), "schema": schema.response_schema(), "strict": True}}
+        busy: list[str] = []
+        last: _ModelUnavailable | None = None
+
+        for round_number in range(config.GROQ_RETRY_ROUNDS):
+            if round_number:
+                asked = last.retry_after if last else None
+                time.sleep(min(asked or config.GROQ_RETRY_BACKOFF * round_number,
+                               config.GROQ_MAX_WAIT))
+            for model in self.candidates():
+                try:
+                    raw = self._complete_one(model, system, prompt, response_format)
+                except _ModelUnavailable as exc:
+                    busy.append(exc.model)
+                    last = exc
+                    continue
+                return validate_reply(schema, raw, sources)
+
+        raise _gave_up(busy, last)
+
+    def _complete_one(self, model: str, system: str, prompt: str, response_format: dict) -> str:
+        import groq
+
+        try:
+            response = self._client().chat.completions.create(
+                model=model,
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": prompt},
+                ],
+                response_format=response_format,
+                temperature=self.temperature,
+                reasoning_effort=self.reasoning_effort,
+                include_reasoning=False,
+                max_completion_tokens=self.max_tokens,
             )
-        raise ProviderError(f"Groq is unavailable right now ({tried}). Try again shortly.")
+        except groq.APIStatusError as exc:
+            if exc.status_code in RETRYABLE_CODES:
+                raise _ModelUnavailable(model, exc) from exc
+            raise ProviderError(_explain(exc, model)) from exc
+        except groq.APIConnectionError as exc:
+            raise _ModelUnavailable(model, exc) from exc
+
+        self._record_usage(model, response)
+        choice = (response.choices or [None])[0]
+        text = getattr(getattr(choice, "message", None), "content", None) or ""
+        if getattr(choice, "finish_reason", None) == "length":
+            raise ProviderError(
+                "Groq stopped before the reply was complete: GROQ_MAX_TOKENS ran "
+                "out. Raise it in utils/config.py, or lower the effort."
+            )
+        if not text.strip():
+            raise ProviderError(
+                "Groq returned an empty reply. With a reasoning model this "
+                "usually means GROQ_MAX_TOKENS ran out while it was still "
+                "thinking - raise it in utils/config.py, or lower the effort."
+            )
+        return text
 
     def _stream_one(self, model: str, system: str, prompt: str) -> Iterator[str]:
         import groq
@@ -191,6 +256,17 @@ class GroqProvider(Provider):
             "completion_tokens": getattr(usage, "completion_tokens", 0) or 0,
             "reasoning_tokens": getattr(details, "reasoning_tokens", 0) or 0,
         })
+
+
+def _gave_up(busy: list[str], last: "_ModelUnavailable | None") -> ProviderError:
+    """The error once every model was busy on every round."""
+    tried = ", ".join(dict.fromkeys(busy))
+    if last is not None and last.code == 429:
+        return ProviderError(
+            f"Groq rate limit reached on: {tried}. Wait a minute and try "
+            "again, or switch the provider."
+        )
+    return ProviderError(f"Groq is unavailable right now ({tried}). Try again shortly.")
 
 
 def _explain(exc, model: str) -> str:

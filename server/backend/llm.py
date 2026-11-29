@@ -4,7 +4,7 @@ Adding a new one means writing a Provider subclass and adding a line to
 PROVIDERS below. Nothing else in the project needs to change.
 """
 
-from backend.providers.base import Provider, ProviderError, ProviderNotReady
+from backend.providers.base import InvalidReply, Provider, ProviderError, ProviderNotReady
 from backend.providers.groq_provider import GroqProvider
 from backend.providers.ollama import OllamaProvider
 from utils import config
@@ -43,6 +43,7 @@ def model_for(name: str) -> str:
 
 
 __all__ = [
+    "InvalidReply",
     "PROVIDERS",
     "Provider",
     "ProviderError",

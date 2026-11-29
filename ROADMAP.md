@@ -33,7 +33,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 0 Foundations | 7/7 | complete |
 | 1 Data and baseline | 9/9 | complete |
 | 2 Database and API | 7/7 | complete |
-| 3 Structured outputs | 1/3 | 3.2 Structured completion |
+| 3 Structured outputs | 2/3 | 3.3 Validate and retry |
 | 4 Parsing and hybrid retrieval | 0/6 | 4.1 Layout-aware 10-K and 10-Q parsing |
 | 5 Reranking, expansion, refusal | 0/5 | 5.1 Cross-encoder reranker |
 | 6 Routing and cost | 0/3 | 6.1 Decompose route |
@@ -232,7 +232,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 
 - [x] **3.1 Schemas**
   - `IntentResult`, `RewriteResult`, `Answer` (claims with citation ids, `declined`, `decline_reason`). These double as API models.
-- [ ] **3.2 Structured completion**
+- [x] **3.2 Structured completion**
   - `Provider.complete_structured(schema)` using each provider's native JSON-schema mode (Groq `response_format`, Gemini `response_schema`, Ollama `format`).
 - [ ] **3.3 Validate and retry**
   - Feed the validation error back to the model; count invalid outputs. Replaces `parse_reply`.

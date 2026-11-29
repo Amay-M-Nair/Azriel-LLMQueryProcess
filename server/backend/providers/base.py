@@ -3,11 +3,23 @@
 A provider takes a system prompt and a user prompt, and yields the answer as
 text arrives. That is the whole interface - everything else (retrieval,
 chunking, the UI) is provider-independent.
+
+`complete_structured` (ROADMAP 3.2) is the other half: a reply that must fit
+one of the `schemas` replies, returned validated. Each provider uses its own
+JSON-schema mode (Groq's strict `response_format`, Ollama's `format`); the
+default here, for any other provider, puts the schema in the system prompt.
 """
 
 import copy
+import json
 from abc import ABC, abstractmethod
-from typing import Callable, Iterator
+from typing import Callable, Iterator, TypeVar
+
+from pydantic import ValidationError
+
+from schemas import Reply
+
+R = TypeVar("R", bound=Reply)
 
 
 class ProviderNotReady(RuntimeError):
@@ -19,6 +31,36 @@ class ProviderNotReady(RuntimeError):
 
 class ProviderError(RuntimeError):
     """The provider was reachable but the request failed."""
+
+
+class InvalidReply(ProviderError):
+    """The model replied, but not in the shape its schema asks for.
+
+    A ProviderError, so every caller that already falls back on a failed call
+    falls back on this too. It keeps what 3.3 needs to ask again: the reply
+    as sent and pydantic's account of what is wrong with it.
+    """
+
+    def __init__(self, schema: type[Reply], raw: str, error: ValidationError):
+        self.schema = schema
+        self.raw = raw
+        self.error = error
+        problems = "; ".join(e["msg"] for e in error.errors(include_url=False))
+        super().__init__(f"the model's {schema.__name__} did not validate: {problems}")
+
+
+def validate_reply(schema: type[R], raw: str, sources: int | None = None) -> R:
+    """`schema.parse`, failing as InvalidReply."""
+    try:
+        return schema.parse(raw, sources=sources)
+    except ValidationError as error:
+        raise InvalidReply(schema, raw, error) from error
+
+
+def schema_instruction(schema: type[Reply]) -> str:
+    """The schema written into a prompt, for providers with no schema mode."""
+    return ("Reply with one JSON object and nothing else - no prose, no code fences - "
+            "matching this JSON schema:\n" + json.dumps(schema.response_schema()))
 
 
 class Provider(ABC):
@@ -48,6 +90,20 @@ class Provider(ABC):
         act on it, so streaming buys them nothing.
         """
         return "".join(self.stream(system, prompt))
+
+    def complete_structured(self, system: str, prompt: str, schema: type[R],
+                            sources: int | None = None) -> R:
+        """A reply that fits `schema`, validated. Raises InvalidReply if it does not.
+
+        `sources` is how many numbered excerpts the prompt holds, for an
+        `Answer` (see `schemas`). Not streamed: a reply is only usable once it
+        is whole, and Groq's strict mode sends it whole anyway.
+
+        This default asks for the JSON in the system prompt and hopes. A
+        provider with a schema mode overrides it.
+        """
+        raw = self.complete(f"{system}\n\n{schema_instruction(schema)}", prompt)
+        return validate_reply(schema, raw, sources)
 
     def for_stage(self, stage: str) -> "Provider":
         """This provider, configured for one pipeline stage.

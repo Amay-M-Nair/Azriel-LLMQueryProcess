@@ -137,6 +137,24 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
 - Best-effort mode (`strict: false`) can fail with a 400 ("Generated JSON does not match the expected schema").
 - The page says **"Streaming and tool use are not currently supported with Structured Outputs."**
 
+### 3.2 — Structured completion (2026-11-30)
+- **Owner's choice (2026-11-30): strict, not streamed.** This settles the question 3.1 left open (below). At 3.3 the answer is generated whole in Groq's strict mode and validated. Then it is sent as `token` events of its prose (`Answer.text()`) plus an `answer` event with the JSON. The stage events still show while it works.
+- **`Provider.complete_structured(system, prompt, schema, sources=None)`** returns the reply as a validated schema object. Not streamed, on every provider.
+  - **Groq** (`groq_provider.py`): `response_format = {"type": "json_schema", "json_schema": {name, schema, strict: true}}`, with the stage's model, effort and temperature. The retries and the fallback to gpt-oss-20b are the ones `stream` uses, and both models are on Groq's strict list. Usage is metered per stage as before.
+  - **Ollama** (`ollama.py`): `format` is the schema, with `stream: false`. The schema is also written into the system prompt, as Ollama's docs advise.
+  - **The default** (`base.py`), for any other provider (the tests' stand-ins): the schema goes into the system prompt and the reply is validated as it is. A test checks that every registered provider overrides it.
+- **`InvalidReply`** is raised when a reply does not validate. It is a `ProviderError`, so the classifier and rewriter, which already fall back on a failed call, fall back on this too. It keeps the raw reply, the schema and pydantic's errors: what 3.3 feeds back to the model.
+- **A reply cut off by the token limit is a `ProviderError`, not an `InvalidReply`** (`finish_reason == "length"`, or an empty reply after the thinking used the budget). Asking again with an error message would not help; a bigger limit or less effort would.
+- **Nothing in the pipeline calls it yet.** The classifier, rewriter and answer switch over in 3.3, which replaces `parse_reply`. `stream` is unchanged and still sends no schema (tested).
+- **Checked live** through the real `GroqProvider` (3 calls): an `IntentResult` on 20b, a `RewriteResult` on 20b, and an `Answer` on 120b (`"Walmart's total revenues in fiscal 2026 were $680,985 million. [1]"`). Each call was metered with its stage.
+  - With a one-line prompt that does not describe the intents, 20b answered `calculation` with `requires_retrieval: true`. The schema allows any intent with either flag, and the classifier already decides what to do with each pairing. 3.3 sends the real prompt.
+- **The Results go stale when this is committed.** This is the first Phase 3 change under `backend/`, and `tests/test_roadmap.py` fails until the next evaluation run. That run is 3.3's *done when*.
+- **Tests:** `tests/test_structured.py` (16, marked 3.2):
+  - Groq: the exact request (strict schema, stage model/effort/temperature, not streamed), answers held to their excerpts, an invalid reply keeping its raw text, metering, fallback on a rate limit, giving up, no retry on a rejected key, and replies lost to the token limit.
+  - Ollama: `format` and the prompt, an invalid reply, and an Ollama error.
+  - The default's prompt and its refusal of fenced JSON.
+  - `stream` unchanged.
+
 ### 3.1 — The schemas (2026-11-30)
 - **Where:** `server/schemas.py`. Not in `backend/`: nothing in the pipeline uses them until 3.2, and a commit under `backend/` marks the Results stale (as with 2.2 and 2.4). The API and the backend both import it.
 - **`IntentResult`:** `intent` (one of the five intents the classifier knows; a test keeps the two lists equal) and `requires_retrieval`. This is the reply `parse_reply` digs out by hand today.
