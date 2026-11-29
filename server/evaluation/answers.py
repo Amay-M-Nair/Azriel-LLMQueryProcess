@@ -32,13 +32,15 @@ from db.keyword import fingerprint as keyword_fingerprint
 from db.store import Filters, PgVectorStore
 from evaluation import golden
 from evaluation import snapshot as snap
-from utils import config
+from utils import config, prompts
 
 
 # Bumped when what an answer record holds, or how it is produced, changes.
 # 2: records carry usage, cost and latency, and the eval passes the configured
 #    provider, so the classifier and the rewriter run (before, they were skipped).
-RECORD_VERSION = 2
+# 3: the SEC classifier (NEO): new rules, history, temperature 0 for classify
+#    and rewrite. The prompts themselves are hashed into the fingerprint too.
+RECORD_VERSION = 3
 
 
 def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
@@ -58,6 +60,9 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         "provider": config.PROVIDER,
         "stages": config.GROQ_STAGES,
         "temperature": config.GROQ_TEMPERATURE,
+        "stage_temperatures": config.GROQ_STAGE_TEMPERATURES,
+        "prompts": hashlib.sha256(Path(prompts.__file__).read_text(encoding="utf-8").encode("utf-8")).hexdigest()[:12],
+        "company_names": config.COMPANY_NAMES,
         "top_k": config.TOP_K,
         "min_similarity": config.MIN_SIMILARITY,
         "keyword_weight": config.KEYWORD_WEIGHT,

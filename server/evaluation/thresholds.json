@@ -1,5 +1,5 @@
 {
-  "result": "postgres_lakebase",
+  "result": "sec_classifier",
   "configuration": "Baseline (FAISS, 1.8)",
   "snapshot": "v1",
   "set_from": {

@@ -1,6 +1,6 @@
 """ROADMAP 2.3: keyword search inside Postgres, checked as an alternative.
 
-    python -m tools.postgres_keyword_check     # from server/, needs TEST_DATABASE_URL and the FAISS index
+    python -m tools.postgres_keyword_check     # from server/, needs TEST_DATABASE_URL and the pinned filings
 
 The roadmap names pg_search (ParadeDB). Neon has deprecated it: the extension
 is still listed, but creating it is refused, and Neon's replacement for BM25
@@ -57,8 +57,12 @@ def try_create(conn, name: str) -> tuple[bool, str | None]:
 
 
 def main() -> int:
-    metadata = config.SNAPSHOT_INDEX_DIR / "v1" / "metadata.json"
-    chunks = [c for c in json.loads(metadata.read_text(encoding="utf-8"))["chunks"] if c["ticker"] == TICKER]
+    from dataclasses import asdict
+
+    from db.ingest import snapshot_chunks
+    from evaluation import snapshot as snap
+
+    chunks = [asdict(c) for c in snapshot_chunks(snap.load()) if c.ticker == TICKER]
     cases = [c for c in golden_set.load() if c.spans and any(a.ticker == TICKER for a in c.about)]
     print(f"{len(chunks)} {TICKER} chunks, {len(cases)} answerable golden questions about {TICKER}")
 

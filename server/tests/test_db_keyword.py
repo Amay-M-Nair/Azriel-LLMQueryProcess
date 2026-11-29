@@ -50,11 +50,14 @@ def test_an_empty_corpus_scores_nothing():
 
 
 def test_scores_equal_bm25_on_every_real_chunk_for_every_golden_question():
-    """The FAISS-era index is what the baseline ran on: same chunks, same order."""
-    metadata = config.SNAPSHOT_INDEX_DIR / "v1" / "metadata.json"
-    if not metadata.exists():
-        pytest.skip(f"no FAISS index at {metadata.parent}: run  python -m ingestion.filings  (from server/)")
-    texts = [c["text"] for c in json.loads(metadata.read_text(encoding="utf-8"))["chunks"]]
+    """The chunks the baseline ran on, in its order (the ones the FAISS index held: NEO, P5)."""
+    from db.ingest import snapshot_chunks
+    from evaluation import snapshot as snap
+
+    snapshot = snap.load()
+    if not all(p.exists() for p in snap.paths(snapshot)):
+        pytest.skip("pinned filings missing: run  python -m evaluation.snapshot --fresh  (from server/)")
+    texts = [c.text for c in snapshot_chunks(snapshot)]
     old, new = BM25(texts), CompactBM25(texts)
     golden = config.PROJECT_ROOT / "evaluation" / "golden.jsonl"
     questions = [json.loads(line)["question"] for line in golden.read_text(encoding="utf-8").splitlines()]

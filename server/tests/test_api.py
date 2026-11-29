@@ -137,7 +137,8 @@ def test_ask_streams_stages_route_sources_tokens_then_done(client_for):
     assert {s["ticker"] for s in sources} == {"AAPL", "MSFT"}
     assert all(s["text"] and s["accession"] and s["end_char"] > s["start_char"] for s in sources)
     done = events[-1]
-    assert done["api_calls"] == 2 and done["tokens"]["prompt_tokens"] == 20 and "answer" in done["seconds"]
+    # One call, the answer: the question names Apple, so the classifier's rule settles it for free.
+    assert done["api_calls"] == 1 and done["tokens"]["prompt_tokens"] == 10 and "answer" in done["seconds"]
 
 
 def test_filters_narrow_the_search(client_for):

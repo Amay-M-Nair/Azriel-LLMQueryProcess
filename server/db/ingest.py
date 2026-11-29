@@ -70,7 +70,8 @@ class IngestReport:
 
 
 def snapshot_sources(snapshot: dict, cache_dir: Path | None = None) -> list[Source]:
-    """The pinned filings in the order the FAISS index added them: company by
+    """The pinned filings in the order the FAISS index added them (and Neon's
+    row ids follow, as the parity check needed): company by
     company, in `snapshot["companies"]` order, each company's filings in
     snapshot order."""
     from evaluation import snapshot as snap
@@ -81,8 +82,47 @@ def snapshot_sources(snapshot: dict, cache_dir: Path | None = None) -> list[Sour
             for f in snapshot["filings"] if f["ticker"] == ticker]
 
 
+def snapshot_chunks(snapshot: dict, cache_dir: Path | None = None) -> list[Chunk]:
+    """Every pinned filing's chunks, in ingest order, without embedding: the
+    chunks the evaluation searches, for checks that need their text (2.3's
+    real-data check, the memory tools).
+
+    Chunking 72 filings takes minutes, so the result is kept in
+    data/snapshot_chunks/, under a key made of the pinned filings' hashes and
+    the code that turns them into chunks (loader, chunker, chunk settings).
+    It replaces the FAISS index's metadata.json, which held the same chunks
+    (checked identical, field for field, when FAISS was retired: NEO, P5).
+    """
+    import hashlib
+    import json
+    from dataclasses import asdict
+
+    from ingestion import chunker, document_loader
+    from utils import config
+
+    key = hashlib.sha256(json.dumps({
+        "filings": [(f["accession"], f["sha256"]) for f in snapshot["filings"]],
+        "companies": snapshot["companies"],
+        "code": [Path(m.__file__).read_text(encoding="utf-8") for m in (chunker, document_loader)],
+        "chunk_words": config.CHUNK_WORDS, "overlap": config.CHUNK_OVERLAP_WORDS,
+    }).encode("utf-8")).hexdigest()[:16]
+    path = config.SNAPSHOT_CHUNKS_DIR / f"v{snapshot['version']}-{key}.jsonl"
+    if path.exists():
+        with open(path, encoding="utf-8") as f:
+            return [Chunk(**json.loads(line)) for line in f]
+    chunks = [c for source in snapshot_sources(snapshot, cache_dir) for c in chunks_of(source)]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(".partial")
+    with open(partial, "w", encoding="utf-8") as f:
+        for c in chunks:
+            f.write(json.dumps(asdict(c), ensure_ascii=False) + "\n")
+    partial.replace(path)
+    return chunks
+
+
 def chunks_of(source: Source) -> list[Chunk]:
-    """The filing's chunks, exactly as `ingestion.filings.index_snapshot` makes them."""
+    """The filing's chunks: the 1.3 baseline's loader and chunker, plus where
+    each one came from (filing) and sits (character offsets)."""
     r = source.record
     text = load_filing_text(source.path, r["sha256"])      # refuses a file that is not the pinned one
     chunks = chunk_pages([(1, text)], source=source_name(r))

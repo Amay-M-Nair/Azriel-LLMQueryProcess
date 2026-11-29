@@ -20,7 +20,7 @@ EMBED_DIM = 384  # output size of the model above
 # MUST stay under what the embedding model can read in one go - all-MiniLM
 # truncates at 256 tokens, about 175 words. A larger chunk is not an error and
 # not a warning: the overflow is simply never seen by the search, so those
-# words can never be found. build_index() checks this and tells you.
+# words can never be found.
 CHUNK_WORDS = 160
 CHUNK_OVERLAP_WORDS = 40   # overlap so a sentence split across chunks isn't lost
 TOP_K = 5                  # how many chunks to hand the model
@@ -94,6 +94,26 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
     "decompose": (GROQ_MODEL, "high"),
 }
 
+# Stages that label or restate a question run at temperature 0 (NEO, the SEC
+# classifier): at 1.0 the same question was routed differently from one run to
+# the next. The answer keeps GROQ_TEMPERATURE until the 6.2 ablation.
+GROQ_STAGE_TEMPERATURES: dict[str, float] = {"classify": 0.0, "rewrite": 0.0}
+
+# The companies the live index follows: the refresh job (2.7) adds each one's
+# new 10-K and 10-Q filings. The pinned snapshot is the same six, fixed.
+TRACKED_TICKERS = ("AAPL", "MSFT", "JPM", "JNJ", "WMT", "CVX")
+
+# The tracked companies' names, for the classifier's free rule: a question that
+# names one is a filing question without a model call. Tickers match too.
+COMPANY_NAMES: dict[str, tuple[str, ...]] = {
+    "AAPL": ("Apple",),
+    "MSFT": ("Microsoft",),
+    "JPM": ("JPMorgan", "JP Morgan", "J.P. Morgan"),
+    "JNJ": ("Johnson & Johnson", "Johnson and Johnson", "J&J"),
+    "WMT": ("Walmart",),
+    "CVX": ("Chevron",),
+}
+
 # Reasoning tokens count toward this, so it has to leave room for thinking
 # as well as for a Thorough answer.
 GROQ_MAX_TOKENS = 8192
@@ -122,9 +142,9 @@ USE_REFUSAL_FALLBACKS = True     # retry on another model if a request is declin
 # --- SEC EDGAR (ingestion/edgar.py) ----------------------------------------
 # Filings are cached here as data/filings/{ticker}/{fiscal_year}/{period}/.
 FILINGS_DIR = DATA_DIR / "filings"
-# The evaluation's FAISS index of the pinned snapshot, one folder per
-# snapshot version: data/snapshot_index/v1/ (ROADMAP 1.3).
-SNAPSHOT_INDEX_DIR = DATA_DIR / "snapshot_index"
+# The pinned snapshot's chunks, cached on disk for checks that need their text
+# (db.ingest.snapshot_chunks). The FAISS index that held them is retired (P5).
+SNAPSHOT_CHUNKS_DIR = DATA_DIR / "snapshot_chunks"
 # The keyword index built from Postgres, cached on disk and rebuilt only when
 # the chunks change (db/keyword.py, ROADMAP 2.5).
 KEYWORD_CACHE_DIR = DATA_DIR / "keyword_cache"

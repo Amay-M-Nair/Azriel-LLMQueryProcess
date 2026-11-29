@@ -32,7 +32,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 |---|---|---|
 | 0 Foundations | 7/7 | complete |
 | 1 Data and baseline | 9/9 | complete |
-| 2 Database and API | 6/7 | 2.7 Filing refresh |
+| 2 Database and API | 7/7 | complete |
 | 3 Structured outputs | 0/3 | 3.1 Schemas |
 | 4 Parsing and hybrid retrieval | 0/6 | 4.1 Layout-aware 10-K and 10-Q parsing |
 | 5 Reranking, expansion, refusal | 0/5 | 5.1 Cross-encoder reranker |
@@ -50,6 +50,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Parity: pgvector + BM25 (retrieval only) | 0.169 [0.096–0.247] | 0.137 [0.079–0.204] | 0.148 [0.090–0.211] |  |  |  |  |  | 2026-11-28 · f422f62 · v1 |
 | pgvector + lakebase_text BM25 (retrieval only) | 0.175 [0.103–0.253] | 0.142 [0.083–0.209] | 0.150 [0.092–0.213] |  |  |  |  |  | 2026-11-28 · f422f62 · v1 |
 | Postgres + lakebase_text (current pipeline) | 0.142 [0.078–0.212] | 0.113 [0.061–0.174] | 0.120 [0.069–0.177] | 0.751 [0.678–0.819] |  |  | $0.0005 | 14.7s | 2026-11-28 · 693b418 · v1 |
+| SEC classifier | 0.175 [0.103–0.253] | 0.146 [0.085–0.215] | 0.150 [0.091–0.216] | 0.753 [0.686–0.817] |  |  | $0.0005 | 15.2s | 2026-11-29 · f5d09b0 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -220,7 +221,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 - [x] **2.6 Parity check**
   - pgvector + BM25 vs FAISS on the golden set; FAISS is retired afterwards.
   - *Done when:* the parity row equals the baseline.
-- [ ] **2.7 Filing refresh**
+- [x] **2.7 Filing refresh**
   - `python -m ingestion.refresh`: for each tracked company, the 1.1 `latest` mode finds 10-K and 10-Q accession numbers not yet in `filings`, and 2.4 ingests them.
   - It writes to the live index only. The pinned snapshot and the evaluation are never touched.
   - Each run logs what it found and added; a failure on one company does not stop the others.

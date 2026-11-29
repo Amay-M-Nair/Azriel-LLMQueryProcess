@@ -14,7 +14,6 @@ import pytest
 
 from backend import intent_classifier, query_rewriter
 from backend.providers.base import Provider, ProviderError
-from ingestion.pipeline import build_index
 from utils import logs
 
 KEY = "AQ.super-secret-key-value-9f2b"
@@ -60,13 +59,18 @@ class Exploding(Provider):
         return None
 
 
-def test_ingest_logs_names_not_contents(tmp_path, captured):
-    document = tmp_path / "private_note.txt"
-    document.write_text(PRIVATE, encoding="utf-8")
-    build_index([document])
+def test_ingest_logs_names_not_contents(tmp_path, captured, neon_migrated):
+    """Through the Neon ingest (2.4): the old upload path went with FAISS (NEO, P5)."""
+    from db import ingest
+    from tests.test_db_ingest import fake_embed, make_source
+
+    neon_migrated.execute("TRUNCATE filings, tables, eval_runs CASCADE")
+    content = f"<html><body><p>{PRIVATE}</p></body></html>".encode()
+    source = make_source(tmp_path, "0000320193-25-000071", "10-Q", 2025, "Q3", content=content)
+    ingest.ingest(neon_migrated, [source], embed=fake_embed)
 
     written = "\n".join(captured)
-    assert "private_note.txt" in written, "the file name is worth logging"
+    assert "AAPL 10-Q Q32025" in written, "the filing's name is worth logging"
     assert "BLUEJAY-7741" not in written, "document contents reached the log"
     assert "Okonkwo" not in written
 

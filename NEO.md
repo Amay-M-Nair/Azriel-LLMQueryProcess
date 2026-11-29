@@ -61,6 +61,62 @@ Last checked against ROADMAP.md: 2026-11-29.
 - **Why:** it tied CompactBM25 on the golden set and was never worse (see *2.6* below), and it takes the tightest risk in the deployment (75 MB of headroom, 0.7) off the server.
 - **The price:** one more round trip per search (about 0.4 s from this machine, ~1–2 ms from a server in Ohio), and version risk: `lakebase_text` is 0.1.3.
 
+### D6. FAISS is retired, and the checks built on it are rewritten
+- **Status:** decided by the owner on 2026-11-29 (P5, "do P5 only now"). ROADMAP.md asks for this ("FAISS is retired afterwards", 2.6); what departs from it is listed here.
+- **What went:** `vectorstore/faiss_store.py`, `vectorstore/metadata_store.py`, the `faiss-cpu` package (uninstalled; `pip check` clean), the FAISS index on disk (`data/snapshot_index/`, 79 MB), and with them:
+  - `python -m ingestion.filings`, the 1.3 indexer. ROADMAP.md still names it; read it as `python -m db.ingest --snapshot` (2.4), which stores the same chunks in Neon.
+  - `build_index` in `ingestion/pipeline.py`, the old app's upload path into FAISS, ahead of 4.1 (D3 had it going there). `pipeline.py` now holds only `retrieve`. The PDF, Word and OCR readers in `document_loader.py`, now unused, still go in 4.1.
+  - `evaluation.parity` can no longer rerun. It keeps the functions that explain a difference (which its tests check) and prints the recorded comparison.
+- **What replaced what:**
+  - **The snapshot's chunks without FAISS:** `db.ingest.snapshot_chunks(snapshot)` chunks the pinned filings with 2.4's own `chunks_of` and caches the result in `data/snapshot_chunks/`. The cache is keyed by the filings' hashes and the loader and chunker code. Before the index was deleted, the rebuild was checked **identical, field for field, to the FAISS index's metadata: 31,119 chunks** (chunking takes 215 s once; the cache loads in 0.8 s).
+  - **1.3's checks:** chunk metadata, offsets and the refusal of an unpinned file are tested on chunks rather than on a FAISS index. The real-data check chunks the whole snapshot (31,119 chunks, every filing ≥ 50, offsets exact). Rerunning and resuming are 2.4's ingest behaviour, tested there.
+  - **2.2's checks:** `PgVectorStore` is held to a reference store, the retired FAISS store's search ported to numpy line for line. Before FAISS was deleted, the port was checked to return what FAISS returned on all 28 searches the tests make (every case, with and without a pool, scoped and unscoped).
+  - **2.3's real-data check** and the 2.3 tools (`tools.bm25_memory`, `tools.postgres_keyword_check`) read the cached chunks.
+  - **The backend tests' scratch store** is a two-chunk in-memory store. The logging test ("ingest logs names, not contents") goes through the Neon ingest.
+- **Why now:** nothing in the pipeline used FAISS after 2.6, and removing it changes no answer, so it can share tomorrow's evaluation run with the classifier (D5) without blurring what that run measures.
+
+### D5. An SEC classifier now, ahead of Phases 3 and 6
+- **Status:** decided by the owner on 2026-11-29, after the 2.6 run showed where the drop came from.
+- **ROADMAP.md says:** nothing on the classifier's prompt or rules. Phase 3 gives its reply a schema (`IntentResult`), and 6.1 and 6.3 add a route and measure routing.
+- **Why:** the classifier was the old document-chat app's, unchanged since 2026-09-17. Its prompt spoke of "the user's uploaded documents" (the example was a refund policy), it never saw the conversation, and it ran at temperature 1.0. In the 2.6 run it sent 10 golden questions to clarify, against 5 in the baseline, including complete questions such as "How much did STELARA sales fall from fiscal 2024 to fiscal 2025?". That was the whole of 2.6's drop.
+- **What changed** (`backend/intent_classifier.py`, `utils/prompts.py`, `utils/config.py`):
+  - **Two free rules before any model call:** a follow-up in a conversation (the rewriter's own test) is a filing question, and so is a question that names a tracked company, by ticker or by name (`config.COMPANY_NAMES`), if its filings are indexed.
+  - **A prompt for SEC filings:** what the filings can answer, products and segments named without the company, follow-ups, and "unknown" only for text that is not a question. Its examples are deliberately not golden questions. The 72 filing names became one line ("AAPL, MSFT, … (10-K and 10-Q, fiscal 2024-2026)").
+  - **The model sees the earlier questions** (up to two, not the answers).
+  - **Classify and rewrite run at temperature 0** (`config.GROQ_STAGE_TEMPERATURES`). The answer stays at 1.0 until the 6.2 ablation.
+  - **"Unknown" still searches when filings are indexed;** only an empty question goes to clarify. The clarify message no longer says "upload a document".
+  - Answer records are version 3, and the prompts are hashed into the answer-set fingerprint, so a prompt change always starts a new set.
+- **Checked on the golden set, classifier alone** (`python -m evaluation.routing`, two passes on gpt-oss-20b, `results/routing_check.json`):
+  - **101 of 101 route to retrieval on both passes, with no difference between the passes.** The old classifier: 96 in the baseline, 90 in the 2.6 run.
+  - Rules settle 93 for free (71 name a company, 12 are follow-ups, 10 ask for a summary). The model places the other 8. About 3.5K tokens a pass, against about 46K for the old classifier's calls in the 2.6 run.
+  - With the first prompt, whose examples came from the golden set, Sam's Club still came back "unknown" and was searched anyway. With non-golden examples the model places it itself.
+  - Outside the golden set: "What is EBITDA?", "What does a 10-Q contain?", "What is the capital of France?" and a poem request go to direct, "What is 12% of 450?" to the calculator, and "Which company has the highest revenue?" to retrieval. **"hello" now searches too**, since only an empty question goes to clarify; the answer step finds nothing relevant. Left as it is.
+- **The full run** (`python -m evaluation.evaluate --name "SEC classifier" --out sec_classifier --order 4`, 2026-11-29, answers `72b29ba514e2`, `results/sec_classifier.json`). **All 101 questions routed to retrieval**, against 90 in the 2.6 run and 96 in the baseline:
+
+  | Metric | Baseline (FAISS, 1.8) | 2.6 run (old classifier) | SEC classifier | vs baseline [95% CI] | vs 2.6 run [95% CI] |
+  |---|---|---|---|---|---|
+  | Recall@5 | 0.169 | 0.142 | **0.175** | +0.007 [0.000, +0.018] | +0.034 [0.000, +0.079] |
+  | Recall@10 | 0.231 | 0.198 | 0.220 | −0.011 [−0.034, 0.000] | +0.022 [−0.022, +0.067] |
+  | MRR | 0.137 | 0.113 | **0.146** | +0.009 [−0.001, +0.023] | +0.032 [−0.001, +0.077] |
+  | nDCG@10 | 0.148 | 0.120 | 0.150 | +0.002 [−0.009, +0.014] | +0.030 [−0.004, +0.075] |
+  | Faithfulness | 0.749 | 0.751 | 0.753 | +0.005 [−0.061, +0.072] | −0.009 [−0.076, +0.062] |
+  | Answer relevancy | 0.679 | 0.612 | 0.686 | +0.006 [−0.082, +0.095] | +0.074 [−0.018, +0.167] |
+  | Context precision | 0.186 | 0.155 | 0.195 | +0.009 [−0.017, +0.034] | **+0.039 [+0.006, +0.084]** |
+  | Context recall | 0.302 | 0.245 | 0.296 | −0.007 [−0.050, +0.032] | **+0.051 [+0.011, +0.101]** |
+  | Answer correctness | 0.435 | 0.388 | **0.438** | +0.003 [−0.056, +0.060] | +0.050 [−0.005, +0.107] |
+  | $/query | $0.00048 | $0.00046 | $0.00047 | | |
+  | p50 / p95 | 10.2 / 16.2 s | 8.4 / 14.7 s | 10.9 / 15.2 s | | |
+
+  - **The 2.6 drop is fully recovered.** Every interval against the baseline includes 0. Against the 2.6 run, context precision and context recall are up by more than resampling explains, and the rest point the same way.
+  - **Recall@5 is lakebase's retrieval-only figure (0.175)**: with every question searched, the full pipeline now shows the keyword engine's small gain.
+  - **Follow-ups recovered most:** recall@5 0.08 → 0.25 (the baseline's), and correctness 0.22 → 0.51, above the baseline's 0.39.
+  - **By type** (recall@5, baseline / 2.6 run / now): cross-period 0.27 / 0.27 / 0.27, definition 0.20 / 0.20 / 0.20, follow-up 0.25 / 0.08 / 0.25, summary 0.00 / 0.06 / 0.06, table 0.09 / 0.09 / 0.09, text 0.20 / 0.15 / 0.20.
+  - **Recall@10 is a little under the baseline** (−0.011, the interval touching 0). The rewriter now runs at temperature 0, so some follow-ups are searched with a different rewrite than the baseline's.
+  - **p50 latency rose about 2.5 s** over the 2.6 run, as 10 more questions now search and get a full answer instead of the instant clarify message.
+  - The regression check passes (`thresholds.json` now checks this row; the floors stay those of 1.8). Answer correctness, 0.438 against its floor of 0.380, is no longer close.
+  - **Cost:** Groq about 101 gpt-oss-120b answers (6 per-minute waits, none regenerated). Bedrock 456 judge calls, about $0.50.
+- **Tests:** 9 new in `tests/test_intent_routing.py`: the company rule (names, tickers, whole words only, indexed companies only), the follow-up rule, what the model is shown, search-anyway, clarify only when empty, and the stage temperatures.
+
 ---
 
 ## Decisions within the roadmap
@@ -77,6 +133,25 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
 | psycopg-pool | not added | One connection is enough for now; revisit at 2.5 if the API needs a pool. |
 
 `pip check` is clean.
+
+### 2.7 — The filing refresh (2026-11-29)
+- **CLI:** `python -m db.refresh [--dry-run] [--ticker X ...] [--test]` (`server/db/refresh.py`). It lives in `db/` rather than `ingestion/` (where the roadmap names it), as 2.4 does, so adding it does not mark the results stale.
+- **Which companies:** `config.TRACKED_TICKERS`, the snapshot's six.
+- **What counts as new:** an accession number EDGAR lists that `filings` does not hold, *and* filed no earlier than the newest filing stored for the company. EDGAR's recent listing reaches back years, so "not stored" alone would pull in history from before the index began. A company with nothing stored starts from its latest 10-K. The snapshot's accessions are never offered.
+- **How it is stored:** through 2.4's `ingest()`, unchanged: fetch through the 1.1 cache, then parse, chunk, embed, store each filing in one transaction, and reindex the live keyword search once something changed.
+- **Failures:** one company's failure is recorded with its error, and the others carry on. The run exits 1 if any company failed, for a scheduler to notice (9.4).
+- **The log:** every run (not dry runs) appends a line to `data/refresh_log.jsonl`: per company, what was found, what was added, the chunks, any error or note.
+- **A ticker on a new CIK** (ExxonMobil's 2026 move, *Findings, 1.1–1.2*): noted in the run's report and the log. The new filings are stored under the new CIK, and nothing from the predecessor record is fetched. Following a predecessor stays undecided until a tracked company does this.
+- **The first real run (production, 2026-11-29):** the dry run listed 12 new filings, the current fiscal year's 10-Qs, which the snapshot leaves out because it pins complete years only: MSFT 1, JPM 3, JNJ 3, WMT 2, CVX 3, AAPL none. The real run added all 12 (4,789 chunks) in 209 s, and a second run added nothing in 5 s.
+  - The live index now holds **84 filings, 35,908 chunks**; the database is **186 MB** of the free 1 GB.
+  - **The evaluation did not move:** before and after, its answer-set fingerprint (`72b29ba514e2`) and its lakebase table's stamp (31,119 chunks, same text hash) are identical.
+- **Bug found by the tests:** `refresh()` closed an EDGAR client it had been handed, so a second run on the same client failed, and the first version of the test missed it because the failed run "found nothing". It now closes only a client it made itself, and every test run asserts that no company failed.
+- **Tests:** `tests/test_db_refresh.py` (9), with the recorded EDGAR stand-in from 1.1 (NWND, fictional) and a throwaway schema on the test branch:
+  - one new filing is inserted, and a second run inserts nothing;
+  - history before the newest stored filing stays out, and a company with nothing stored starts from its latest 10-K;
+  - the snapshot is never touched, and a failing company does not stop the others;
+  - a dry run downloads and stores nothing, a CIK move is noted, and each run is logged.
+- **Not done here:** running it on a schedule, which is 9.4's job (a Render cron job, or a GitHub Actions schedule).
 
 ### 2.6 — Parity, and the keyword engine (2026-11-29)
 - **Tool:** `python -m evaluation.parity [--lakebase]` (from `server/`). It runs every answerable golden question through FAISS and Postgres, using the exact query the baseline searched with (from its answer record). That isolates retrieval from the classifier and the rewriter. No LLM calls. It writes `results/parity.json`, `results/lakebase.json` (Results rows) and `results/parity_report.json` (the detail).
@@ -124,7 +199,7 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
   - The regression check passes (`thresholds.json` now checks this row; the floors stay those of 1.8). Answer correctness, 0.388 against its floor of 0.380, is the closest.
   - One judge reply hit its 8,192-token limit (`cvx-revenue-q3-2025`, answer correctness). The rerun graded it from 2 calls.
 - **Cost of the run:** Groq about 170K tokens of gpt-oss-120b's 200K daily (1,243 s of answering), and about 510 judge calls on Bedrock (about $0.55).
-- **FAISS is out of the pipeline:** the evaluation and the API search Neon, and `backend/` no longer imports FAISS. The FAISS code stays for now (P5).
+- **FAISS is out of the pipeline:** the evaluation and the API search Neon, and `backend/` no longer imports FAISS. The FAISS code itself was removed afterwards (D6).
 - **Tests:** `tests/test_parity.py` (17). It checks how a difference is explained (duplicate, near tie, unexplained, pool edge) and holds the recorded run to the definition of parity. On the test branch it checks lakebase's scores, any-word matching, the snapshot-only table and its rebuild when the text changes, that an ingest keeps the live statistics exact (and fails without the reindex), and that the service uses the configured engine. `pytest` ticked 2.6.
 
 ### 2.6 — Both keyword engines are measured; lakebase_text is used if it is worth it (owner, 2026-11-28)
@@ -414,5 +489,5 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
 - **P1. RAGAS only on key runs.** Run RAGAS on the baseline, on the best configuration of each phase, and on the final system: about 6–8 runs, not one per ablation. Retrieval metrics still run on every experiment, since they cost nothing. On Bedrock this is about $20–30 in all; RAGAS on every ablation (~20 runs) would be about $65.
 - **P3. Check the judge early, not only in 7.5.** After the 1.8 run, the owner hand-labels about 25 grades (faithfulness and answer correctness). Agreement is reported as Cohen's kappa with a CI (`metrics.py` already has it), before the baseline numbers are used to decide anything. 7.5 keeps the full ~50-label calibration. Cost: the owner's time, $0.
 - **P4. An exact figure check beside answer correctness.** Free and deterministic: does the answer state the reference's figures (allowing rounding and millions written as billions), and does it state figures the reference does not? `golden check` already matches numbers this way. For financial questions this is a firmer signal than an LLM's statement matching, and it catches the case above, where the judge's leniency did not.
-- **P5. Remove the FAISS code in 4.1, not at 2.6.** ROADMAP.md says "FAISS is retired afterwards" (2.6). The pipeline no longer uses it. But the 1.3 check (indexing the snapshot), the 2.2 check (Postgres against FAISS), the in-memory store the backend tests use, and the old upload path (D3, due to go in 4.1) are all built on it, and `evaluation.parity` needs it to rerun. Proposed: delete `vectorstore/faiss_store.py`, `faiss-cpu` and the FAISS index on disk in 4.1, together with the upload path, rewriting those checks against Postgres.
+- **P5. Remove the FAISS code.** *Agreed by the owner on 2026-11-29, for now rather than 4.1, and done: see D6.*
 - **P2. Somewhere to see online metrics.** The roadmap records traces (8.3 MLflow tracing), but nothing aggregates live metrics into a view, feedback signal or alert. Could join Phase 8 or 9.

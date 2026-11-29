@@ -146,9 +146,9 @@ def process(
     # --- What kind of question is this? ---
     say("Working out what you are asking")
     with trace.timed("classify"):
-        before = intent_classifier.classify_by_rule(query.cleaned, has_index)
+        before = intent_classifier.classify_by_rule(query.cleaned, has_index, sources, history)
         trace.intent = intent_classifier.classify(
-            query.cleaned, has_index=has_index, sources=sources, provider=provider
+            query.cleaned, has_index=has_index, sources=sources, provider=provider, history=history
         )
     if before is None and trace.intent.from_model:
         trace.api_calls += 1
@@ -181,8 +181,8 @@ def process(
         return Plan(
             trace,
             message=(
-                "I could not tell what that is asking. Try rephrasing it, or "
-                "upload a document if it is about one of your files."
+                "I could not tell what that is asking. Try naming the company "
+                "and the period, for example \"Apple's net sales in fiscal 2026\"."
             ),
         )
 

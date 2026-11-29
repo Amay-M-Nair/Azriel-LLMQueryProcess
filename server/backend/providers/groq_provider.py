@@ -79,6 +79,7 @@ class GroqProvider(Provider):
         )
         staged = copy.copy(self)
         staged.model, staged.reasoning_effort, staged.last_usage = model, effort, None
+        staged.temperature = config.GROQ_STAGE_TEMPERATURES.get(stage, self.temperature)
         staged.stage = stage
         return staged
 

@@ -49,7 +49,6 @@ groq==1.7.0               # groq      - the answerer (gpt-oss-120b / 20b)
 # ollama needs no package: it is reached over plain HTTP on localhost
 
 # Vector index (retired after the pgvector parity check, ROADMAP 2.6)
-faiss-cpu==1.16.0
 
 # --- SEC EDGAR -------------------------------------------------------------
 # Filings are fetched over plain HTTP (ingestion/edgar.py, Phase 1).

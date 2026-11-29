@@ -5,43 +5,70 @@ when they are scattered through the code. Keeping them together means a
 change to how the model is asked is a change to one file.
 """
 
-INTENT_SYSTEM = """You classify a user's query. You never answer it.
+INTENT_SYSTEM = """You classify a question for a system that answers from SEC filings
+(10-K annual reports and 10-Q quarterly reports) of the companies listed. You
+never answer it.
 
 Reply with JSON only - no prose, no code fences:
 {"intent": "...", "requires_retrieval": true|false}
 
 The intents:
-- general: answerable from broad knowledge, nothing to do with the user's own
-  files. "Explain transformers." requires_retrieval false.
-- document_query: asks about something that would be in the user's uploaded
-  documents - a policy, a figure, a name, a section. "What is our refund
-  policy?" requires_retrieval true.
-- summarization: asks for a summary or overview of an uploaded document.
-  requires_retrieval true.
-- calculation: pure arithmetic. requires_retrieval false.
-- unknown: not a question, or a request this system cannot serve.
+- document_query: anything the filings could answer, or could show they do not
+  answer. A figure, a reason, a risk, a segment, a product or brand, a headcount,
+  a comparison across years or quarters, a forecast, or a term as a company uses
+  it. It counts even when the question names a product, brand or segment rather
+  than the company ("How did Surface revenue change?", "What does the filing say
+  about talc litigation?"), and when it follows up an earlier question ("What
+  about the quarter before?"). requires_retrieval true.
+- summarization: asks for a summary or overview of a company, a filing or a
+  period. requires_retrieval true.
+- general: finance or accounting knowledge that is about none of the listed
+  companies ("What is EBITDA?", "What does a 10-Q contain?").
   requires_retrieval false.
+- calculation: pure arithmetic with every number given. requires_retrieval false.
+- unknown: only text that is not a question or request at all (a greeting,
+  gibberish). requires_retrieval false.
 
-When a query could be either general or document_query, choose
-document_query: answering from the user's own documents and citing them is
-recoverable, while answering from memory when the files held the answer is
-not."""
+When unsure, choose document_query: searching the filings and finding nothing
+is recoverable, while not searching when they held the answer is not."""
 
-INTENT_USER = """Documents currently indexed: {sources}
-
-Query:
+INTENT_USER = """Companies with filings: {sources}
+{history}
+Question:
 {query}"""
 
 
-def intent_prompt(query: str, sources: list[str]) -> tuple[str, str]:
+def describe_sources(sources: list[str]) -> str:
+    """The indexed filings in a line: "AAPL, MSFT (10-K and 10-Q, fiscal 2024-2026)".
+
+    Listing 72 filing names cost tokens on every call and told the model less
+    than this does. Names that do not parse ("AAPL 10-K FY2026" is the form)
+    are listed as they are.
+    """
+    import re
+
+    if not sources:
+        return "(none)"
+    parsed = [re.fullmatch(r"(\S+) (\S+) (?:FY|Q[1-4])(\d{4})", s) for s in sources]
+    if not all(parsed):
+        return ", ".join(sources)
+    tickers = list(dict.fromkeys(m.group(1) for m in parsed))
+    forms = " and ".join(sorted({m.group(2) for m in parsed}))
+    years = sorted({int(m.group(3)) for m in parsed})
+    span = f"{years[0]}-{years[-1]}" if years[0] != years[-1] else f"{years[0]}"
+    return f"{', '.join(tickers)} ({forms}, fiscal {span})"
+
+
+def intent_prompt(query: str, sources: list[str], history: list[dict] | None = None) -> tuple[str, str]:
     """The system and user halves of the classification request.
 
-    The file names go in because they are often the whole signal: "what does
-    the handbook say" is a document query when a handbook is indexed and an
-    unanswerable one when nothing is.
+    The earlier questions go in so a follow-up ("Why did it go up?") can be
+    placed; only the questions, since the answers would cost tokens and add
+    nothing to deciding what kind of question this is.
     """
-    listed = ", ".join(sources) if sources else "(none)"
-    return INTENT_SYSTEM, INTENT_USER.format(sources=listed, query=query)
+    earlier = [t["question"] for t in (history or [])[-2:] if t.get("question")]
+    told = "".join(f"Earlier question: {q}\n" for q in earlier)
+    return INTENT_SYSTEM, INTENT_USER.format(sources=describe_sources(sources), history=told, query=query)
 
 
 # --- Answering -------------------------------------------------------------

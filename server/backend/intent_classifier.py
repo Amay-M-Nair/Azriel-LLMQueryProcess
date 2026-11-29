@@ -10,6 +10,17 @@ Every path returns an Intent. There is no failure mode where classification
 raises and takes the question down with it: a model that is unreachable, or
 that replies with something other than JSON, falls back to a route that still
 answers.
+
+Built for SEC filings (NEO, the SEC classifier, 2026-11-29). The classifier it
+replaced was the old document-chat app's: written for uploaded files, blind to
+the conversation, and run at temperature 1.0, it sent complete filing
+questions and most follow-ups to "clarify" and routed differently from one run
+to the next (2.6). Now:
+- a follow-up in a conversation, or a question that names a tracked company,
+  is a filing question by rule, at no cost;
+- the model sees the earlier questions, and runs at temperature 0;
+- with filings indexed, the model's "unknown" still searches: finding nothing
+  is recoverable, and a question that was never searched always scores 0.
 """
 
 import json
@@ -18,7 +29,7 @@ from dataclasses import dataclass
 
 from backend import calculator
 from backend.llm import Provider, ProviderError, ProviderNotReady
-from utils import logs, prompts
+from utils import config, logs, prompts
 
 log = logs.get(__name__)
 
@@ -65,7 +76,25 @@ def _intent(name: str, method: str, reason: str, requires_retrieval=None) -> Int
     return Intent(name, requires_retrieval, method, reason)
 
 
-def classify_by_rule(query: str, has_index: bool) -> Intent | None:
+def names_a_company(query: str, sources: list[str] | None) -> str | None:
+    """The tracked company the question names, by ticker or by name, if any.
+
+    Only companies with filings indexed count: naming one that is not would
+    send a question to search filings that are not there.
+    """
+    indexed = {s.split()[0] for s in sources or [] if s.split()}
+    for ticker, names in config.COMPANY_NAMES.items():
+        if ticker not in indexed:
+            continue
+        if re.search(rf"\b{re.escape(ticker)}\b", query):
+            return ticker
+        if any(re.search(rf"(?<![\w&]){re.escape(name)}(?![\w&])", query, re.IGNORECASE) for name in names):
+            return ticker
+    return None
+
+
+def classify_by_rule(query: str, has_index: bool, sources: list[str] | None = None,
+                     history: list[dict] | None = None) -> Intent | None:
     """The free pass. None means this one needs the model."""
     if not query.strip():
         return _intent(UNKNOWN, "heuristic", "the query is empty")
@@ -84,6 +113,17 @@ def classify_by_rule(query: str, has_index: bool) -> Intent | None:
         # Retrieval is impossible, so the only question worth asking is
         # whether the model can answer unaided - and it may as well try.
         return _intent(GENERAL, "heuristic", "no documents are indexed")
+
+    from backend.query_rewriter import needs_rewriting
+
+    if needs_rewriting(query, history or []):
+        # Every turn of this system is about the filings, so a question that
+        # leans on the one before is too. The rewriter makes it standalone.
+        return _intent(DOCUMENT_QUERY, "heuristic", "a follow-up in the conversation")
+
+    company = names_a_company(query, sources)
+    if company:
+        return _intent(DOCUMENT_QUERY, "heuristic", f"names a tracked company ({company})")
 
     return None
 
@@ -133,16 +173,17 @@ def classify(
     has_index: bool,
     sources: list[str] | None = None,
     provider: Provider | None = None,
+    history: list[dict] | None = None,
 ) -> Intent:
     """Name the intent, using the model only when the rules cannot decide."""
-    ruled = classify_by_rule(query, has_index)
+    ruled = classify_by_rule(query, has_index, sources, history)
     if ruled is not None:
         return ruled
 
     if provider is None:
         return _fallback(has_index, "no provider available to classify with")
 
-    system, user = prompts.intent_prompt(query, sources or [])
+    system, user = prompts.intent_prompt(query, sources or [], history)
     try:
         reply = provider.for_stage("classify").complete(system, user)
     except (ProviderNotReady, ProviderError) as exc:
@@ -158,6 +199,11 @@ def classify(
         return _fallback(has_index, "classifier did not return usable JSON")
 
     name, retrieval = parsed
+    if name == UNKNOWN and has_index:
+        # The rules already caught the empty query, so this has words in it.
+        # Searching and finding nothing is recoverable (the answer says the
+        # filings do not say); refusing to search never is.
+        return _intent(DOCUMENT_QUERY, "llm", "the model could not place it; searched anyway")
     if retrieval and not has_index:
         # The model cannot know what is indexed better than we do.
         return _intent(name, "llm", "model chose retrieval, but nothing is indexed",

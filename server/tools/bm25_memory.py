@@ -1,13 +1,13 @@
 """ROADMAP 2.3: how much memory does keyword search need at full size?
 
-    python -m tools.bm25_memory          # from server/, needs data/snapshot_index/v1/
+    python -m tools.bm25_memory          # from server/, needs the pinned filings (data/filings/)
 
 Builds BM25 over every chunk of the pinned snapshot (31,119) two ways, each in
 a fresh subprocess, and records what the process holds afterwards and at its
 peak, against the ~75 MB of headroom 0.7 left on a 512 MB server:
 
-- `BM25` (vectorstore/keyword.py), what the FAISS store uses: built from a
-  list holding every chunk's text, as the FAISS metadata does.
+- `BM25` (vectorstore/keyword.py), what the FAISS store used: built from a
+  list holding every chunk's text, as the FAISS metadata did.
 - `CompactBM25` (db/keyword.py): fed one chunk at a time, as `KeywordIndex.load`
   feeds it from Postgres in batches, so the texts are never all in memory.
 
@@ -78,11 +78,10 @@ def run(mode: str, path: Path) -> dict:
 
 
 def main() -> int:
-    metadata = config.SNAPSHOT_INDEX_DIR / "v1" / "metadata.json"
-    if not metadata.exists():
-        print(f"no FAISS index at {metadata.parent}: run  python -m ingestion.filings", file=sys.stderr)
-        return 1
-    chunks = json.loads(metadata.read_text(encoding="utf-8"))["chunks"]
+    from db.ingest import snapshot_chunks
+    from evaluation import snapshot as snap
+
+    chunks = [{"text": c.text} for c in snapshot_chunks(snap.load())]   # cached; chunking takes minutes once
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "texts.jsonl"
         with open(path, "w", encoding="utf-8") as f:

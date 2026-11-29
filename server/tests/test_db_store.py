@@ -1,11 +1,16 @@
-"""Search over Postgres gives what the FAISS store gives (ROADMAP 2.2).
+"""Search over Postgres gives what the FAISS store gave (ROADMAP 2.2).
 
 Done when: store tests pass against a test database. The central check runs
-the FAISS `VectorStore` and `PgVectorStore` over the same chunks and vectors
-and asks for identical results, in every branch of the search: meaning only,
-hybrid over every chunk, hybrid over a pool, the similarity floor with its
-keyword rescue, and a store scoped to some filings. 2.6 repeats this at full
-size on the golden set.
+`PgVectorStore` and a reference store over the same chunks and vectors and asks
+for identical results, in every branch of the search: meaning only, hybrid over
+every chunk, hybrid over a pool, the similarity floor with its keyword rescue,
+and a store scoped to some filings. 2.6 checked the same at full size on the
+golden set, against FAISS itself.
+
+The reference is the retired FAISS store's search ported to numpy, line for
+line: what the baseline ran on. Until FAISS was retired (NEO, P5) these tests
+ran against FAISS directly, and the port was checked to return the same as
+FAISS on every case here before FAISS went.
 """
 
 import numpy as np
@@ -15,8 +20,7 @@ from db.store import Filters, KeywordIndex, PgVectorStore, where
 from ingestion.chunker import Chunk
 from ingestion.filings import source_name
 from utils import config
-from vectorstore.faiss_store import VectorStore
-from vectorstore.metadata_store import DocumentRecord
+from vectorstore.keyword import BM25
 
 pytestmark = pytest.mark.roadmap("2.2")
 
@@ -57,14 +61,67 @@ def corpus(seed=7):
 CHUNKS, VECTORS, SECTIONS = corpus()
 
 
-def faiss_store(keep=lambda chunk: True) -> VectorStore:
-    store = VectorStore()
-    for name in dict.fromkeys(c.source for c in CHUNKS):
-        rows = [i for i, c in enumerate(CHUNKS) if c.source == name and keep(c)]
-        if rows:
-            store.add(VECTORS[rows], [CHUNKS[i] for i in rows],
-                      DocumentRecord(name=name, content_hash="x", pages=1, chunk_count=len(rows)))
-    return store
+class ReferenceStore:
+    """The retired FAISS store's search, ported to numpy line for line.
+
+    An exact inner-product scan (what IndexFlatIP did), the original BM25
+    (vectorstore/keyword.py) over the store's own chunks, and the same blend,
+    pool sizes and keyword rescue. Kept independent of db/store.py on purpose:
+    it restates the baseline's behaviour rather than reusing the code under test.
+    """
+
+    def __init__(self, keep=lambda chunk: True):
+        rows = [i for i, c in enumerate(CHUNKS) if keep(c)]
+        self.chunks = [CHUNKS[i] for i in rows]
+        self.vectors = VECTORS[rows]
+        self.bm25 = BM25([c.text for c in self.chunks])
+
+    def __len__(self):
+        return len(self.chunks)
+
+    @property
+    def sources(self):
+        return list(dict.fromkeys(c.source for c in self.chunks))
+
+    @property
+    def total_words(self):
+        return sum(len(c.text.split()) for c in self.chunks)
+
+    def search(self, query_vector, k, query=None, min_similarity=None):
+        total = len(self)
+        if total == 0:
+            return []
+        k = min(k, total)
+        if query and total <= config.HYBRID_EXACT_LIMIT:
+            pool = total
+        elif query:
+            pool = min(total, max(k * config.HYBRID_POOL_MULTIPLIER, config.HYBRID_POOL_MIN))
+        else:
+            pool = k
+        scores = self.vectors @ np.asarray(query_vector, dtype="float32")
+        ids = np.argsort(-scores, kind="stable")[:pool]       # ties in insertion order, as FAISS's scan
+        cosine = scores[ids]
+        lexical = None
+        if query:
+            raw = self.bm25.scores(query)[ids]
+            if raw.max() > 0:
+                lexical = raw / raw.max()
+                spread = cosine.max() - cosine.min()
+                dense = (cosine - cosine.min()) / spread if spread else cosine * 0
+                ranking = (1 - config.KEYWORD_WEIGHT) * dense + config.KEYWORD_WEIGHT * lexical
+                order = np.argsort(-ranking)
+                cosine, ids, lexical = cosine[order], ids[order], lexical[order]
+        if min_similarity is not None:
+            related = cosine >= min_similarity
+            if lexical is not None:
+                related |= lexical >= config.KEYWORD_RESCUE
+            cosine, ids = cosine[related], ids[related]
+        return [(self.chunks[int(i)], float(score)) for i, score in zip(ids[:k], cosine[:k])]
+
+
+def faiss_store(keep=lambda chunk: True) -> ReferenceStore:
+    """The baseline's search over these chunks (named for what it stands in for)."""
+    return ReferenceStore(keep)
 
 
 def query_vector(near: int, noise: float, seed: int) -> np.ndarray:
@@ -150,7 +207,7 @@ CASES = [  # (query text, near chunk, noise, k, min_similarity)
 
 
 @pytest.mark.parametrize("text, near, noise, k, floor", CASES)
-def test_search_matches_the_faiss_store(db, text, near, noise, k, floor):
+def test_search_matches_the_baseline_search(db, text, near, noise, k, floor):
     probe = query_vector(near, noise, seed=near)
     expected = faiss_store().search(probe, k, query=text, min_similarity=floor)
     got = PgVectorStore(db, keyword=keyword_index(db)).search(probe, k, query=text, min_similarity=floor)
@@ -159,7 +216,7 @@ def test_search_matches_the_faiss_store(db, text, near, noise, k, floor):
 
 
 @pytest.mark.parametrize("text, near, noise, k, floor", CASES[1:5])
-def test_search_over_a_pool_matches_the_faiss_store(db, monkeypatch, text, near, noise, k, floor):
+def test_search_over_a_pool_matches_the_baseline_search(db, monkeypatch, text, near, noise, k, floor):
     """Above HYBRID_EXACT_LIMIT both stores blend over a candidate pool."""
     monkeypatch.setattr(config, "HYBRID_EXACT_LIMIT", 100)
     probe = query_vector(near, noise, seed=near)
@@ -168,7 +225,7 @@ def test_search_over_a_pool_matches_the_faiss_store(db, monkeypatch, text, near,
     assert_same(expected, got)
 
 
-def test_a_scoped_store_matches_a_faiss_store_of_just_those_filings(db):
+def test_a_scoped_store_matches_a_baseline_store_of_just_those_filings(db):
     """The evaluation's view: only the pinned filings, as if nothing else existed."""
     scope = Filters(accessions=[f[0] for f in FILINGS[:3]])
     expected_store = faiss_store(keep=lambda c: c.accession in scope.accessions)
@@ -182,7 +239,7 @@ def test_a_scoped_store_matches_a_faiss_store_of_just_those_filings(db):
                 store.search(probe, 10, query="xenoberry cash"))
 
 
-def test_the_whole_store_reports_what_faiss_reports(db):
+def test_the_whole_store_reports_what_the_baseline_store_reports(db):
     store, expected = PgVectorStore(db), faiss_store()
     assert (len(store), store.sources, store.total_words) == (len(expected), expected.sources,
                                                               expected.total_words)

@@ -25,7 +25,8 @@ RAGAS for evaluation with DeepSeek on AWS Bedrock as the judge.
                     |         fiscal year and period)
                [embedder]     all-MiniLM-L6-v2, 384 numbers per chunk, locally
                     |
-               [store]        FAISS today; Postgres + pgvector from Phase 2
+               [store]        Neon Postgres: pgvector for meaning,
+                              lakebase_text BM25 for keywords
 
  a question -> classify -> route -> rewrite follow-ups -> hybrid search
             (meaning + BM25 keywords) -> top 5 chunks -> gpt-oss answers
@@ -74,12 +75,15 @@ Run these from `server/`, with `../.venv/Scripts/python.exe -m ...`:
 |---|---|
 | `ingestion.edgar AAPL` | List a company's recent 10-K and 10-Q filings |
 | `evaluation.snapshot` | Fetch the pinned filings and check every hash |
-| `ingestion.filings` | Index the snapshot into `data/snapshot_index/` (FAISS) |
+| `db.ingest --snapshot` | Load the pinned snapshot into Neon (`--ticker X --latest` for one company's newest, `--status` to report) |
+| `db.refresh` | Add every tracked company's new 10-K and 10-Q filings to the live index (`--dry-run` to list them) |
 | `evaluation.evaluate` | Answer and grade the golden set, write a Results row |
 | `evaluation.regression` | Check the last run against `thresholds.json` |
 | `evaluation.golden check` | Validate the golden set against the filings |
 | `evaluation.judge --ping` | Check the RAGAS judge is reachable |
 | `db.migrate` | Apply schema migrations to Neon (`--test` for the test branch, `--status` to list) |
+| `evaluation.routing` | Route every golden question with the classifier alone, twice |
+| `uvicorn api.app:app` | Serve the API locally: `POST /ask` (streamed answers), `GET /filings`, `GET /health` |
 
 The golden-set review tool is a local Streamlit page, never deployed:
 
@@ -98,9 +102,9 @@ Everything Python is under `server/`:
 | Package | Job |
 |---|---|
 | `backend/` | Classify a question, route it, rewrite follow-ups, build the prompt; `providers/` holds Groq and Ollama |
-| `ingestion/` | EDGAR fetching, filing text, chunking, embedding, indexing |
-| `vectorstore/` | The FAISS index and BM25, retired after the parity check (2.6) |
-| `db/` | Neon: connections, migrations, the pgvector store |
+| `ingestion/` | EDGAR fetching, filing text, chunking, embedding, retrieval |
+| `vectorstore/` | The original BM25, kept as the reference CompactBM25 is checked against (FAISS was retired after 2.6) |
+| `db/` | Neon: connections, migrations, the pgvector store, keyword search, ingest and the filing refresh |
 | `evaluation/` | Snapshot, golden set, metrics, RAGAS judge, the evaluation run, regression floors |
 | `tools/` | The ROADMAP.md generator, ONNX export, the memory measurement |
 | `utils/` | Settings (`config.py`), logging with secret redaction, prompts |

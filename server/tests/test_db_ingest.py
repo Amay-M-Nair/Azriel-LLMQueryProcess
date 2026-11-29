@@ -66,7 +66,7 @@ def sources(tmp_path):
             make_source(tmp_path, "0000320193-25-000079", "10-K", 2025, "FY", paragraphs=20)]
 
 
-def test_filings_and_chunks_land_as_the_faiss_index_has_them(db, sources):
+def test_filings_and_chunks_land_as_the_baseline_index_had_them(db, sources):
     report = ingest.ingest(db, sources, embed=fake_embed)
     assert report.inserted == ["AAPL 10-Q Q32025", "AAPL 10-K FY2025"] and not report.skipped
 
@@ -143,7 +143,7 @@ def test_a_file_that_does_not_match_its_hash_is_refused(db, tmp_path):
 
 # --- Choosing sources (no database) ------------------------------------------------
 
-def test_snapshot_sources_follow_the_faiss_index_order():
+def test_snapshot_sources_follow_the_baseline_index_order():
     snapshot = {"companies": ["MSFT", "AAPL"], "filings": [
         {"ticker": "AAPL", "fiscal_year": 2025, "fiscal_period": "Q1", "primary_document": "a1.htm", "accession": "a1"},
         {"ticker": "MSFT", "fiscal_year": 2025, "fiscal_period": "FY", "primary_document": "m1.htm", "accession": "m1"},

@@ -204,3 +204,91 @@ def test_route_flags_describe_the_path():
     calculation = router.route(classify_by_rule("2+2", has_index=True), has_index=True)
     assert not calculation.uses_model, "arithmetic must not cost an API call"
     assert not calculation.cites_sources
+
+
+# --- The SEC classifier (NEO, 2026-11-29) ------------------------------------
+
+SEC_SOURCES = ["AAPL 10-K FY2026", "AAPL 10-Q Q12026", "JNJ 10-K FY2025", "WMT 10-K FY2026", "JPM 10-K FY2025"]
+
+
+class RecordingProvider(FakeProvider):
+    """Also keeps the prompt it was sent."""
+
+    def stream(self, system, prompt):
+        self.system, self.prompt = system, prompt
+        yield from super().stream(system, prompt)
+
+
+@pytest.mark.parametrize("query, ticker", [
+    ("What were Apple's total net sales in fiscal 2026?", "AAPL"),
+    ("JPM CET1 ratio at year end", "JPM"),
+    ("How did Johnson & Johnson's oncology sales grow?", "JNJ"),
+    ("What did J&J say about talc?", "JNJ"),
+    ("How many associates does walmart employ?", "WMT"),
+])
+def test_naming_a_tracked_company_is_a_filing_question_for_free(query, ticker):
+    provider = FakeProvider(json_reply(UNKNOWN, False))
+    intent = classify(query, has_index=True, sources=SEC_SOURCES, provider=provider)
+    assert (intent.name, intent.method) == (DOCUMENT_QUERY, "heuristic")
+    assert ticker in intent.reason
+    assert provider.calls == 0
+
+
+@pytest.mark.parametrize("query", [
+    "What do pineapple prices do in winter?",     # "apple" inside another word
+    "What were Microsoft's net sales?",           # tracked, but no filings indexed for it
+    "aapl revenue",                               # a ticker only counts in capitals
+])
+def test_a_company_name_must_be_a_whole_name_with_filings_indexed(query):
+    assert classify_by_rule(query, True, SEC_SOURCES, []) is None
+
+
+def test_a_follow_up_in_a_conversation_is_a_filing_question_for_free():
+    provider = FakeProvider(json_reply(UNKNOWN, False))
+    history = [{"question": "What were JPMorgan's noninterest expenses in 2025?", "answer": "$91 billion."}]
+    intent = classify("Why did it go up?", has_index=True, sources=SEC_SOURCES, provider=provider, history=history)
+    assert (intent.name, intent.method) == (DOCUMENT_QUERY, "heuristic")
+    assert provider.calls == 0
+    alone = classify("Why did it go up?", has_index=True, sources=SEC_SOURCES, provider=provider)
+    assert alone.method == "llm", "without a conversation it is not a follow-up"
+
+
+def test_the_model_sees_the_earlier_questions_and_a_short_list_of_companies():
+    provider = RecordingProvider(json_reply(DOCUMENT_QUERY, True))
+    history = [{"question": "How did the segment do?", "answer": "Well."}]
+    classify("How much did STELARA sales fall from fiscal 2024 to fiscal 2025?", has_index=True,
+             sources=SEC_SOURCES, provider=provider, history=history)
+    assert "Earlier question: How did the segment do?" in provider.prompt
+    assert "Well." not in provider.prompt, "answers cost tokens and do not help classify"
+    assert "AAPL, JNJ, WMT, JPM (10-K and 10-Q, fiscal 2025-2026)" in provider.prompt
+    assert "SEC filings" in provider.system and "uploaded" not in provider.system
+
+
+def test_an_unknown_from_the_model_still_searches_when_filings_are_indexed():
+    provider = FakeProvider(json_reply(UNKNOWN, False))
+    intent = classify("How many clubs does it operate?", has_index=True, sources=SEC_SOURCES, provider=provider)
+    assert intent.name == DOCUMENT_QUERY and intent.requires_retrieval
+    assert "searched anyway" in intent.reason
+    assert router.route(intent, has_index=True).name == router.RETRIEVAL
+
+
+def test_only_an_empty_question_is_sent_to_clarify():
+    intent = classify("   ", has_index=True, sources=SEC_SOURCES, provider=FakeProvider(json_reply(UNKNOWN, False)))
+    assert router.route(intent, has_index=True).name == router.CLARIFY
+
+
+def test_unparseable_source_names_are_listed_as_they_are():
+    from utils import prompts
+
+    assert prompts.describe_sources(["handbook.pdf"]) == "handbook.pdf"
+    assert prompts.describe_sources([]) == "(none)"
+
+
+def test_classify_and_rewrite_run_at_temperature_zero_and_the_answer_does_not():
+    from backend.providers.groq_provider import GroqProvider
+    from utils import config
+
+    provider = GroqProvider(api_key="test")
+    assert provider.for_stage("classify").temperature == 0.0
+    assert provider.for_stage("rewrite").temperature == 0.0
+    assert provider.for_stage("answer").temperature == config.GROQ_TEMPERATURE

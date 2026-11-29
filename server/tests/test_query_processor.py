@@ -9,8 +9,6 @@ from backend.query_rewriter import needs_rewriting, rewrite
 from backend.providers.base import Provider
 from utils import config
 from ingestion.chunker import Chunk
-from vectorstore.faiss_store import VectorStore
-from vectorstore.metadata_store import DocumentRecord
 
 
 class FakeProvider(Provider):
@@ -37,24 +35,41 @@ class FakeProvider(Provider):
         return len(self.prompts)
 
 
+class TinyStore:
+    """Two chunks in memory, with the pipeline's store interface
+    (`backend.query_processor.Store`), ranked by inner product."""
+
+    def __init__(self, chunks, vectors):
+        self.chunks, self.vectors = chunks, vectors
+
+    def __len__(self):
+        return len(self.chunks)
+
+    @property
+    def sources(self):
+        return list(dict.fromkeys(c.source for c in self.chunks))
+
+    @property
+    def total_words(self):
+        return sum(len(c.text.split()) for c in self.chunks)
+
+    def search(self, query_vector, k, query=None, min_similarity=None):
+        scores = self.vectors @ np.asarray(query_vector, dtype="float32")
+        order = np.argsort(-scores, kind="stable")[:k]
+        return [(self.chunks[i], float(scores[i])) for i in order
+                if min_similarity is None or scores[i] >= min_similarity]
+
+
 @pytest.fixture
 def store():
-    """A tiny real store - two chunks, real vectors, real FAISS."""
+    """A tiny store - two chunks, real vectors."""
     chunks = [
         Chunk("Refunds are available within 30 days of purchase.",
               "refunds.pdf", 1, "refunds_page1_chunk0", 0, 8),
         Chunk("Employees accrue 25 days of paid annual leave each year.",
               "leave.pdf", 1, "leave_page1_chunk0", 0, 9),
     ]
-    vectors = np.eye(len(chunks), 384, dtype="float32")
-    built = VectorStore()
-    for index, chunk in enumerate(chunks):
-        built.add(
-            vectors[index : index + 1],
-            [chunk],
-            DocumentRecord(chunk.source, f"hash{index}", 1, 1),
-        )
-    return built
+    return TinyStore(chunks, np.eye(len(chunks), 384, dtype="float32"))
 
 
 # --- Routing, end to end ---------------------------------------------------

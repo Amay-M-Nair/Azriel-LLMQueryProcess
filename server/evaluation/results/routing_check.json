@@ -1,0 +1,1651 @@
+{
+  "date": "2026-11-28",
+  "cases": 101,
+  "passes": 2,
+  "retrieval_every_pass": 101,
+  "routes_differ_between_passes": [],
+  "not_retrieval": {},
+  "by_method": {
+    "heuristic": 93,
+    "llm": 8
+  },
+  "tokens_per_pass": [
+    3852,
+    2834
+  ],
+  "earlier": {
+    "baseline": {
+      "retrieval": 96,
+      "routes": {
+        "retrieval": 96,
+        "clarify": 5
+      }
+    },
+    "2.6 run": {
+      "retrieval": 90,
+      "routes": {
+        "retrieval": 90,
+        "direct": 1,
+        "clarify": 10
+      }
+    }
+  },
+  "per_case": {
+    "aapl-net-sales-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-net-income-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-iphone-q3-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-net-sales-q1-2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-employees-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-buybacks-9m-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-services-growth-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-q4-net-sales-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-iphone-followup-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "aapl-buybacks-followup-q3-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "aapl-wearables-definition": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-fiscal-year-definition": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-sales-drivers-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      }
+    ],
+    "aapl-vision-pro-units-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-revenue-forecast-fy2027": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "msft-revenue-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "msft-net-income-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "msft-revenue-q3-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "msft-us-revenue-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "msft-employees-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "msft-azure-growth-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 522
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 522
+      }
+    ],
+    "msft-openai-net-income-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "msft-cloud-growth-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "msft-cloud-quarters-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "msft-q4-revenue-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "msft-net-income-followup-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "msft-azure-followup-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "msft-cloud-definition": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "msft-intelligent-cloud-summary-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      }
+    ],
+    "msft-brazil-revenue-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "jpm-net-revenue-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      }
+    ],
+    "jpm-segment-revenue-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      }
+    ],
+    "jpm-cet1-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      }
+    ],
+    "jpm-net-income-q3-2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      }
+    ],
+    "jpm-employees-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      }
+    ],
+    "jpm-net-income-fy2025-text": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      }
+    ],
+    "jpm-revenue-followup-fy2024": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "jpm-expense-followup-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "jpm-overhead-ratio-definition": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      }
+    ],
+    "jpm-rotce-definition": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      }
+    ],
+    "jpm-ceo-pay-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 497
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 517
+      }
+    ],
+    "jpm-net-income-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      }
+    ],
+    "jpm-results-summary-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      }
+    ],
+    "jpm-net-income-change-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      }
+    ],
+    "jpm-q4-net-income-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JPM)",
+        "tokens": 0
+      }
+    ],
+    "jnj-sales-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      }
+    ],
+    "jnj-darzalex-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 503
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 247
+      }
+    ],
+    "jnj-net-earnings-q3-2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      }
+    ],
+    "jnj-employees-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      }
+    ],
+    "jnj-us-sales-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      }
+    ],
+    "jnj-stelara-decline-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 510
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 510
+      }
+    ],
+    "jnj-q4-sales-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      }
+    ],
+    "jnj-q3-sales-yoy-2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      }
+    ],
+    "jnj-net-earnings-followup-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "jnj-oncology-followup-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "jnj-fiscal-year-definition": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      }
+    ],
+    "jnj-segments-summary-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      }
+    ],
+    "jnj-ceo-pay-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 512
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 243
+      }
+    ],
+    "jnj-stelara-share-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      }
+    ],
+    "wmt-revenue-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "wmt-net-income-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "wmt-net-income-q3-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "wmt-associates-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "wmt-sams-club-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 265
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 265
+      }
+    ],
+    "wmt-international-share-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "wmt-revenue-growth-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "wmt-comp-sales-followup-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "wmt-international-followup-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "wmt-comparable-sales-definition": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "wmt-segments-summary-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      }
+    ],
+    "wmt-ad-profit-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "wmt-q4-revenue-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "cvx-net-income-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "cvx-employees-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "cvx-production-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "cvx-production-outlook-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "cvx-dividend-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "cvx-net-income-change-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "cvx-q4-net-income-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "cvx-revenue-followup-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "cvx-opec-followup-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "a follow-up in the conversation",
+        "tokens": 0
+      }
+    ],
+    "cvx-oil-equivalent-definition": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "cvx-mboed-definition": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "cvx-year-summary-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      }
+    ],
+    "cvx-net-income-forecast-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "cvx-revenue-q3-2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "wmt-china-q3-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "wmt-us-ecommerce-q3-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "wmt-comp-sales-q3-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "msft-azure-q3-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 517
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 261
+      }
+    ],
+    "jnj-nine-month-sales-2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (JNJ)",
+        "tokens": 0
+      }
+    ],
+    "wmt-grocery-q3-2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (WMT)",
+        "tokens": 0
+      }
+    ],
+    "jpm-q3-summary-2025": [
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      }
+    ],
+    "aapl-q3-summary-2026": [
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      }
+    ],
+    "jnj-q3-segments-summary-2025": [
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      }
+    ],
+    "wmt-q3-summary-2026": [
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "summarization",
+        "method": "heuristic",
+        "reason": "asks for a summary",
+        "tokens": 0
+      }
+    ],
+    "aapl-services-definition": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "aapl-smartphone-share-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (AAPL)",
+        "tokens": 0
+      }
+    ],
+    "msft-xbox-units-fy2026": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (MSFT)",
+        "tokens": 0
+      }
+    ],
+    "cvx-capex-2027": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "heuristic",
+        "reason": "names a tracked company (CVX)",
+        "tokens": 0
+      }
+    ],
+    "jnj-carvykti-patients-fy2025": [
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 526
+      },
+      {
+        "route": "retrieval",
+        "intent": "document_query",
+        "method": "llm",
+        "reason": "classified by the model",
+        "tokens": 269
+      }
+    ]
+  }
+}
