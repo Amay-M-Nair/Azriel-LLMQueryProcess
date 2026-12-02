@@ -58,6 +58,9 @@ def fake(monkeypatch):
     slept = []
     monkeypatch.setattr(groq_provider.time, "sleep", slept.append)
     monkeypatch.setenv("GROQ_API_KEY", "gsk-from-env")
+    # Groq alone unless a test installs Bedrock: .env may hold a real Bedrock key.
+    monkeypatch.delenv(groq_provider.BEDROCK_ENV_VAR, raising=False)
+    monkeypatch.setattr(GroqProvider, "_bedrock_client", lambda self: pytest.fail("Bedrock was called"))
 
     def install(script):
         client = FakeGroq(script)
@@ -79,7 +82,7 @@ def test_streams_answer_text_and_never_the_reasoning(fake):
     provider = GroqProvider()
     assert "".join(provider.stream("sys", "q")) == "Revenue was $391bn [1]."
     assert provider.last_usage == {
-        "model": STRONG, "prompt_tokens": 100, "cached_tokens": 0, "completion_tokens": 60,
+        "model": STRONG, "host": "groq", "prompt_tokens": 100, "cached_tokens": 0, "completion_tokens": 60,
         "reasoning_tokens": 40,
     }
 
@@ -191,5 +194,133 @@ def test_a_metered_stage_reports_its_usage_with_the_stage_and_cached_tokens(fake
     fake({CHEAP: [[chunk(content="ok"), chunk(usage=billed)]]})
     seen = []
     list(GroqProvider().metered(seen.append).for_stage("classify").stream("sys", "q"))
-    assert seen == [{"model": CHEAP, "prompt_tokens": 100, "cached_tokens": 64, "completion_tokens": 60,
-                     "reasoning_tokens": 40, "stage": "classify"}]
+    assert seen == [{"model": CHEAP, "host": "groq", "prompt_tokens": 100, "cached_tokens": 64,
+                     "completion_tokens": 60, "reasoning_tokens": 40, "stage": "classify"}]
+
+
+# --- Bedrock as the fallback for gpt-oss-120b (NEO D10) ----------------------------------
+
+TWIN = config.BEDROCK_TWINS[STRONG]
+
+
+class FakeBedrock(FakeGroq):
+    """The OpenAI SDK's client on Bedrock: a list streams, anything else is the response."""
+
+    def create(self, **kwargs):
+        self.requests.append(kwargs)
+        outcome = self.script[kwargs["model"]].pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return iter(outcome) if isinstance(outcome, list) else outcome
+
+
+def openai_error(cls, code):
+    response = httpx.Response(code, request=httpx.Request("POST", config.BEDROCK_BASE_URL))
+    return cls(f"error {code}", response=response, body=None)
+
+
+def reply(content, usage_=None):
+    message = SimpleNamespace(content=content)
+    return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop")], usage=usage_)
+
+
+@pytest.fixture
+def bedrock(fake, monkeypatch):
+    """Groq (as `fake`) and Bedrock together, with a Bedrock key set."""
+    monkeypatch.setenv(groq_provider.BEDROCK_ENV_VAR, "bedrock-test-key")
+
+    def install(groq_script, bedrock_script):
+        groq_client = fake(groq_script)
+        client = FakeBedrock(bedrock_script)
+        client.slept = groq_client.slept
+        client.groq = groq_client
+        monkeypatch.setattr(GroqProvider, "_bedrock_client", lambda self: client)
+        return client
+    return install
+
+
+def test_a_rate_limited_120b_goes_to_bedrock_before_the_cheap_model(bedrock):
+    client = bedrock({STRONG: [status_error(groq.RateLimitError, 429, retry_after=3600)], CHEAP: []},
+                     {TWIN: [[chunk(content="from Bedrock"), chunk(usage=usage(prompt=90, completion=20))]]})
+    provider = GroqProvider()
+    assert "".join(provider.stream("sys", "q")) == "from Bedrock"
+    assert [r["model"] for r in client.groq.requests] == [STRONG]
+    sent = client.requests[0]
+    assert sent["model"] == TWIN and sent["reasoning_effort"] == config.GROQ_REASONING_EFFORT
+    assert "include_reasoning" not in sent, "a Groq-only field"
+    assert sent["stream_options"] == {"include_usage": True}
+    assert provider.last_usage["host"] == "bedrock" and provider.last_usage["model"] == TWIN
+    assert client.slept == [], "the app never waits while Bedrock is free"
+
+
+def test_a_structured_reply_on_bedrock_asks_for_the_schema_in_the_prompt(bedrock):
+    """Bedrock does not enforce `response_format`, and with it gpt-oss broke the JSON."""
+    import schemas
+    from backend.providers.base import schema_instruction
+
+    client = bedrock({STRONG: [status_error(groq.RateLimitError, 429, retry_after=3600)]},
+                     {TWIN: [reply('{"question": "What was Apple revenue in FY2025?"}',
+                                   usage(prompt=50, completion=10))]})
+    provider = GroqProvider(temperature=0.0)
+    got = provider.complete_structured("sys", "q", schemas.RewriteResult)
+    assert got.question == "What was Apple revenue in FY2025?"
+    sent, groq_sent = client.requests[0], client.groq.requests[0]
+    assert groq_sent["response_format"]["json_schema"]["strict"] is True, "Groq keeps strict mode"
+    assert groq_sent["messages"][0]["content"] == "sys"
+    assert "response_format" not in sent
+    assert sent["messages"][0]["content"] == "sys\n\n" + schema_instruction(schemas.RewriteResult)
+    assert (sent["temperature"], sent["reasoning_effort"]) == (0.0, groq_sent["reasoning_effort"])
+
+
+def test_only_120b_has_a_twin_and_only_with_a_key(monkeypatch):
+    monkeypatch.setattr(config, "GROQ_FALLBACK_MODELS", [CHEAP])
+    monkeypatch.setenv(groq_provider.BEDROCK_ENV_VAR, "k")
+    assert GroqProvider().candidates() == [("groq", STRONG), ("bedrock", TWIN), ("groq", CHEAP)]
+    assert ("bedrock", TWIN) not in GroqProvider().for_stage("classify").candidates()
+    monkeypatch.delenv(groq_provider.BEDROCK_ENV_VAR)
+    assert GroqProvider().candidates() == [("groq", STRONG), ("groq", CHEAP)]
+
+
+def test_the_eval_waits_out_a_per_minute_limit_on_groq(bedrock, monkeypatch):
+    monkeypatch.setattr(config, "BEDROCK_AFTER_WAIT", config.GROQ_MAX_WAIT)
+    client = bedrock({STRONG: [status_error(groq.RateLimitError, 429, retry_after=7), [chunk(content="groq")]]},
+                     {TWIN: []})
+    assert "".join(GroqProvider().stream("s", "q")) == "groq"
+    assert client.slept == [7.0] and client.requests == []
+
+
+def test_the_eval_sends_the_daily_cap_to_bedrock_at_once(bedrock, monkeypatch):
+    monkeypatch.setattr(config, "BEDROCK_AFTER_WAIT", config.GROQ_MAX_WAIT)
+    client = bedrock({STRONG: [status_error(groq.RateLimitError, 429, retry_after=3600)]},
+                     {TWIN: [[chunk(content="bedrock")]]})
+    assert "".join(GroqProvider().stream("s", "q")) == "bedrock"
+    assert client.slept == []
+
+
+def test_short_waits_are_capped_then_bedrock_takes_the_call(bedrock, monkeypatch):
+    monkeypatch.setattr(config, "BEDROCK_AFTER_WAIT", config.GROQ_MAX_WAIT)
+    limited = lambda: status_error(groq.RateLimitError, 429, retry_after=7)
+    client = bedrock({STRONG: [limited() for _ in range(config.GROQ_SHORT_WAITS + 1)]},
+                     {TWIN: [[chunk(content="bedrock")]]})
+    assert "".join(GroqProvider().stream("s", "q")) == "bedrock"
+    assert client.slept == [7.0] * config.GROQ_SHORT_WAITS
+
+
+def test_an_expired_bedrock_key_is_explained(bedrock):
+    import openai
+
+    bedrock({STRONG: [status_error(groq.RateLimitError, 429, retry_after=3600)]},
+            {TWIN: [openai_error(openai.PermissionDeniedError, 403)]})
+    with pytest.raises(ProviderError, match="Bedrock rejected AWS_BEARER_TOKEN_BEDROCK"):
+        list(GroqProvider().stream("s", "q"))
+
+
+def test_a_busy_bedrock_is_named_when_everything_gives_up(bedrock, monkeypatch):
+    import openai
+
+    monkeypatch.setattr(config, "GROQ_FALLBACK_MODELS", [])
+    limited = lambda: status_error(groq.RateLimitError, 429, retry_after=3600)
+    bedrock({STRONG: [limited(), limited()]},
+            {TWIN: [openai_error(openai.RateLimitError, 429), openai_error(openai.RateLimitError, 429)]})
+    with pytest.raises(ProviderError, match=f"Bedrock rate limit reached on: {STRONG}, {TWIN} on Bedrock"):
+        list(GroqProvider().stream("s", "q"))

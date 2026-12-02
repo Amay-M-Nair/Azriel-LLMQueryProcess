@@ -19,7 +19,8 @@ disconcerting to read.
 import re
 from dataclasses import dataclass
 
-from backend.llm import Provider, ProviderError, ProviderNotReady
+from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady
+from schemas import RewriteResult
 from utils import config, logs, prompts
 
 log = logs.get(__name__)
@@ -97,7 +98,12 @@ def rewrite(
 
     system, user = prompts.rewrite_prompt(query, history, config.HISTORY_TURNS)
     try:
-        reply = provider.for_stage("rewrite").complete(system, user)
+        reply = provider.for_stage("rewrite").complete_validated(system, user, RewriteResult)
+    except InvalidReply as exc:
+        # Not "call failed": the model answered, twice, with no usable
+        # question. The evaluation counts this rather than retrying it.
+        log.info("discarded a rewrite that did not validate: %s", exc)
+        return Rewrite(query, original, False, "the rewrite did not validate")
     except (ProviderNotReady, ProviderError) as exc:
         log.info("rewrite unavailable, searching the original question: %s", exc)
         return Rewrite(query, original, False, "rewrite call failed")
@@ -105,7 +111,9 @@ def rewrite(
         log.warning("rewrite failed, searching the original question", exc_info=True)
         return Rewrite(query, original, False, "rewrite call failed")
 
-    cleaned = reply.strip().strip('"').strip("'").strip()
+    # The schema holds it to one non-empty line; quotes are still worth
+    # stripping, since a model will sometimes quote the question it rewrote.
+    cleaned = reply.question.strip('"').strip("'").strip()
     if looks_degenerate(cleaned, original):
         log.info("discarded an unusable rewrite (%d chars)", len(cleaned))
         return Rewrite(query, original, False, "the rewrite was unusable")

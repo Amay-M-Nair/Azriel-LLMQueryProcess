@@ -197,7 +197,8 @@ def test_each_judge_model_has_its_own_call_cache(tmp_path, monkeypatch):
 
 
 def test_the_judge_is_not_the_family_that_writes_the_answers():
-    answer_models = {config.GROQ_MODEL, config.GROQ_CHEAP_MODEL, *config.GROQ_FALLBACK_MODELS}
+    answer_models = {config.GROQ_MODEL, config.GROQ_CHEAP_MODEL, *config.GROQ_FALLBACK_MODELS,
+                     *config.BEDROCK_TWINS.values()}
     model = config.JUDGE_MODEL
     assert "gpt" not in model.lower() and "openai" not in model.lower(), model
     assert model not in answer_models

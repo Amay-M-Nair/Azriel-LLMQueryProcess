@@ -5,22 +5,28 @@ must cite them; a direct answer has nothing to cite and must not pretend
 otherwise. Keeping them apart is what stops a general question picking up
 citation machinery that has nothing behind it.
 
+Both come back as a `schemas.Answer` (ROADMAP 3.3): claims, each with the
+excerpts it rests on, or a decline. The schema holds the contract the prompts
+state - a retrieval answer's claims each cite one of its excerpts, a direct
+answer's cite none - and a reply that breaks it is shown back to the model
+once before the answer fails.
+
 Nothing here decides *which* path a question takes - that is the router's
 job - and nothing here touches Streamlit.
 """
 
-from typing import Iterator
-
-from backend.llm import Provider, ProviderError, ProviderNotReady, get_provider
+from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady, get_provider
 from ingestion.chunker import Chunk
+from schemas import Answer
 from utils import config, prompts
 
 __all__ = [
+    "InvalidReply",
     "ProviderError",
     "ProviderNotReady",
+    "answer",
     "build_prompt",
-    "stream_answer",
-    "stream_direct_answer",
+    "direct_answer",
 ]
 
 
@@ -58,27 +64,31 @@ def build_prompt(
     )
 
 
-def stream_answer(
+def answer(
     question: str,
     retrieved: list[tuple[Chunk, float]],
     provider: Provider | None = None,
     length: str = prompts.DEFAULT_LENGTH,
     history: list[dict] | None = None,
-) -> Iterator[str]:
-    """Answer from the excerpts, with citations. Yields text as it arrives."""
+) -> Answer:
+    """Answer from the excerpts: every claim cites one of them, or the answer declines.
+
+    Raises InvalidReply if no reply validated, even when asked again.
+    """
     provider = (provider or get_provider()).for_stage("answer")
-    yield from provider.stream(
-        prompts.rag_system(length), build_prompt(question, retrieved, history)
+    return provider.complete_validated(
+        prompts.rag_system(length), build_prompt(question, retrieved, history),
+        Answer, sources=len(retrieved),
     )
 
 
-def stream_direct_answer(
+def direct_answer(
     question: str,
     history: list[dict] | None = None,
     provider: Provider | None = None,
     length: str = prompts.DEFAULT_LENGTH,
-) -> Iterator[str]:
-    """Answer from the model's own knowledge, with no excerpts and no citations.
+) -> Answer:
+    """Answer from the model's own knowledge: claims with no citations.
 
     History goes in so a conversation stays coherent across turns - without
     it, "and why is that?" has nothing to attach to.
@@ -87,4 +97,4 @@ def stream_direct_answer(
     system, user = prompts.direct_prompt(
         question, history or [], config.HISTORY_TURNS, length
     )
-    yield from provider.stream(system, user)
+    return provider.complete_validated(system, user, Answer, sources=0)

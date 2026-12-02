@@ -138,3 +138,40 @@ def test_a_case_with_a_judge_error_does_not_count_as_judged():
     result = evaluate.build_result("x", 0, cases, records, retrieval, grades, "j", {"version": 1}, "abc",
                                    [{"case_id": "a", "metric": "faithfulness", "error": "boom"}])
     assert result["questions"]["judged"] == 0 and result["judge_errors"][0]["error"] == "boom"
+
+
+@pytest.mark.roadmap("3.3")
+def test_invalid_replies_are_counted_not_made_again():
+    """3.3's done-when reads these counts; an invalid reply is measured, never thrown away."""
+    from evaluation import answers
+
+    def answered(invalid=(), declined=False, stages=("classify", "answer")):
+        return {**record([]), "invalid": list(invalid), "declined": declined,
+                "usage": [{"stage": s, "model": config.GROQ_MODEL} for s in stages]}
+
+    recovered = {"stage": "answer", "schema": "Answer", "retried": True, "error": "x"}
+    lost = {"stage": "classify", "schema": "IntentResult", "retried": False, "error": "y"}
+    records = [answered(), answered([recovered], stages=("answer", "answer")),
+               answered([lost, dict(lost, retried=True)], declined=True, stages=("classify", "classify", "answer"))]
+    s = answers.structured_summary(records)
+    assert s["invalid_replies"] == 3 and s["unrecovered"] == 1 and s["questions_with_invalid"] == 2
+    assert s["calls"] == 7 and s["invalid_rate"] == pytest.approx(3 / 7)
+    assert s["invalid_by_stage"] == {"answer": 1, "classify": 2} and s["declined"] == 1
+    assert answers.structured_summary([{"usage": []}])["invalid_rate"] == 0.0, "records from before 3.3"
+    assert evaluate.degraded({"intent_reason": "classifier reply did not validate: ..."}) is None
+    assert evaluate.degraded({"rewrite_reason": "the rewrite did not validate"}) is None
+
+
+def test_a_run_counts_the_answers_each_host_wrote():
+    """NEO D10: answers Groq could not serve come from Bedrock, and the row says how many."""
+    def rec(*calls):
+        return {"usage": [{"stage": stage, **({"host": host} if host else {})} for stage, host in calls]}
+
+    records = {
+        "a": rec(("classify", "groq"), ("answer", "groq")),
+        "b": rec(("answer", "bedrock")),
+        "c": rec(("answer", "groq"), ("answer", "bedrock")),   # a 3.3 retry: the last call wrote it
+        "d": rec(("answer", None)),                            # before D10: no host, so Groq
+        "e": rec(("classify", "groq")),                        # a chat reply: no answer call
+    }
+    assert evaluate.answer_hosts(records) == {"groq": 2, "bedrock": 2}

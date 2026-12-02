@@ -26,7 +26,12 @@ from utils import config
 
 pytestmark = pytest.mark.roadmap("2.5")
 
-ANSWER = ["Total net sales were ", "$478.8 billion [1]."]
+# The stand-in's answer, as a model in strict mode would send it (3.3).
+ANSWER = {"claims": [{"text": "Total net sales were $478.8 billion.", "citations": [1]},
+                     {"text": "Services grew.", "citations": [1, 2]}],
+          "declined": False, "decline_reason": None}
+ANSWER_TEXT = "Total net sales were $478.8 billion. [1] Services grew. [1, 2]"
+FACETS = {"periods": [{"ticker": "AAPL", "fiscal_year": 2025, "fiscal_period": "FY"}], "metric": "total net sales"}
 
 
 def fake_embed(texts, **_):
@@ -39,7 +44,7 @@ def fake_embed(texts, **_):
 
 
 class FakeProvider(Provider):
-    """Classifies everything as a filing question and streams a fixed answer."""
+    """Classifies everything as a filing question and gives a fixed answer."""
 
     name = "fake"
 
@@ -57,9 +62,13 @@ class FakeProvider(Provider):
                             "completion_tokens": 5, "reasoning_tokens": 0})
         if self.stage == "answer":
             if self.fail_answer:
-                yield ANSWER[0]
+                yield '{"claims": ['
                 raise self.fail_answer
-            yield from ANSWER
+            yield json.dumps(ANSWER)
+        elif self.stage == "rewrite":
+            yield '{"question": "What were Apple\'s net sales in fiscal 2024?"}'
+        elif self.stage == "facets":
+            yield json.dumps(FACETS)
         else:
             yield '{"intent": "document_query", "requires_retrieval": true}'
 
@@ -127,8 +136,11 @@ def test_ask_streams_stages_route_sources_tokens_then_done(client_for):
     events = ask(client_for(), question="What were Apple's total net sales in fiscal 2025?")
     types = [e["type"] for e in events]
     assert types[0] == "stage" and types[-1] == "done"
-    assert types.index("route") < types.index("sources") < types.index("token")
-    assert "".join(e["text"] for e in events if e["type"] == "token") == "".join(ANSWER)
+    assert types.index("route") < types.index("sources") < types.index("token") < types.index("answer")
+    assert "".join(e["text"] for e in events if e["type"] == "token") == ANSWER_TEXT
+    assert [e for e in events if e["type"] == "token"][0]["text"] == "Total net sales were $478.8 billion. [1]", \
+        "a claim at a time"
+    assert next(e for e in events if e["type"] == "answer")["answer"] == ANSWER
 
     route = next(e for e in events if e["type"] == "route")
     assert route["route"] == "retrieval" and route["searched_for"].startswith("What were Apple")
@@ -137,8 +149,11 @@ def test_ask_streams_stages_route_sources_tokens_then_done(client_for):
     assert {s["ticker"] for s in sources} == {"AAPL", "MSFT"}
     assert all(s["text"] and s["accession"] and s["end_char"] > s["start_char"] for s in sources)
     done = events[-1]
-    # One call, the answer: the question names Apple, so the classifier's rule settles it for free.
-    assert done["api_calls"] == 1 and done["tokens"]["prompt_tokens"] == 10 and "answer" in done["seconds"]
+    # Two calls, the facets and the answer: the question names Apple, so the
+    # classifier's rule settles it for free.
+    assert done["api_calls"] == 2 and done["tokens"]["prompt_tokens"] == 20 and "answer" in done["seconds"]
+    assert route["facets"] == FACETS, "what the question asks about, for the debug panel"
+    assert done["invalid_replies"] == 0
 
 
 def test_filters_narrow_the_search(client_for):

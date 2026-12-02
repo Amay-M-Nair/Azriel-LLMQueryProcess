@@ -15,7 +15,6 @@ from backend.intent_classifier import (
     UNKNOWN,
     classify,
     classify_by_rule,
-    parse_reply,
 )
 from backend.llm import ProviderError, ProviderNotReady
 from backend.providers.base import Provider
@@ -113,49 +112,63 @@ def test_summary_request_with_nothing_indexed_is_unknown():
     assert router.route(intent, has_index=False).name == router.CLARIFY
 
 
-# --- Malformed model replies must still produce a usable route ------------
+# --- Structured replies (ROADMAP 3.3): validated, asked again once, then a fallback ---
 
-@pytest.mark.parametrize(
-    "reply, expected",
-    [
-        ('{"intent": "general", "requires_retrieval": false}', (GENERAL, False)),
-        ('```json\n{"intent": "general", "requires_retrieval": false}\n```',
-         (GENERAL, False)),
-        ('Here you go: {"intent": "document_query", "requires_retrieval": true}',
-         (DOCUMENT_QUERY, True)),
-        ('{"intent": "GENERAL", "requires_retrieval": false}', (GENERAL, False)),
-        # Names the intent but garbles the flag - keep the judgement, derive
-        # the rest.
-        ('{"intent": "document_query", "requires_retrieval": "yes"}',
-         (DOCUMENT_QUERY, True)),
-    ],
-)
-def test_parses_imperfect_json(reply, expected):
-    assert parse_reply(reply) == expected
+class SequenceProvider(Provider):
+    """Replies with each of its replies in turn, and keeps every prompt."""
+
+    name = "fake"
+
+    def __init__(self, *replies):
+        self.replies, self.prompts = list(replies), []
+
+    def stream(self, system, prompt):
+        self.prompts.append(prompt)
+        yield self.replies.pop(0)
+
+    def check_ready(self):
+        return None
 
 
-@pytest.mark.parametrize(
-    "reply",
-    [
-        "",
-        "I think this is a document query.",
-        "{not json at all",
-        '{"intent": "banana", "requires_retrieval": true}',
-        '["general"]',
-    ],
-)
-def test_unusable_replies_are_rejected(reply):
-    assert parse_reply(reply) is None
+@pytest.mark.roadmap("3.3")
+@pytest.mark.parametrize("reply", [
+    "I think this is a document query.",
+    '```json\n{"intent": "general", "requires_retrieval": false}\n```',
+    '{"intent": "banana", "requires_retrieval": true}',
+    '{"intent": "document_query", "requires_retrieval": "yes"}',
+    '{"intent": "general"}',
+])
+def test_an_invalid_reply_is_shown_to_the_model_and_asked_again(reply):
+    provider = SequenceProvider(reply, json_reply(GENERAL, False))
+    seen = []
+    metered = provider.metered(lambda usage: None, seen.append)
+    intent = classify("what is the refund window?", has_index=True, sources=SOURCES, provider=metered)
+    assert (intent.name, intent.method) == (GENERAL, "llm")
+    assert len(provider.prompts) == 2
+    assert reply[:30] in provider.prompts[1], "the model is shown its own reply"
+    assert "not accepted" in provider.prompts[1]
+    assert seen and seen[0]["schema"] == "IntentResult" and seen[0]["retried"] is True
 
 
-def test_garbage_reply_falls_back_to_retrieval_when_documents_exist():
+@pytest.mark.roadmap("3.3")
+def test_invalid_twice_falls_back_and_says_so():
     """Grounded and cited is the recoverable mistake; answering from memory is not."""
-    provider = FakeProvider("no idea, sorry")
-    intent = classify("what is the refund window?", has_index=True,
-                      sources=SOURCES, provider=provider)
-    assert intent.name == DOCUMENT_QUERY
-    assert intent.method == "fallback"
+    provider = SequenceProvider("no idea, sorry", "still no idea")
+    seen = []
+    intent = classify("what is the refund window?", has_index=True, sources=SOURCES,
+                      provider=provider.metered(lambda usage: None, seen.append))
+    assert intent.name == DOCUMENT_QUERY and intent.method == "fallback"
+    assert "did not validate" in intent.reason
+    assert "call failed" not in intent.reason, "the evaluation remakes failed calls; an invalid reply is counted"
+    assert [e["retried"] for e in seen] == [True, False]
     assert router.route(intent, has_index=True).name == router.RETRIEVAL
+
+
+@pytest.mark.roadmap("3.3")
+def test_the_classifier_no_longer_parses_by_hand():
+    from backend import intent_classifier
+
+    assert not hasattr(intent_classifier, "parse_reply"), "3.3 replaces parse_reply"
 
 
 @pytest.mark.parametrize("failure", [ProviderNotReady("no key"),
@@ -284,11 +297,15 @@ def test_unparseable_source_names_are_listed_as_they_are():
     assert prompts.describe_sources([]) == "(none)"
 
 
-def test_classify_and_rewrite_run_at_temperature_zero_and_the_answer_does_not():
+def test_every_stage_runs_at_temperature_zero():
+    """Labelling stages since the SEC classifier; the answer and the facets since
+    the owner's choice after 3.3 (NEO, D8)."""
     from backend.providers.groq_provider import GroqProvider
     from utils import config
 
     provider = GroqProvider(api_key="test")
     assert provider.for_stage("classify").temperature == 0.0
     assert provider.for_stage("rewrite").temperature == 0.0
-    assert provider.for_stage("answer").temperature == config.GROQ_TEMPERATURE
+    assert provider.for_stage("facets").temperature == 0.0
+    assert provider.for_stage("answer").temperature == 0.0
+    assert config.GROQ_TEMPERATURE == 1.0, "the default stays for 6.2 to measure against"

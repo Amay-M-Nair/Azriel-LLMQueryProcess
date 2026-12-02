@@ -3,16 +3,22 @@
 One JSON object per line, in this order:
 
     {"type": "stage",   "text": "Working out what you are asking"}     while it works, live
-    {"type": "route",   "intent": ..., "route": ..., "searched_for": ..., "rewritten": ...}
+    {"type": "route",   "intent": ..., "route": ..., "searched_for": ..., "rewritten": ..., "facets": ...}
     {"type": "sources", "items": [{"n": 1, "filing": "AAPL 10-K FY2026", ...}, ...]}   when retrieval ran
-    {"type": "token",   "text": "..."}                                   the answer, as it is written
+    {"type": "token",   "text": "..."}                                   the answer's text, a claim at a time
+    {"type": "answer",  "answer": {"claims": [...], "declined": ..., "decline_reason": ...}}
+                                                                         the same answer as data (3.3),
+                                                                         when a model wrote one
     {"type": "message", "text": "..."}                                   instead of tokens, when there is
                                                                          nothing to answer ("ask a question")
-    {"type": "done",    "seconds": {...}, "tokens": {...}, "cost": ..., "api_calls": ...}
+    {"type": "done",    "seconds": {...}, "tokens": {...}, "cost": ..., "api_calls": ..., "invalid_replies": ...}
     {"type": "error",   "message": "...", "retry_after": 12}            instead of done, if it failed
 
-`n` in sources is the number the answer cites as [n]. Later phases add
-events (a structured answer in 3, a verdict in 7) without changing these.
+`n` in sources is the number the answer cites as [n], and the number in each
+claim's `citations`. The answer is generated whole and validated before any of
+it is sent (Groq's strict mode does not stream, NEO 3.2), so its tokens arrive
+together; `answer` carries the same answer as `schemas.Answer`. Phase 7 adds a
+verdict event without changing these.
 
 The pipeline itself is unchanged: `query_processor.process` runs in a worker
 thread so its progress callbacks can be sent while it works, then the answer
@@ -90,6 +96,8 @@ def ask_events(question: str, history: list[dict], filters: Filters | None, serv
         "route": trace.route.name if trace.route else None,
         "searched_for": trace.search_query,
         "rewritten": bool(trace.rewrite and trace.rewrite.query != trace.query.cleaned),
+        # What the question asks about (NEO, after 3.3), or null when not read.
+        "facets": trace.facets.result.model_dump() if trace.facets and trace.facets.result else None,
     })
     if trace.retrieved:
         yield line({"type": "sources", "items": [source(n, chunk, score)
@@ -107,6 +115,8 @@ def ask_events(question: str, history: list[dict], filters: Filters | None, serv
         yield error_event(error)
         return
 
+    if trace.answer is not None:
+        yield line({"type": "answer", "answer": trace.answer.model_dump()})
     yield line({
         "type": "done",
         "seconds": {stage: round(s, 3) for stage, s in trace.timings.items()},
@@ -114,6 +124,7 @@ def ask_events(question: str, history: list[dict], filters: Filters | None, serv
         "tokens": trace.tokens,
         "cost": trace.cost,
         "api_calls": trace.api_calls,
+        "invalid_replies": len(trace.invalid),
         "notes": trace.notes,
     })
 

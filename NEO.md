@@ -75,6 +75,58 @@ Last checked against ROADMAP.md: 2026-11-30.
   - **The backend tests' scratch store** is a two-chunk in-memory store. The logging test ("ingest logs names, not contents") goes through the Neon ingest.
 - **Why now:** nothing in the pipeline used FAISS after 2.6, and removing it changes no answer, so it can share tomorrow's evaluation run with the classifier (D5) without blurring what that run measures.
 
+### D8. The answer runs at temperature 0 from 3.3, not after 6.2
+- **Status:** decided by the owner on 2026-12-01 ("Just 1 and 3", after the two 3.3 runs).
+- **ROADMAP.md says:** 6.2 measures temperature (1.0 against 0.3) along with effort levels. Until then the answer ran at `GROQ_TEMPERATURE = 1.0`, OpenAI's guidance for gpt-oss.
+- **What changed:** `config.GROQ_STAGE_TEMPERATURES` sets `answer` (and the new `facets` stage) to 0.0, like classify and rewrite. `GROQ_TEMPERATURE` stays 1.0 as the default, so 6.2 can still measure against it.
+- **Why:** at 1.0 the same question got a different answer each run. That blurs every comparison Phase 4 makes, since a retrieval change and a resampled answer look alike in the scores. It also made arithmetic slips come and go (3.3 run 2).
+- **Measured:** in the run after 3.3 (pending, below).
+
+### D9. Question facets now, ahead of 4.3
+- **Status:** decided by the owner on 2026-12-01 (the same answer as D8).
+- **ROADMAP.md says:** 4.3 extracts company, year and quarter from the question, and filters on them.
+- **What changed:** only the extraction, not the filtering.
+  - A new stage, `backend/facets.py`, reads a `schemas.QueryFacets` from the standalone question on the retrieval route, before the search. The reply holds periods (ticker from the tracked six, fiscal year, FY or Q1–Q4, each nullable) and a metric. It uses the cheap model at temperature 0.
+  - The prompt (`prompts.FACETS_SYSTEM`) states each company's fiscal calendar, that year-to-date through a quarter is that quarter, that a comparison lists each period, and never to guess a year.
+  - It costs one cheap call per retrieval question, which is why it is a stage of its own. The classifier calls the model for only about 1 question in 6, since its free rule settles any question naming a company.
+  - Facets are recorded on the trace, in the API's `route` event and in answer records (version 5). They change no answer: nothing is filtered on them until 4.3.
+  - The eval scores them against the golden `about`, with a Q4 expanded to Q4, FY and Q3 as 4.3 will (`answers.facets_summary`). Three scores: company right, exact, and consistent (nothing contradicts the golden periods, with null fitting anything).
+- **Checked live (2026-12-01):** 11 of 12 golden questions matched. They included comparisons, Q4, "first nine months" and the unanswerable ones. The misses were questions with no year, where the golden case names the filing's year.
+- **Tests:** `tests/test_facets.py` (16). The pipeline and API tests were updated for the extra call.
+
+### D10. gpt-oss-120b falls back to AWS Bedrock when Groq rate-limits it
+- **Status:** asked for by the owner on 2026-12-02 ("build the bedrock fallback for gpt-oss-120b"), after Groq paused Developer-tier upgrades ("temporarily unavailable due to high demand").
+- **ROADMAP.md says:** answers come from gpt-oss on Groq (0.6), and a busy model falls through to the next Groq model. Bedrock is only the judge (D1).
+- **Why:** the free tier gives gpt-oss-120b 30 requests and 8K tokens a minute, and 1K requests and 200K tokens a day. A full run uses about 253K tokens on 120b (211K in, 54K of them cached, and 42K out, in the 2026-12-01 run), so one run fills the day. Run 3 of 3.3 stopped at 95 of 101 answers.
+- **What changed:**
+  - `GroqProvider.candidates()` lists (host, model) pairs: 120b on Groq, then `openai.gpt-oss-120b` on Bedrock, then the Groq fallbacks. Bedrock joins only when `AWS_BEARER_TOKEN_BEDROCK` is set. Only 120b has a twin (`config.BEDROCK_TWINS`); the 20b stages are unchanged.
+  - The request goes through Bedrock's OpenAI-compatible endpoint (the judge's, `config.BEDROCK_BASE_URL`) with the same temperature, reasoning effort and max tokens. Effort works there: low 103, medium 181, high 1,828 output tokens on one question (2026-12-02). Groq's `include_reasoning` is not sent; Bedrock keeps the thinking in its own field.
+  - **Structured replies differ.** Bedrock accepts `response_format` with `strict: true` but does not enforce it. On 5 golden questions with the `Answer` schema, only 2 replies were valid: one started with prose, one broke a number, and one wrote newlines until the 8,192-token cap. `json_object` mode was worse (1 of 5). With no `response_format` and the schema in the system prompt (`schema_instruction`, as the base provider does), **25 of 25 validated** (2026-12-02). So on Bedrock the schema goes in the prompt; Groq keeps strict mode. 3.3's validate-and-retry still checks every reply.
+  - In the app (`BEDROCK_AFTER_WAIT = 0`), a rate-limited call goes to Bedrock at once. In the eval (`evaluate.run` sets it to `GROQ_MAX_WAIT`, 30 s), a per-minute limit is waited out on Groq up to `GROQ_SHORT_WAITS` (3) times, and only a longer wait (the daily cap) goes to Bedrock. So a run stays on Groq for as long as Groq can serve it.
+  - Each call's usage names its `host`. Eval results gain `answer_hosts`, the answers each host wrote. `answer_models` already tells `openai/gpt-oss-120b` (Groq) from `openai.gpt-oss-120b` (Bedrock).
+  - Bedrock's price in `config.PRICES`: $0.18 in and $0.72 out per million, the higher of the two Bedrock rates third-party trackers list. **Not yet checked on AWS's pricing page.** Bedrock reports no cached or reasoning tokens.
+  - The eval still never falls back to 20b: a Bedrock answer is the same model, not a different answerer.
+- **What stays:** the answer fingerprint is unchanged, so cached answers (run 3's 95) are kept and only the missing ones are generated. Groq is still tried first for every call.
+- **Caveats:**
+  - Same weights, different host, and a different way of asking for JSON (prompt rather than constrained decoding): a Bedrock answer may differ slightly from Groq's. A run that mixes hosts shows it in `answer_hosts`, and its latency and $/query mix the two hosts too.
+  - The judge (DeepSeek) and the fallback answerer (gpt-oss) both run on Bedrock now, but they are different families, so D1's reason still holds.
+  - An expired Bedrock key makes a rate-limited call fail with "Bedrock rejected AWS_BEARER_TOKEN_BEDROCK" rather than fall through.
+  - The fallback needs the `openai` SDK, listed under evaluation in `requirements.txt`. For 9.4: a deployed service without it must leave the Bedrock key unset.
+  - The provider's privacy note now says excerpts may go to AWS Bedrock.
+- **Tests:** `tests/test_groq_provider.py` (8 new) and `tests/test_evaluate.py` (the host count). The Groq-only fixtures block Bedrock, so a real key in `.env` is never called by a test.
+
+### D7. "Beyond your documents" goes at 3.3, not 5.4
+- **Status:** built by Claude in 3.3 (2026-11-30), because the structured answer has no place for it. **Accepted by the owner on 2026-12-03**, after run 3 of 3.3. With it, 3.3's checks on answer_relevancy and answer_correctness are read on the questions where retrieval found the evidence (`tests/test_structured_run.py`, `D7_METRICS`): elsewhere the SEC classifier's answers scored on an uncited section that no longer exists. Phase 4's retrieval grows that set.
+- **Measured (3.3 run, 2026-11-30):**
+  - Faithfulness +0.186.
+  - answer_correctness −0.097 and answer_relevancy −0.233, all from questions whose evidence retrieval missed. The judge had credited the uncited, sometimes invented, "Beyond your documents" text there.
+  - No drop where retrieval found the evidence.
+  - This fails 3.3's "no quality drop" check on those two metrics until the owner decides D7.
+- **ROADMAP.md says:** 5.4, "'The filing does not say' replaces 'Beyond your documents'", measured by refusal accuracy.
+- **What changed:** the answer prompt no longer offers an uncited section answered from the model's own knowledge. A question the excerpts do not answer is declined (`declined: true` and a reason). A part they leave open is named in `decline_reason`.
+- **What stays for 5.4:** the refusal path as the roadmap describes it, with refusal accuracy measured on the 12 unanswerable cases, plus the wording, the "filing does not say" message in the UI, and the failure taxonomy. 3.3 only makes declining possible; 5.4 measures and tunes it.
+- **Why:** 3.1's `Answer` requires every retrieval claim to cite an excerpt (ROADMAP 3.1: "claims with citation ids"). An uncited section would break that, and Phase 7 checks every claim against its citations.
+
 ### D5. An SEC classifier now, ahead of Phases 3 and 6
 - **Status:** decided by the owner on 2026-11-29, after the 2.6 run showed where the drop came from.
 - **ROADMAP.md says:** nothing on the classifier's prompt or rules. Phase 3 gives its reply a schema (`IntentResult`), and 6.1 and 6.3 add a route and measure routing.
@@ -136,6 +188,82 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
 - Strict schemas: every property required, every object `additionalProperties: false`, optional values as a union with null. `enum`, `anyOf` and `$defs`/`$ref` are supported. Keywords such as `minLength`, `maximum` or `pattern` are not documented either way, so the schemas leave them out.
 - Best-effort mode (`strict: false`) can fail with a 400 ("Generated JSON does not match the expected schema").
 - The page says **"Streaming and tool use are not currently supported with Structured Outputs."**
+
+### 3.3 — Validate and retry (2026-11-30, closed 2026-12-03 on run 3, with D7 accepted)
+- **The run (2026-11-30, `structured_outputs.json`, answers `bdadcc942d46`, on 7a9a317 plus the uncommitted 3.3 changes):**
+  - **Invalid replies: 0** of 121 structured calls, none unrecovered. That check passes.
+  - **No quality drop:** 4 of 6 pass. recall@5 is unchanged at 0.175 (retrieval is untouched). Faithfulness went **up** (0.753 → 0.939, +0.186 [+0.122, +0.251]), and context precision and recall are unchanged.
+  - **Two fail:** answer_correctness 0.438 → 0.341 (−0.097 [−0.144, −0.050]) and answer_relevancy 0.686 → 0.452 (−0.233 [−0.326, −0.142]).
+  - **Where the drop comes from:** the questions whose evidence retrieval missed, where the SEC classifier's answers used "Beyond your documents" (43 of 89). The new answers decline instead (41 of the 89 answerable cases).
+    - The judge gave those uncited sections partial credit. Some were invented, for example "approximately 221,000 full-time employees" for Microsoft's FY2026, given while the excerpts said nothing.
+    - RAGAS answer_relevancy scores a decline as noncommittal, so it falls hardest.
+  - **Where retrieval found the evidence (recall@5 > 0, 18 questions), there is no drop:**
+    - answer_correctness 0.573 → 0.575 (+0.001 [−0.048, +0.056]).
+    - answer_relevancy 0.841 → 0.855 (+0.015 [+0.002, +0.036]).
+    - faithfulness 0.840 → 0.931 (+0.091 [+0.009, +0.191]).
+    - Only one of these 18 was declined (JPM Q4 2025 net income, recall@5 0.5).
+  - **On the 46 questions whose old answer had no uncited section:** answer_correctness −0.053 [−0.108, +0.000], which touches 0 and so is not a drop by the 2.6 reading.
+  - **Cost and latency:** $0.00049 a query. p50 4.0s, p95 20.4s (was 15.2s): the answer is generated whole, and Groq's rate-limit waits land in the p95.
+  - The run was interrupted twice, once by the PC sleeping and once by an internet drop. Cached answers resumed it. The one answer whose time included the sleep was deleted and made again, and one judge grade lost to a connection error was redone.
+- **So 3.3 waits on D7.** The structured replies meet their target. The quality check fails only because the uncited section is gone, and whether that is accepted is the owner's call (D7).
+- **Owner's choice (2026-12-01): give the closest cited information instead of declining.** Rule 5 of `RAG_SYSTEM`:
+  - Where the excerpts do not answer exactly, give the nearest period, a related segment or a related figure they hold, cited.
+  - Each such claim names its own period or item, and `decline_reason` says what is missing.
+  - Never estimate, project or extrapolate.
+  - The model declines only when nothing close is found.
+  - A test checks the rule: `tests/test_memory.py`.
+- **Run 2 (2026-12-01, answers `d12ea61cc261`), which replaces run 1 as `structured_outputs.json`. Run 1's numbers are above.**
+  - **Invalid replies: still 0** of 121 calls.
+  - **Answers:** 45 declined (was 53), and 24 answered with the closest or a partial answer plus a stated gap.
+  - **Against run 1:** answer_relevancy 0.452 → 0.552 (+0.100 [+0.032, +0.172]), answer_correctness 0.341 → 0.361 (+0.021 [−0.022, +0.063], not significant), faithfulness 0.939 → 0.886 (−0.053 [−0.102, −0.010]).
+  - **Against the SEC classifier:** faithfulness +0.133 [+0.051, +0.212]. answer_relevancy −0.134 [−0.236, −0.029] and answer_correctness −0.077 [−0.116, −0.036] still fail "no quality drop".
+  - **Faithfulness fell for two reasons.** Some of it is the judge scoring declines unevenly: the same decline was scored 1.0 in run 1 and 0.0 in run 2. Some is real arithmetic slips under rule 2. For example, JPM net income "fell from $58,471 million to $57,048 million, a decrease of $2 million" (it is $1,423 million).
+  - **Cost and latency:** $0.00053 a query. p50 3.9s, p95 18.2s.
+- **3.3 is still unticked.** The 3.3 checks: 6 pass, and 2 fail against the SEC classifier, the cost of D7.
+- **Run 3 (2026-12-02, answers `6d5d7001ad8b`; facets, D9, and the answer at temperature 0, D8), which replaces run 2 as `structured_outputs.json`.**
+  - It ran over two days. Groq's daily cap for gpt-oss-120b stopped it at question 5 and again at 95, and "Groq is unavailable" stopped it once. Cached answers resumed it each time.
+  - **95 answers came from Groq and the last 6 from Bedrock** (D10, built while the run waited). The resume that wrote them started at 23:41, before D10's final change at 23:49 put the schema in the prompt on Bedrock. So those 6 were asked the earlier way.
+  - **First result: invalid replies 7 of 225 calls (3.1%), all from those 6 Bedrock answers**, mostly "key must be a string". 3 stayed invalid after the retry and their reader got `UNREADABLE`. Groq's 95 answers had none.
+  - **So the 6 were remade (2026-12-02, owner's yes) with D10 as it now stands.** Their old records were moved out of the answer cache, not deleted, and the same command rerun. One came from Groq this time and 5 from Bedrock, all valid on the first try. The numbers below are after the redo.
+  - **Invalid replies: 0 of 221 calls.** The ≈0 check passes. 45 answers declined.
+  - **Facets (D9):** read on 100 of 101. Company right 94%, exact 77%, consistent 90%. Most misses are questions with no year or period (definitions, "employees"), where the golden case names the filing's year, and "fiscal 2025" read with no period where the golden says FY. One real error: jnj-ceo-pay-fy2025 was read as JPM.
+  - **Against run 2:** faithfulness 0.886 → 0.923 (+0.037 [+0.008, +0.074]). answer_relevancy 0.552 → 0.542 and answer_correctness 0.361 → 0.374 are unchanged within resampling. Temperature 0 and facets cost no quality.
+  - **Against the SEC classifier:** faithfulness +0.171 [+0.098, +0.241]. answer_relevancy −0.144 [−0.248, −0.037] and answer_correctness −0.064 [−0.110, −0.017] still fail "no quality drop".
+  - **Where retrieval found the evidence (18 questions), against the SEC classifier:** answer_correctness +0.025 [−0.042, +0.095], answer_relevancy +0.035 [−0.051, +0.159], faithfulness +0.091 [+0.009, +0.191]. No drop. The drop is again all in the 71 questions retrieval missed (D7).
+  - **Cost and latency:** $0.00061 a query (5 Bedrock answers, priced higher, and the extra facets call). p50 5.5s, p95 17.8s.
+  - **`tests/test_structured_run.py`: 6 pass, 2 fail** as first written. The two are answer_relevancy and answer_correctness against the SEC classifier, the cost of D7.
+- **Closed (2026-12-03).** The owner accepted D7, so those two metrics are compared on the 18 questions where retrieval found the evidence (+0.035 [−0.051, +0.159] and +0.025 [−0.042, +0.095], no drop). Every other check is unchanged and run on every question. All 8 pass, and pytest ticked 3.3. Run 3 is 3.3's run; no other is needed.
+- **`Provider.complete_validated(system, prompt, schema, sources)`** (`backend/providers/base.py`) calls `complete_structured`. If the reply does not validate, it asks once more (`config.STRUCTURED_RETRIES = 1`), and the new prompt shows the model its own reply and pydantic's account of what is wrong (`prompts.retry_prompt`). After that it raises the last `InvalidReply`.
+- **Every invalid reply is counted**, retried or not. A metered provider reports each one to the trace (`QueryTrace.invalid`: stage, schema, attempt, retried, error), and each counts as a model call in `api_calls`.
+- **All three stages use it:**
+  - **Classifier:** an `IntentResult`. `parse_reply` and its hand-parsing are gone. If it is still invalid after the retry, the classifier falls back to searching, with the reason "classifier reply did not validate".
+  - **Rewriter:** a `RewriteResult`. Its check against a rewrite many times the question's length stays. Still invalid → it searches the original question ("the rewrite did not validate").
+  - **Answer:** an `Answer` on both routes. On the retrieval route every claim cites one of that question's excerpts; on the direct route none may cite. Still invalid → the reader gets a plain sentence (`query_processor.UNREADABLE`) and the trace a note. Raising an error would end the API stream and stop the evaluation.
+  - These reasons deliberately avoid "call failed": the evaluation remakes an answer whose classifier or rewriter *call* failed (a rate limit), but an invalid reply is the pipeline's own behaviour, so it is counted, not remade.
+- **The answer reaches the reader as before:** `Answer.pieces()` are sent as `token` events, one claim at a time, joining exactly into `Answer.text()`. Then a new `answer` event carries the JSON (claims, declined, decline_reason), and `done` gains `invalid_replies`. All the tokens arrive together, since the answer is generated whole (the owner's choice, 3.2).
+- **The prompts changed** (`utils/prompts.py`), so the 3.3 run is a new answer set:
+  - **Answer:** claims with citations, written for SEC filings rather than "the user's own documents". Partial answers name their gap in `decline_reason`, and unanswered questions are declined (D7). Rules kept: excerpts only, the excerpts win over the model's knowledge, never miscite, the conversation is not evidence.
+  - **New rule:** a figure worked out from the excerpts (a change, a growth rate) counts as coming from them and cites the excerpts holding its inputs. Without it, a cross-period question could be declined because no excerpt states the growth %.
+  - **Lengths:** they now ask for claims. Brief is one or two claims; the headings and bullets are gone, since a claim list has neither.
+  - **Classifier:** only the line describing the reply's JSON changed, so D5's routing is otherwise unchanged. **Rewriter:** "reply with the rewritten question alone".
+- **The evaluation records it:** answer records are version 4, holding `answer`, `declined` and `invalid`. The fingerprint now hashes `schemas.py` and the retry count too, since both reach the model. `answers.structured_summary` gives the invalid-reply rate (invalid replies over metered calls in the classify, rewrite and answer stages), how many stayed invalid after the retry, per stage, and how many answers declined. The result file carries it as `structured`.
+- **`utils.check --live`** now asks for an `IntentResult` and a cited `Answer`, the way the pipeline does.
+- **Checked live (2026-11-30):**
+  - `utils.check --live`: classify → `document_query`; answer → "Apple's total net sales in fiscal 2026 were 478,834. [1]", citing the excerpt.
+  - Two questions through the whole pipeline on Neon (not cached into the evaluation's answers):
+    - "What were Apple's total net sales in fiscal 2026?" → "$478,834 million", the golden reference, citing the FY2026 10-K (excerpt 5 of 5).
+    - "How many employees did Walmart have in fiscal 2019?" (outside the snapshot) → a decline: "The provided excerpts do not include any information about Walmart's employee count for fiscal 2019."
+    - No invalid replies, one call each, about $0.0005 each.
+- **The *done when*, as tests** (`tests/test_structured_run.py`, marked 3.3; they skip until the run exists, which keeps 3.3 unticked):
+  - The run is on the same snapshot and questions as the SEC classifier run, every answerable case graded.
+  - **"Invalid-JSON rate ≈0"** means at most 1% of structured calls invalid, and no question left without a usable reply after its retry.
+  - **"No quality drop"**, for recall@5 and each of the five RAGAS metrics: the paired 95% interval of (3.3 − SEC classifier) over the same questions must not lie wholly below 0. This is the same reading of "worse" as 2.6's.
+- **The run (the owner starts it; Groq's daily tokens may be spent):**
+
+      python -m evaluation.evaluate --name "Structured outputs" --out structured_outputs --order 5
+
+  from `server/`. Expect about 170K gpt-oss-120b tokens (Groq's free 200K a day), about 450–500 judge calls on Bedrock (about $0.50), and 20–40 minutes. Afterwards, `pytest` ticks 3.3 if its checks pass, and the stale-results check clears.
+- **Tests:** 14 new, marked 3.3 (routing 7, including that `parse_reply` is gone; pipeline 6; evaluation 1), and the 8 run checks above. The old tests' stand-in models now reply in the schemas. `tests/test_api.py` checks the token order, the `answer` event and `invalid_replies`.
 
 ### 3.2 — Structured completion (2026-11-30)
 - **Owner's choice (2026-11-30): strict, not streamed.** This settles the question 3.1 left open (below). At 3.3 the answer is generated whole in Groq's strict mode and validated. Then it is sent as `token` events of its prose (`Answer.text()`) plus an `answer` event with the JSON. The stage events still show while it works.

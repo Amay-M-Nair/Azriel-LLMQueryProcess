@@ -157,11 +157,28 @@ def build_result(name: str, order: int, cases: list[golden.GoldenCase], records:
                          for e in judge_errors],
         "metrics": out_metrics,
         "cost": cost,
+        "structured": cost["structured"],
+        "facets": answers.facets_summary(cases, records),
         "routes": dict(Counter(r["route"] for r in records.values())),
         "answer_models": dict(answer_models),
+        "answer_hosts": answer_hosts(records),
         "by_type": by_type(answerable, per_case, retrieval_names + (list(judge.METRICS) if grades else [])),
         "per_case": per_case,
     }
+
+
+def answer_hosts(records: dict[str, dict]) -> dict[str, int]:
+    """How many answers each host wrote, from each answer's last answer call (NEO D10).
+
+    Records from before the Bedrock fallback name no host: they all came from Groq.
+    An answer with no answer call (a chat reply) is not counted.
+    """
+    hosts = Counter()
+    for r in records.values():
+        calls = [u for u in r["usage"] if u.get("stage") == "answer"]
+        if calls:
+            hosts[calls[-1].get("host", "groq")] += 1
+    return dict(hosts)
 
 
 # --- The run ----------------------------------------------------------------------------
@@ -271,6 +288,9 @@ def run(args, snapshot: dict, store) -> int:
     # to the next; here that would make the score depend on rate-limit timing
     # (it did: one baseline answer came from 20b), so a busy model is waited out.
     config.GROQ_FALLBACK_MODELS = []
+    # The same model on Bedrock is not a different answerer, so it stays (NEO D10).
+    # A per-minute Groq limit is waited out; only the daily cap sends answers there.
+    config.BEDROCK_AFTER_WAIT = config.GROQ_MAX_WAIT
 
     cases = golden.load(golden.GOLDEN)
     answer_set = answers.fingerprint(store, snapshot)
@@ -316,7 +336,13 @@ def run(args, snapshot: dict, store) -> int:
         print(f"  {key:20} {show(key, '{:.3f}')}")
     print(f"  {'$/query':20} {show('cost_per_query', '${:.5f}')}")
     print(f"  {'p50 / p95':20} {show('p50_seconds', '{:.1f}s')} / {show('p95_seconds', '{:.1f}s')}")
-    print(f"  routes {result['routes']}; answer models {result['answer_models']}")
+    print(f"  routes {result['routes']}; answer models {result['answer_models']}; "
+          f"hosts {result['answer_hosts']}")
+    s, f = result["structured"], result["facets"]
+    print(f"  invalid replies {s['invalid_replies']} of {s['calls']} calls; declined {s['declined']}")
+    if f["read"]:
+        print(f"  facets read {f['read']}: company {f['company']:.0%}, exact {f['exact']:.0%}, "
+              f"consistent {f['consistent']:.0%}")
     if result["uncommitted_changes"]:
         print("  NOTE: server/ had uncommitted changes; the row names a commit that is not exactly what ran")
     return 1 if report and report.errors else 0

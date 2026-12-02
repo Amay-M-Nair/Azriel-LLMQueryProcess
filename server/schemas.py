@@ -1,8 +1,10 @@
 """What every model reply must look like (ROADMAP 3.1).
 
-Three replies, three schemas:
+Four replies, four schemas:
 - `IntentResult`   the classifier's: which intent, and whether to search.
 - `RewriteResult`  the rewriter's: the follow-up as a question that stands alone.
+- `QueryFacets`    the companies, periods and figure a filing question asks about
+                   (NEO, after 3.3; for 4.3's filters).
 - `Answer`         the answer's: claims, each naming the excerpts it rests on,
                    or a decline that says what the filings do not cover.
 
@@ -33,6 +35,8 @@ import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+
+from utils import config
 
 #: The intents the classifier may name. Kept in step with
 #: `backend.intent_classifier.INTENTS` by a test, so neither drifts.
@@ -96,6 +100,51 @@ class RewriteResult(Reply):
         if len(value) > MAX_REWRITE_CHARS:
             raise ValueError(f"the rewritten question is longer than {MAX_REWRITE_CHARS} characters")
         return value
+
+
+#: The companies a question can name: the tracked tickers (`config.COMPANY_NAMES`).
+Ticker = Literal[tuple(config.COMPANY_NAMES)]
+
+#: A fiscal period as the filings number them: the whole year, or a quarter.
+FiscalPeriod = Literal["FY", "Q1", "Q2", "Q3", "Q4"]
+
+
+class AskedPeriod(Reply):
+    """One company and period a question asks about. Null where the question does not say."""
+
+    ticker: Ticker | None = Field(description="The company's ticker, or null when the question names none.")
+    fiscal_year: int | None = Field(description="The company's fiscal year, or null when the question gives none.")
+    fiscal_period: FiscalPeriod | None = Field(
+        description="FY for a whole year, Q1-Q4 for a quarter, or null when the question gives no period.")
+
+    @field_validator("fiscal_year")
+    @classmethod
+    def plausible_year(cls, value: int | None) -> int | None:
+        if value is not None and not 1990 <= value <= 2100:
+            raise ValueError(f"{value} is not a fiscal year")
+        return value
+
+
+class QueryFacets(Reply):
+    """What a filing question is about: companies, periods and the figure asked for.
+
+    Read from the question before the search (NEO, after 3.3), for 4.3's
+    metadata filters to use. Recorded for now; nothing is filtered on it yet.
+    """
+
+    periods: list[AskedPeriod] = Field(
+        description="Each company and period the question asks about. Empty when it names none.")
+    metric: str | None = Field(
+        description="The figure or topic asked about, in a few words (for example \"net income\"), or null.")
+
+    @field_validator("metric")
+    @classmethod
+    def empty_is_none(cls, value: str | None) -> str | None:
+        return value or None
+
+    def keys(self) -> set[tuple[str | None, int | None, str | None]]:
+        """The (ticker, fiscal_year, fiscal_period) triples asked about."""
+        return {(p.ticker, p.fiscal_year, p.fiscal_period) for p in self.periods}
 
 
 class Claim(Reply):
@@ -168,16 +217,24 @@ class Answer(Reply):
         This is what a reader sees and what the judge grades, so it uses the
         citation style the prompts have always asked for.
         """
+        return "".join(self.pieces())
+
+    def pieces(self) -> list[str]:
+        """`text()` in the order it reads: one piece per claim, then the gap, if any.
+
+        What the API sends as `token` events. The pieces join to `text()`
+        exactly, so a client that only reads tokens shows the same answer.
+        """
         if self.declined:
-            return self.decline_reason or ""
+            return [self.decline_reason or ""]
         parts = [claim.text + (f" [{', '.join(map(str, claim.citations))}]" if claim.citations else "")
                  for claim in self.claims]
         if self.decline_reason:
             parts.append(self.decline_reason)
-        return " ".join(parts)
+        return [part if i == 0 else " " + part for i, part in enumerate(parts)]
 
 
-REPLIES: tuple[type[Reply], ...] = (IntentResult, RewriteResult, Answer)
+REPLIES: tuple[type[Reply], ...] = (IntentResult, RewriteResult, QueryFacets, Answer)
 
 
 def _strict(schema: dict[str, Any]) -> dict[str, Any]:

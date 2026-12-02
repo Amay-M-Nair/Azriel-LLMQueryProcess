@@ -15,13 +15,15 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Protocol
 
-from backend import calculator, intent_classifier, pricing, query_rewriter, rag, router
+from backend import calculator, facets, intent_classifier, pricing, query_rewriter, rag, router
+from backend.facets import Facets
 from backend.intent_classifier import Intent
-from backend.llm import Provider
+from backend.llm import InvalidReply, Provider
 from backend.query_rewriter import Rewrite
 from backend.router import Route
 from ingestion.chunker import Chunk
 from ingestion.pipeline import retrieve
+from schemas import Answer
 from utils import config, logs, prompts
 
 log = logs.get(__name__)
@@ -54,11 +56,21 @@ class QueryTrace:
     intent: Intent | None = None
     route: Route | None = None
     rewrite: Rewrite | None = None
+    facets: Facets | None = None                      # what the question asks about (for 4.3)
     retrieved: list[tuple[Chunk, float]] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)
     api_calls: int = 0
     usage: list[dict] = field(default_factory=list)   # one per model call: stage, model, tokens
     notes: list[str] = field(default_factory=list)
+    answer: Answer | None = None                      # the structured answer, once generated (3.3)
+    invalid: list[dict] = field(default_factory=list)  # one per reply that did not validate (3.3)
+
+    def record_invalid(self, event: dict) -> None:
+        """A reply that did not fit its schema. Each was a model call that the
+        stage's own count does not include (a fallback, or the retry before a
+        reply that did validate), so it is counted here."""
+        self.invalid.append(event)
+        self.api_calls += 1
 
     @property
     def search_query(self) -> str:
@@ -133,7 +145,7 @@ def process(
     query = preprocess(question)
     trace = QueryTrace(query=query)
     if provider is not None:
-        provider = provider.metered(trace.usage.append)
+        provider = provider.metered(trace.usage.append, trace.record_invalid)
 
     has_index = bool(store is not None and len(store) > 0)
     sources = store.sources if has_index else []
@@ -197,6 +209,13 @@ def process(
         if trace.rewrite.cost_a_call:
             trace.api_calls += 1
 
+        # What the question is about: companies, periods, the figure. Recorded
+        # for 4.3's filters; nothing is filtered on it yet (NEO, after 3.3).
+        with trace.timed("facets"):
+            trace.facets = facets.extract(trace.search_query, provider=provider)
+        if trace.facets.cost_a_call:
+            trace.api_calls += 1
+
         say(f"Searching {len(store)} passage{'' if len(store) == 1 else 's'}")
         with trace.timed("retrieve"):
             trace.retrieved = retrieve(store, trace.search_query, k=config.TOP_K)
@@ -214,7 +233,7 @@ def process(
             say(f"Writing from {len(trace.retrieved)} excerpts")
             return Plan(
                 trace,
-                stream=_timed(trace, lambda: rag.stream_answer(
+                stream=_answering(trace, lambda: rag.answer(
                     query.original, trace.retrieved, provider=provider,
                     length=length, history=history,
                 )),
@@ -225,17 +244,39 @@ def process(
     trace.api_calls += 1
     return Plan(
         trace,
-        stream=_timed(trace, lambda: rag.stream_direct_answer(
+        stream=_answering(trace, lambda: rag.direct_answer(
             query.original, history, provider=provider, length=length
         )),
     )
 
 
-def _timed(trace: QueryTrace, make_stream: Callable[[], Iterator[str]]) -> Callable[[], Iterator[str]]:
-    """The answer stream, timed as the "answer" stage from first request to last token."""
+#: What the reader is told when no reply validated, even when asked again.
+UNREADABLE = ("I could not put together a checked answer to that. "
+              "Please try again, or rephrase the question.")
+
+
+def _answering(trace: QueryTrace, make_answer: Callable[[], Answer]) -> Callable[[], Iterator[str]]:
+    """The answer as a stream of text pieces, its generation timed as the "answer" stage.
+
+    The answer is generated whole (Groq's strict mode does not stream, NEO
+    3.2), validated, kept on the trace, then sent piece by piece. One that
+    never validates is not an error to the reader: they are told plainly,
+    and the trace records it.
+    """
     def run() -> Iterator[str]:
         with trace.timed("answer"):
-            yield from make_stream()
+            try:
+                trace.answer = make_answer()
+            except InvalidReply:
+                trace.answer = None
+                trace.notes.append("the answer did not validate, even when asked again")
+                # The answer call was counted when it was planned, and its last
+                # invalid reply again by `record_invalid`: one call, not two.
+                trace.api_calls -= 1
+        if trace.answer is None:
+            yield UNREADABLE
+            return
+        yield from trace.answer.pieces()
     return run
 
 

@@ -8,8 +8,8 @@ locked out by lunchtime.
 
 Every path returns an Intent. There is no failure mode where classification
 raises and takes the question down with it: a model that is unreachable, or
-that replies with something other than JSON, falls back to a route that still
-answers.
+whose reply does not fit `schemas.IntentResult` even when asked again (3.3),
+falls back to a route that still answers.
 
 Built for SEC filings (NEO, the SEC classifier, 2026-11-29). The classifier it
 replaced was the old document-chat app's: written for uploaded files, blind to
@@ -23,12 +23,12 @@ to the next (2.6). Now:
   is recoverable, and a question that was never searched always scores 0.
 """
 
-import json
 import re
 from dataclasses import dataclass
 
 from backend import calculator
-from backend.llm import Provider, ProviderError, ProviderNotReady
+from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady
+from schemas import IntentResult
 from utils import config, logs, prompts
 
 log = logs.get(__name__)
@@ -128,46 +128,6 @@ def classify_by_rule(query: str, has_index: bool, sources: list[str] | None = No
     return None
 
 
-def parse_reply(reply: str) -> tuple[str, bool] | None:
-    """Pull (intent, requires_retrieval) out of the model's reply.
-
-    Models wrap JSON in code fences, prefix it with "Here you go:", or return
-    the right object inside a larger one. Finding the first balanced object
-    and reading it is more forgiving than json.loads on the whole string, and
-    costs nothing when the reply was clean to begin with.
-    """
-    if not reply:
-        return None
-
-    candidate = reply.strip()
-    fenced = re.search(r"```(?:json)?\s*(.+?)```", candidate, re.DOTALL)
-    if fenced:
-        candidate = fenced.group(1).strip()
-
-    match = re.search(r"\{.*?\}", candidate, re.DOTALL)
-    if not match:
-        return None
-
-    try:
-        payload = json.loads(match.group(0))
-    except json.JSONDecodeError:
-        return None
-    if not isinstance(payload, dict):
-        return None
-
-    name = str(payload.get("intent", "")).strip().lower()
-    if name not in INTENTS:
-        return None
-
-    retrieval = payload.get("requires_retrieval")
-    if not isinstance(retrieval, bool):
-        # The model named an intent but garbled the flag; the intent is the
-        # part that took judgement, so keep it and derive the rest.
-        retrieval = name in NEEDS_RETRIEVAL
-
-    return name, retrieval
-
-
 def classify(
     query: str,
     has_index: bool,
@@ -185,7 +145,11 @@ def classify(
 
     system, user = prompts.intent_prompt(query, sources or [], history)
     try:
-        reply = provider.for_stage("classify").complete(system, user)
+        reply = provider.for_stage("classify").complete_validated(system, user, IntentResult)
+    except InvalidReply as exc:
+        # Asked twice and still not an IntentResult. Not "call failed": the
+        # model answered, and the evaluation counts it rather than retrying.
+        return _fallback(has_index, f"classifier reply did not validate: {exc}")
     except (ProviderNotReady, ProviderError) as exc:
         # Redacted here, not only when logged: this reason is also shown in
         # the debug panel, and a client that puts the key in the request URL
@@ -194,11 +158,7 @@ def classify(
     except Exception as exc:  # noqa: BLE001 - never let this sink the question
         return _fallback(has_index, f"classifier call failed: {logs.redact(exc)}")
 
-    parsed = parse_reply(reply)
-    if parsed is None:
-        return _fallback(has_index, "classifier did not return usable JSON")
-
-    name, retrieval = parsed
+    name, retrieval = reply.intent, reply.requires_retrieval
     if name == UNKNOWN and has_index:
         # The rules already caught the empty query, so this has words in it.
         # Searching and finding nothing is recoverable (the answer says the

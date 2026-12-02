@@ -9,7 +9,8 @@ a key can be present and expired, rejected, out of quota, or pointed at a
 model that has been retired. Those all look READY here and fail on the first
 real question.
 
-It spends two API calls: one classification, one short generation.
+It spends two API calls (more if a reply has to be asked again): one
+classification, one short cited answer.
 """
 
 import sys
@@ -39,69 +40,59 @@ def report_readiness() -> list[str]:
 
 
 def live_check(name: str) -> bool:
-    """Make real calls and report what came back. True if both worked."""
+    """Make real calls and report what came back. True if both worked.
+
+    Both replies are structured (ROADMAP 3.3), asked for and validated the way
+    the pipeline asks for them, so what works here works there.
+    """
+    from backend import rag
+    from backend.llm import InvalidReply
+    from ingestion.chunker import Chunk
+    from schemas import IntentResult
+
     provider = get_provider(name)
     print(f"\nLive check: {name} ({model_for(name)})")
     print("-" * 60)
 
-    # 1. Classification. This is the call most likely to disappoint: it asks
-    #    for JSON and nothing else, and a model that answers the question
-    #    instead of classifying it breaks routing in a way no amount of
-    #    prompt-side wishing fixes.
-    question = "What is our refund policy?"
-    system, user = prompts.intent_prompt(question, ["employee_handbook.pdf"])
+    # 1. Classification.
+    question = "What were Apple's total net sales in fiscal 2026?"
+    system, user = prompts.intent_prompt(question, ["AAPL 10-K FY2026"])
     print(f"  classify {question!r}")
     try:
         started = time.monotonic()
-        reply = provider.complete(system, user)
+        intent = provider.for_stage("classify").complete_validated(system, user, IntentResult)
         elapsed = time.monotonic() - started
-    except (ProviderNotReady, ProviderError) as exc:
-        print(f"    FAILED  {exc}")
-        return False
-
-    print(f"    replied in {elapsed:.1f}s: {reply.strip()[:120]!r}")
-
-    from backend.intent_classifier import parse_reply
-
-    parsed = parse_reply(reply)
-    if parsed is None:
-        print("    UNUSABLE - could not read an intent out of that.")
+    except InvalidReply as exc:
+        print(f"    UNUSABLE  {exc}")
         print("    Routing still works (it falls back), but every ambiguous")
         print("    question will pay for this call and learn nothing.")
-        classification_ok = False
-    else:
-        print(f"    parsed as: intent={parsed[0]} requires_retrieval={parsed[1]}")
-        classification_ok = True
+        return False
+    except (ProviderNotReady, ProviderError) as exc:
+        print(f"    FAILED  {exc}")
+        return False
+    print(f"    {elapsed:.1f}s: intent={intent.intent} requires_retrieval={intent.requires_retrieval}")
 
-    # 2. Generation, with the citation rule the RAG path depends on.
-    print("\n  generate a cited answer from one excerpt")
-    excerpt = (
-        "[1] Source: refund_policy.pdf p.1\n"
-        "Customers may request a full refund within 30 days of purchase."
-    )
+    # 2. A cited answer from one excerpt, the contract the retrieval path depends on.
+    print("\n  answer from one excerpt")
+    excerpt = Chunk("Total net sales | 478,834 | 416,161 | 391,035", "AAPL 10-K FY2026", 1,
+                    "check_chunk0", 0, 8)
     try:
         started = time.monotonic()
-        answer = provider.complete(
-            prompts.RAG_SYSTEM,
-            f"Here are the source excerpts:\n\n{excerpt}\n\n"
-            "---\n\nQuestion: How long do I have to request a refund?",
-        )
+        answer = rag.answer("What were Apple's total net sales in fiscal 2026?", [(excerpt, 1.0)],
+                            provider=provider)
         elapsed = time.monotonic() - started
+    except InvalidReply as exc:
+        print(f"    UNUSABLE  {exc}")
+        return False
     except (ProviderNotReady, ProviderError) as exc:
         print(f"    FAILED  {exc}")
         return False
 
-    print(f"    replied in {elapsed:.1f}s: {answer.strip()[:200]!r}")
-
-    cited = "[1]" in answer
-    correct = "30" in answer
-    print(f"    mentions 30 days: {'yes' if correct else 'NO'}")
-    print(f"    carries a [1] citation: {'yes' if cited else 'NO'}")
-    if not cited:
-        print("    (the model is ignoring the citation rule - expect answers")
-        print("     whose sources cannot be checked)")
-
-    return classification_ok and cited and correct
+    print(f"    {elapsed:.1f}s: {answer.text()[:200]!r}")
+    correct = "478,834" in answer.text()
+    print(f"    states 478,834: {'yes' if correct else 'NO'}")
+    print(f"    cites the excerpt: {'yes' if answer.cited == [1] else 'NO'}")
+    return correct and answer.cited == [1] and not answer.declined
 
 
 def report_edgar() -> bool:

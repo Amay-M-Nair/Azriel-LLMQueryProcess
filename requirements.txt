@@ -57,7 +57,9 @@ httpx==0.28.1
 # --- Evaluation --------------------------------------------------------------
 pydantic==2.14.4         # the golden-set schema (evaluation/golden.py); fastapi needs it too
 # RAGAS grades answers with DeepSeek on AWS Bedrock (evaluation/judge.py),
-# through Bedrock's OpenAI-compatible endpoint, hence the openai SDK. instructor
+# through Bedrock's OpenAI-compatible endpoint, hence the openai SDK. The same
+# SDK reaches gpt-oss-120b on Bedrock when Groq is rate limited (NEO D10),
+# imported only once that fallback is called. instructor
 # is pinned because pip otherwise backtracks to 1.3, which predates openai 2.
 # ragas imports langchain-community, which the pipeline itself avoids: it is
 # only ever loaded by the evaluation.

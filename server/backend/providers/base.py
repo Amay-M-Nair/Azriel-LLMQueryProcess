@@ -105,6 +105,31 @@ class Provider(ABC):
         raw = self.complete(f"{system}\n\n{schema_instruction(schema)}", prompt)
         return validate_reply(schema, raw, sources)
 
+    def complete_validated(self, system: str, prompt: str, schema: type[R],
+                           sources: int | None = None, retries: int | None = None) -> R:
+        """`complete_structured`, asking again when the reply does not validate (ROADMAP 3.3).
+
+        The model is shown its own reply and what was wrong with it, up to
+        `retries` times (`config.STRUCTURED_RETRIES`). Every invalid reply is
+        reported to `invalid_sink`, retried or not: the count is what 3.3
+        measures. Raises the last InvalidReply when no attempt validated.
+        """
+        from utils import config, prompts
+
+        retries = config.STRUCTURED_RETRIES if retries is None else retries
+        asking = prompt
+        for attempt in range(retries + 1):
+            try:
+                return self.complete_structured(system, asking, schema, sources)
+            except InvalidReply as invalid:
+                again = attempt < retries
+                self._report_invalid({"schema": schema.__name__, "attempt": attempt + 1,
+                                      "retried": again, "error": str(invalid)})
+                if not again:
+                    raise
+                asking = prompts.retry_prompt(prompt, invalid.raw, str(invalid))
+        raise AssertionError("unreachable")
+
     def for_stage(self, stage: str) -> "Provider":
         """This provider, configured for one pipeline stage.
 
@@ -121,20 +146,29 @@ class Provider(ABC):
     stage: str = "default"
     #: Called with each call's usage and stage, on a metered copy.
     usage_sink: Callable[[dict], None] | None = None
+    #: Called with each reply that did not validate, on a metered copy (3.3).
+    invalid_sink: Callable[[dict], None] | None = None
 
-    def metered(self, sink: Callable[[dict], None]) -> "Provider":
-        """A copy that reports every call's usage to `sink`, stages included.
+    def metered(self, sink: Callable[[dict], None],
+                invalid: Callable[[dict], None] | None = None) -> "Provider":
+        """A copy that reports every call's usage to `sink`, stages included,
+        and every reply that did not validate to `invalid`.
 
         A copy, so a provider shared between questions never mixes their costs.
         """
         meter = copy.copy(self)
         meter.usage_sink = sink
+        meter.invalid_sink = invalid
         return meter
 
     def _report_usage(self, usage: dict) -> None:
         self.last_usage = usage
         if self.usage_sink is not None:
             self.usage_sink(usage | {"stage": self.stage})
+
+    def _report_invalid(self, event: dict) -> None:
+        if self.invalid_sink is not None:
+            self.invalid_sink(event | {"stage": self.stage})
 
     def is_ready(self) -> bool:
         try:

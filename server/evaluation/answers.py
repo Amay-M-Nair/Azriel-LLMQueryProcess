@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,6 +33,7 @@ from db.keyword import fingerprint as keyword_fingerprint
 from db.store import Filters, PgVectorStore
 from evaluation import golden
 from evaluation import snapshot as snap
+import schemas
 from utils import config, prompts
 
 
@@ -40,7 +42,12 @@ from utils import config, prompts
 #    provider, so the classifier and the rewriter run (before, they were skipped).
 # 3: the SEC classifier (NEO): new rules, history, temperature 0 for classify
 #    and rewrite. The prompts themselves are hashed into the fingerprint too.
-RECORD_VERSION = 3
+# 4: structured replies (ROADMAP 3.3): the answer is a validated `Answer`,
+#    stored beside its text, with every reply that did not validate.
+# 5: question facets (NEO, after 3.3): what each question asks about, read
+#    before the search and scored against the golden `about`. The answer runs
+#    at temperature 0 (config, NEO D8).
+RECORD_VERSION = 5
 
 
 def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
@@ -62,6 +69,9 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         "temperature": config.GROQ_TEMPERATURE,
         "stage_temperatures": config.GROQ_STAGE_TEMPERATURES,
         "prompts": hashlib.sha256(Path(prompts.__file__).read_text(encoding="utf-8").encode("utf-8")).hexdigest()[:12],
+        # The schemas are sent to the model with every structured call (3.2).
+        "schemas": hashlib.sha256(Path(schemas.__file__).read_text(encoding="utf-8").encode("utf-8")).hexdigest()[:12],
+        "structured_retries": config.STRUCTURED_RETRIES,
         "company_names": config.COMPANY_NAMES,
         "top_k": config.TOP_K,
         "min_similarity": config.MIN_SIMILARITY,
@@ -104,11 +114,16 @@ def answer(case: golden.GoldenCase, store: PgVectorStore, cache_dir: Path, provi
         "intent_method": trace.intent.method if trace.intent else None,
         "intent_reason": trace.intent.reason if trace.intent else None,
         "rewrite_reason": trace.rewrite.reason if trace.rewrite else None,
+        "facets": trace.facets.result.model_dump() if trace.facets and trace.facets.result else None,
+        "facets_reason": trace.facets.reason if trace.facets else None,
         "route": trace.route.name if trace.route else None,
         "search_query": trace.search_query,
         "timings": trace.timings,
         "seconds": trace.total_seconds,
         "api_calls": trace.api_calls,
+        "answer": trace.answer.model_dump() if trace.answer else None,
+        "declined": trace.answer.declined if trace.answer else None,
+        "invalid": trace.invalid,
         "usage": trace.usage,
         "tokens": trace.tokens,
         "cost": trace.cost,
@@ -172,7 +187,86 @@ def summarize(records: list[dict]) -> dict:
         "cost_total": None if unknown else sum(known),
         "cost_unknown": unknown,
         "tokens_per_query": tokens,
+        "structured": structured_summary(records),
         "p50_seconds": float(np.percentile(seconds, 50)),
         "p95_seconds": float(np.percentile(seconds, 95)),
         "prices_checked": config.PRICES_CHECKED,
+    }
+
+
+def structured_summary(records: list[dict]) -> dict:
+    """How often a reply did not fit its schema: 3.3's *done when* is a rate of about 0.
+
+    `invalid_rate` is invalid replies over every call the structured stages
+    made, as metered (an invalid reply was a metered call too).
+    `unrecovered` are the replies still invalid after the retry: the stage
+    fell back, or the answer could not be given. Records from before 3.3 have
+    no `invalid` key and count as none.
+    """
+    invalid = [event for r in records for event in r.get("invalid", [])]
+    valid = sum(1 for r in records for u in r.get("usage", []) if u.get("stage") in STRUCTURED_STAGES)
+    by_stage = Counter(event.get("stage", "?") for event in invalid)
+    return {
+        "invalid_replies": len(invalid),
+        "unrecovered": sum(1 for event in invalid if not event.get("retried")),
+        "questions_with_invalid": sum(1 for r in records if r.get("invalid")),
+        "calls": valid,
+        "invalid_rate": len(invalid) / valid if valid else 0.0,
+        "invalid_by_stage": dict(by_stage),
+        "declined": sum(1 for r in records if r.get("declined")),
+    }
+
+
+#: The stages whose replies are structured since 3.3 (facets since NEO, after 3.3).
+STRUCTURED_STAGES = ("classify", "rewrite", "facets", "answer")
+
+
+def expand(keys: set[tuple]) -> set[tuple]:
+    """The periods a filter must cover. No filing reports a fourth quarter on
+    its own, so a Q4 question needs that year's 10-K and its Q3 10-Q (ROADMAP
+    4.3), and the golden `about` lists all three."""
+    out = set(keys)
+    for ticker, year, period in keys:
+        if period == "Q4":
+            out |= {(ticker, year, "FY"), (ticker, year, "Q3")}
+    return out
+
+
+def _fits(asked: tuple, gold: tuple) -> bool:
+    """`asked` names `gold`, where a null in `asked` (not said) fits anything."""
+    return all(a is None or a == g for a, g in zip(asked, gold))
+
+
+def facets_summary(cases: list[golden.GoldenCase], records: dict[str, dict]) -> dict:
+    """How well the facets read match what each golden question is about.
+
+    - `company`: the same set of companies.
+    - `exact`: the same companies, years and periods (Q4 expanded as 4.3 will).
+    - `consistent`: nothing read contradicts the golden periods, and each of
+      them is named, a null fitting anything. A filter built from these
+      would not exclude the filings the answer needs.
+    Over the cases whose facets were read (the retrieval route).
+    """
+    read = [(c, records[c.id]["facets"]) for c in cases if records.get(c.id, {}).get("facets") is not None]
+    company = exact = consistent = 0
+    misses = []
+    for case, facets in read:
+        gold = {(p.ticker, p.fiscal_year, p.fiscal_period) for p in case.about}
+        asked = expand({(p["ticker"], p["fiscal_year"], p["fiscal_period"]) for p in facets["periods"]})
+        same_company = {g[0] for g in gold} == {a[0] for a in asked}
+        company += same_company
+        exact += asked == gold
+        fits = (bool(asked) and all(any(_fits(a, g) for g in gold) for a in asked)
+                and all(any(_fits(a, g) for a in asked) for g in gold))
+        consistent += fits
+        if asked != gold:
+            misses.append({"case_id": case.id, "asked": sorted(asked, key=str), "gold": sorted(gold, key=str)})
+    n = len(read)
+    return {
+        "read": n,
+        "not_read": len(cases) - n,
+        "company": company / n if n else None,
+        "exact": exact / n if n else None,
+        "consistent": consistent / n if n else None,
+        "misses": misses,
     }

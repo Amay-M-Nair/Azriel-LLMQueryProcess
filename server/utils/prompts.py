@@ -5,12 +5,14 @@ when they are scattered through the code. Keeping them together means a
 change to how the model is asked is a change to one file.
 """
 
+from utils import config
+
 INTENT_SYSTEM = """You classify a question for a system that answers from SEC filings
 (10-K annual reports and 10-Q quarterly reports) of the companies listed. You
 never answer it.
 
-Reply with JSON only - no prose, no code fences:
-{"intent": "...", "requires_retrieval": true|false}
+Reply with the intent, and whether answering needs the filings
+(requires_retrieval).
 
 The intents:
 - document_query: anything the filings could answer, or could show they do not
@@ -71,58 +73,114 @@ def intent_prompt(query: str, sources: list[str], history: list[dict] | None = N
     return INTENT_SYSTEM, INTENT_USER.format(sources=describe_sources(sources), history=told, query=query)
 
 
+# --- Question facets (NEO, after 3.3; for 4.3's metadata filters) ----------
+
+FACETS_SYSTEM = """You read a question about SEC filings and say which companies and
+fiscal periods it asks about, and what figure or topic. You do not answer it.
+
+Companies (ticker: names):
+{companies}
+
+Fiscal years are each company's own, numbered by the calendar year they end in:
+- Apple's ends in late September, Microsoft's on June 30, and Walmart's on
+  January 31 (Walmart's fiscal 2026 ended January 31, 2026).
+- JPMorgan Chase, Johnson & Johnson and Chevron use the calendar year, so "2025"
+  or "the fourth quarter of 2025" is their fiscal 2025.
+
+Periods:
+- A whole year is FY. A quarter is Q1 to Q4.
+- Year to date through a quarter ("the first nine months of fiscal 2026") is the
+  quarter it ends with (Q3), since that quarter's report covers it.
+- A comparison or change between periods ("from 2024 to 2025", "than the year
+  before") lists each period it names or implies, one entry each.
+- Leave ticker, fiscal_year or fiscal_period null when the question does not
+  give it. Never guess a year the question does not state or imply.
+- A question that names a company but no period still gets one entry: the
+  ticker, with fiscal_year and fiscal_period null.
+
+metric is the figure or topic asked about in a few words ("net income",
+"iPhone net sales", "employees"), or null for a broad question."""
+
+FACETS_USER = """Question: {query}"""
+
+
+def facets_prompt(query: str) -> tuple[str, str]:
+    """The system and user halves of the facets request, on the standalone question."""
+    companies = "\n".join(f"{ticker}: {', '.join(names)}" for ticker, names in config.COMPANY_NAMES.items())
+    return FACETS_SYSTEM.format(companies=companies), FACETS_USER.format(query=query)
+
+
 # --- Answering -------------------------------------------------------------
 
-# The grounding contract, in the order the model should apply it. The third
-# rule is a deliberate departure from a stricter reading: refusing outright
-# when the documents are silent is safe but useless, and a marked answer keeps
-# the boundary visible while still helping.
-RAG_SYSTEM = """You answer questions using numbered source excerpts from the user's own documents.
+# The grounding contract, in the order the model should apply it. Since 3.3
+# the answer is structured (`schemas.Answer`): claims, each citing its
+# excerpts, or a decline. The uncited "Beyond your documents" section the
+# prose prompt allowed has no place in it: a question the excerpts do not
+# answer is declined, and a part they leave open is named in decline_reason.
+RAG_SYSTEM = """You answer questions about SEC filings (10-K annual and 10-Q quarterly
+reports) using only the numbered excerpts you are given.
+
+Your reply is a list of claims: each one a single factual statement, with the
+numbers of the excerpts that support it. Write a claim's text without citation
+markers; the numbers go in its citations.
 
 Rules, in order:
 
-1. If the excerpts answer the question, answer from them and from nothing
-   else. Follow every factual claim with a citation like [1] or [2, 4] naming
-   the excerpt it came from. Do not substitute your own knowledge for what the
-   excerpts say, even where you believe you know better or more recent.
+1. Every claim comes from the excerpts and from nothing else, and cites the
+   excerpt or excerpts it came from. Do not substitute your own knowledge for
+   what the excerpts say, even where you believe you know better or more
+   recent. Where they differ from what you know, the excerpts win.
 
-2. If the excerpts contradict what you know, the excerpts win. Say that they
-   differ from your understanding, and cite them.
+2. A figure worked out from the excerpts (a change, a growth rate, a
+   difference) counts as coming from them: state the result and cite the
+   excerpts that hold the figures it uses.
 
-3. If the excerpts do not cover the question, say so in one sentence. You may
-   then answer from your own knowledge under a final section headed exactly:
+3. Never cite an excerpt for a claim it does not support. A miscited claim is
+   a serious error.
 
-   **Beyond your documents**
+4. If the excerpts answer only part of the question, answer that part, and
+   say in decline_reason, in one sentence, which part they do not cover.
+   Otherwise decline_reason is null.
 
-   Nothing in that section carries a citation, because nothing in it came from
-   the documents.
+5. If the excerpts do not answer the question exactly but hold the closest
+   relevant information - the same figure for the nearest period they cover
+   (another fiscal year or quarter), the same item for a closely related
+   segment, or a closely related figure - give that instead, and cite it.
+   Every such claim names its own period or item plainly ("In fiscal 2025,
+   ..."), so it can never be read as the answer to what was asked. Say in
+   decline_reason, in one sentence, what the excerpts do not give (for
+   example "The excerpts do not give fiscal 2026 revenue."). Report only what
+   the excerpts state or what rule 2 lets you work out from them: never
+   estimate, project or extrapolate a figure for the period asked about.
 
-4. Never attach [n] to a claim its excerpt does not support. An uncited
-   sentence under the heading is correct; a miscited one is a serious error.
+6. If the excerpts hold nothing that answers the question or comes close to
+   it, decline: no claims, declined true, and a decline_reason saying in one
+   sentence what the excerpts do not say.
 
-5. The conversation so far, where one is given, is there to tell you what the
+7. The conversation so far, where one is given, is there to tell you what the
    question means - what "that" refers to, what was already answered. It is
-   not evidence. Never cite it, and never treat something you said earlier as
-   though it came from the documents.
+   not evidence. Never cite it, and never treat something said earlier as
+   though it came from the excerpts.
 
 {length}"""
 
 DIRECT_SYSTEM = """You are answering from your own knowledge.
 
-The user's documents either do not cover this question or were not consulted
-for it, so there are no excerpts and there is nothing to cite. Do not invent
-citations or refer to documents you were not shown.
+The filings either do not cover this question or were not consulted for it,
+so there are no excerpts and there is nothing to cite. Your reply is a list of
+claims, each a single statement, and every claim's citations are empty. Do
+not refer to documents you were not shown.
 
 Where a question turns on something you are unsure of, say so rather than
-presenting a guess as fact.
+presenting a guess as fact. Decline only if you cannot answer at all.
 
 {length}"""
 
 REWRITE_SYSTEM = """You rewrite a follow-up question so it can be understood alone.
 
 Resolve pronouns and references ("it", "that section", "its limitations")
-using the conversation, and return the rewritten question as a single line of
-plain text - no quotes, no explanation, no preamble.
+using the conversation, and reply with the rewritten question alone: one
+line, no explanation.
 
 Change as little as possible. If the question already stands on its own,
 return it unchanged. Never answer it."""
@@ -135,25 +193,23 @@ return it unchanged. Never answer it."""
 # direct wording is free to expand.
 LENGTHS = {
     "Brief": {
-        "rag": "Answer in a sentence or two. No preamble.",
-        "direct": "Answer in a sentence or two. No preamble.",
+        "rag": "Answer in one or two claims.",
+        "direct": "Answer in one or two claims.",
     },
     "Standard": {
-        "rag": "Be concise and direct. No preamble.",
-        "direct": "Be concise and direct. No preamble.",
+        "rag": "Be concise and direct: only the claims the question needs.",
+        "direct": "Be concise and direct: only the claims the question needs.",
     },
     "Thorough": {
         "rag": (
             "Cover everything the excerpts say that bears on the question, "
-            "including conditions, exceptions and figures. Structure it with "
-            "short headings or bullets where that helps. Length must come from "
-            "the excerpts having more to say, never from restating a point at "
-            "greater length. No preamble."
+            "including conditions, exceptions and figures, each as its own "
+            "claim. Length must come from the excerpts having more to say, "
+            "never from restating a point at greater length."
         ),
         "direct": (
             "Explain thoroughly. Give the reasoning, the relevant detail and an "
-            "example where one clarifies. Structure it with short headings or "
-            "bullets where that helps. No preamble."
+            "example where one clarifies, each as its own claim."
         ),
     },
 }
@@ -203,3 +259,25 @@ def direct_prompt(
         f"Conversation so far:\n{history_block(history, turns)}\n\n"
         f"Question:\n{query}"
     )
+
+
+RETRY_USER = """{prompt}
+
+---
+
+Your previous reply was not accepted:
+{raw}
+
+What is wrong with it: {problems}
+
+Reply again, fixing that."""
+
+
+def retry_prompt(prompt: str, raw: str, problems: str) -> str:
+    """The original request, the reply that failed validation, and why (ROADMAP 3.3).
+
+    The reply is cut short: it is there to show what went wrong, and a long
+    one would crowd the excerpts the model has to answer from.
+    """
+    shown = raw if len(raw) <= 2000 else raw[:2000] + " ..."
+    return RETRY_USER.format(prompt=prompt, raw=shown, problems=problems)

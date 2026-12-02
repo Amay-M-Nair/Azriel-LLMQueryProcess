@@ -64,6 +64,9 @@ def fake(monkeypatch):
     slept = []
     monkeypatch.setattr(groq_provider.time, "sleep", slept.append)
     monkeypatch.setenv("GROQ_API_KEY", "gsk-from-env")
+    # Groq alone: .env may hold a real Bedrock key (NEO D10), never used by a test.
+    monkeypatch.delenv(groq_provider.BEDROCK_ENV_VAR, raising=False)
+    monkeypatch.setattr(GroqProvider, "_bedrock_client", lambda self: pytest.fail("Bedrock was called"))
 
     def install(script):
         client = FakeGroq(script)
@@ -110,8 +113,8 @@ def test_groq_usage_is_metered_with_its_stage(fake):
     fake({CHEAP: [completion(INTENT)]})
     seen = []
     GroqProvider().metered(seen.append).for_stage("classify").complete_structured("s", "q", IntentResult)
-    assert seen == [{"model": CHEAP, "prompt_tokens": 50, "cached_tokens": 0, "completion_tokens": 20,
-                     "reasoning_tokens": 12, "stage": "classify"}]
+    assert seen == [{"model": CHEAP, "host": "groq", "prompt_tokens": 50, "cached_tokens": 0,
+                     "completion_tokens": 20, "reasoning_tokens": 12, "stage": "classify"}]
 
 
 def test_a_rate_limited_model_falls_through_to_the_next(fake):

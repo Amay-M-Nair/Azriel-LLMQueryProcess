@@ -89,6 +89,7 @@ GROQ_REASONING_EFFORT = "medium"
 GROQ_STAGES: dict[str, tuple[str, str]] = {
     "classify":  (GROQ_CHEAP_MODEL, "low"),
     "rewrite":   (GROQ_CHEAP_MODEL, "low"),
+    "facets":    (GROQ_CHEAP_MODEL, "low"),
     "claims":    (GROQ_CHEAP_MODEL, "low"),
     "answer":    (GROQ_MODEL, "medium"),
     "decompose": (GROQ_MODEL, "high"),
@@ -96,8 +97,11 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
 
 # Stages that label or restate a question run at temperature 0 (NEO, the SEC
 # classifier): at 1.0 the same question was routed differently from one run to
-# the next. The answer keeps GROQ_TEMPERATURE until the 6.2 ablation.
-GROQ_STAGE_TEMPERATURES: dict[str, float] = {"classify": 0.0, "rewrite": 0.0}
+# the next. Reading a question's facets is labelling too.
+# The answer runs at 0 as well since the owner's choice after 3.3 (NEO, D8):
+# at 1.0 the same question got different answers from run to run, which blurs
+# every comparison Phase 4 makes. 6.2 still measures 1.0 against lower.
+GROQ_STAGE_TEMPERATURES: dict[str, float] = {"classify": 0.0, "rewrite": 0.0, "facets": 0.0, "answer": 0.0}
 
 # The companies the live index follows: the refresh job (2.7) adds each one's
 # new 10-K and 10-Q filings. The pinned snapshot is the same six, fixed.
@@ -118,8 +122,31 @@ COMPANY_NAMES: dict[str, tuple[str, ...]] = {
 # as well as for a Thorough answer.
 GROQ_MAX_TOKENS = 8192
 GROQ_RETRY_ROUNDS = 2        # passes over the model list before giving up
+
+# A reply that does not fit its schema is shown back to the model with what is
+# wrong, this many times, before the stage falls back (ROADMAP 3.3). One: a
+# second invalid reply to the same question is a prompt problem, not bad luck.
+STRUCTURED_RETRIES = 1
 GROQ_RETRY_BACKOFF = 2.0     # seconds, used only if the API suggests nothing
 GROQ_MAX_WAIT = 30.0         # never block longer than this between tries
+
+# --- Bedrock as the fallback for gpt-oss-120b (NEO D10) ----------------------
+# When Groq rate-limits a model that has a twin here, the call goes to the same
+# open-weight model on AWS Bedrock before any smaller Groq model: the free
+# tier's 200K tokens a day on 120b is about one full eval run. Bedrock's
+# OpenAI-compatible endpoint (the judge's too) takes temperature and
+# reasoning_effort, checked live on 2026-12-02; a structured reply's schema
+# goes in the prompt there, as Bedrock does not enforce response_format.
+# Skipped when AWS_BEARER_TOKEN_BEDROCK is not set.
+BEDROCK_BASE_URL = "https://bedrock-mantle.us-east-1.api.aws/v1"
+BEDROCK_TWINS: dict[str, str] = {GROQ_MODEL: "openai.gpt-oss-120b"}
+BEDROCK_TIMEOUT = 180.0          # seconds; a high-effort answer thinks for a while
+# A Groq rate limit asking for a wait no longer than this is waited out on Groq
+# (the per-minute limit); a longer one (the daily cap) goes to Bedrock at once.
+# 0 in the app: a visitor never waits when Bedrock is free. The eval raises it,
+# so a run stays on Groq until the daily cap and only the rest goes to Bedrock.
+BEDROCK_AFTER_WAIT = 0.0
+GROQ_SHORT_WAITS = 3             # short waits on one call before it goes to Bedrock
 
 OLLAMA_MODEL = "llama3.2:3b"     # fits comfortably in 4 GB of VRAM
 
@@ -132,6 +159,11 @@ PRICES_CHECKED = "2026-11-27"
 PRICES: dict[str, dict[str, float]] = {
     "openai/gpt-oss-120b": {"input": 0.15, "cached_input": 0.075, "output": 0.60},
     "openai/gpt-oss-20b": {"input": 0.075, "cached_input": 0.037, "output": 0.30},
+    # Bedrock (NEO D10), the bedrock-mantle endpoint's rate as third-party price
+    # trackers list it (2026-12-02; not yet checked on AWS's pricing page): the higher of the
+    # two Bedrock rates listed, so a fallback is never under-costed. Bedrock
+    # reports no cached tokens, so cached input is priced as input.
+    "openai.gpt-oss-120b": {"input": 0.18, "cached_input": 0.18, "output": 0.72},
 }
 OLLAMA_HOST = "http://localhost:11434"
 OLLAMA_NUM_PREDICT = 2048
@@ -171,7 +203,7 @@ EDGAR_TICKER_MAP_MAX_AGE_DAYS = 7
 # Bedrock's OpenAI-compatible endpoint for third-party models; ids there drop
 # the ":0" version suffix.
 JUDGE_MODEL = "deepseek.v3.2"   # confirm with  python -m evaluation.judge --ping
-JUDGE_BASE_URL = "https://bedrock-mantle.us-east-1.api.aws/v1"
+JUDGE_BASE_URL = BEDROCK_BASE_URL
 JUDGE_EMBED_MODEL = EMBED_MODEL  # answer relevancy and correctness embed locally, free
 JUDGE_MAX_TOKENS = 8192         # RAGAS's default of 1024 can cut a long structured reply short
 JUDGE_CONTEXTS = 5              # retrieved chunks graded per answer: what the answer model saw

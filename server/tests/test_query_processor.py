@@ -1,5 +1,7 @@
 """The orchestrator and the rewriter, with the model stood in for by fakes."""
 
+import json
+
 import numpy as np
 import pytest
 
@@ -7,8 +9,22 @@ from backend import router
 from backend.query_processor import answer_now, process
 from backend.query_rewriter import needs_rewriting, rewrite
 from backend.providers.base import Provider
+from backend.query_processor import UNREADABLE
 from utils import config
 from ingestion.chunker import Chunk
+
+INTENT = '{"intent":"document_query","requires_retrieval":true}'
+FACETS = '{"periods":[],"metric":null}'  # the facets step (NEO, after 3.3)
+
+
+def answer_reply(text, *citations):
+    """A structured answer of one claim, as a model in strict mode would send it."""
+    return json.dumps({"claims": [{"text": text, "citations": list(citations)}],
+                       "declined": False, "decline_reason": None})
+
+
+def rewrite_reply(question):
+    return json.dumps({"question": question})
 
 
 class FakeProvider(Provider):
@@ -85,7 +101,7 @@ def test_arithmetic_costs_no_api_call(store):
 
 def test_general_question_works_without_any_documents():
     """The whole point of routing: this used to be impossible."""
-    provider = FakeProvider("Transformers are a neural architecture.")
+    provider = FakeProvider(answer_reply("Transformers are a neural architecture."))
     plan = process("explain transformers", store=None, provider=provider)
     assert plan.trace.route.name == router.DIRECT
     assert plan.sources == []
@@ -101,12 +117,12 @@ def test_direct_answer_prompt_forbids_citations():
 
 
 def test_document_question_retrieves_and_cites(store):
-    provider = FakeProvider('{"intent":"document_query","requires_retrieval":true}',
-                            "Refunds within 30 days [1].")
+    provider = FakeProvider(INTENT, FACETS, answer_reply("Refunds are available within 30 days.", 1))
     plan = process("what is the refund window?", store=store, provider=provider)
     assert plan.trace.route.name == router.RETRIEVAL
     assert plan.sources, "should have retrieved something"
-    answer_now(plan)
+    assert answer_now(plan) == "Refunds are available within 30 days. [1]"
+    assert plan.trace.answer.cited == [1]
     system, prompt = provider.prompts[-1]
     assert "[1]" in prompt, "excerpts must be numbered for citation"
     assert "cit" in system.lower()
@@ -120,7 +136,7 @@ def test_empty_question_asks_for_one(store):
 
 def test_generation_sees_the_original_wording(store):
     """Cleaning is for retrieval; the model gets what the user typed."""
-    provider = FakeProvider("Transformers are...")
+    provider = FakeProvider(answer_reply("Transformers are..."))
     plan = process("  explain   TRANSFORMERS  ", store=None, provider=provider)
     answer_now(plan)
     _, prompt = provider.prompts[-1]
@@ -140,18 +156,18 @@ def test_trace_records_how_it_decided(store):
 
 
 def test_api_calls_are_counted(store):
-    provider = FakeProvider('{"intent":"document_query","requires_retrieval":true}', "x")
+    provider = FakeProvider(INTENT, FACETS, answer_reply("x", 1))
     plan = process("what is the refund window?", store=store, provider=provider)
     answer_now(plan)
-    # One to classify, one to answer.
-    assert plan.trace.api_calls == 2
+    # One to classify, one to read the facets, one to answer.
+    assert plan.trace.api_calls == 3
 
 
 def test_heuristic_route_counts_one_call_only(store):
-    provider = FakeProvider("A summary.")
+    provider = FakeProvider(FACETS, "A summary.")
     plan = process("summarize this document", store=store, provider=provider)
     assert plan.trace.intent.method == "heuristic"
-    assert plan.trace.api_calls == 1, "no classification call should have been spent"
+    assert plan.trace.api_calls == 2, "no classification call should have been spent (facets and the answer only)"
 
 
 # --- When retrieval finds nothing -----------------------------------------
@@ -193,7 +209,7 @@ def test_no_history_means_no_rewrite():
 
 
 def test_rewrite_resolves_the_reference():
-    provider = FakeProvider("What are the limitations of Transformers?")
+    provider = FakeProvider(rewrite_reply("What are the limitations of Transformers?"))
     result = rewrite("what about its limitations?", HISTORY, provider=provider)
     assert result.changed
     assert "Transformers" in result.query
@@ -202,9 +218,7 @@ def test_rewrite_resolves_the_reference():
 
 def test_rewrite_that_looks_like_an_answer_is_rejected():
     """A model that answers instead of rewriting must not poison the search."""
-    provider = FakeProvider(
-        "Transformers have several limitations. " * 40
-    )
+    provider = FakeProvider(rewrite_reply("Transformers have several limitations. " * 10))
     result = rewrite("what about its limitations?", HISTORY, provider=provider)
     assert not result.changed
     assert result.query == "what about its limitations?"
@@ -248,20 +262,20 @@ class BilledFake(FakeProvider):
 
 @pytest.mark.roadmap("1.7")
 def test_every_call_is_recorded_with_its_tokens_and_cost(store):
-    provider = BilledFake('{"intent":"document_query","requires_retrieval":true}', "x [1]")
+    provider = BilledFake(INTENT, FACETS, answer_reply("x", 1))
     plan = process("what is the refund window?", store=store, provider=provider)
     answer_now(plan)
     trace = plan.trace
-    assert len(trace.usage) == trace.api_calls == 2
-    assert trace.tokens == {"prompt_tokens": 2000, "cached_tokens": 400,
-                            "completion_tokens": 1000, "reasoning_tokens": 600}
+    assert len(trace.usage) == trace.api_calls == 3
+    assert trace.tokens == {"prompt_tokens": 3000, "cached_tokens": 600,
+                            "completion_tokens": 1500, "reasoning_tokens": 900}
     one_call = (800 * 0.075 + 200 * 0.037 + 500 * 0.30) / 1_000_000
-    assert trace.cost == pytest.approx(2 * one_call)
+    assert trace.cost == pytest.approx(3 * one_call)
 
 
 @pytest.mark.roadmap("1.7")
 def test_the_streamed_answer_counts_toward_latency(store):
-    plan = process("explain transformers", store=None, provider=BilledFake("Transformers are..."))
+    plan = process("explain transformers", store=None, provider=BilledFake(answer_reply("Transformers are...")))
     assert "answer" not in plan.trace.timings, "nothing has been generated yet"
     answer_now(plan)
     assert "answer" in plan.trace.timings
@@ -270,24 +284,88 @@ def test_the_streamed_answer_counts_toward_latency(store):
 
 @pytest.mark.roadmap("1.7")
 def test_cost_is_unknown_not_zero_when_a_model_has_no_price(store):
-    plan = process("explain transformers", store=None, provider=BilledFake("x", model="some/unpriced-model"))
+    plan = process("explain transformers", store=None, provider=BilledFake(answer_reply("x"), model="some/unpriced-model"))
     answer_now(plan)
     assert plan.trace.cost is None
 
 
 @pytest.mark.roadmap("1.7")
 def test_cost_is_unknown_when_a_call_reported_no_usage(store):
-    plan = process("explain transformers", store=None, provider=FakeProvider("x"))
+    plan = process("explain transformers", store=None, provider=FakeProvider(answer_reply("x")))
     answer_now(plan)
     assert plan.trace.api_calls == 1 and plan.trace.usage == [] and plan.trace.cost is None
 
 
 @pytest.mark.roadmap("1.7")
 def test_metering_never_touches_the_shared_provider(store):
-    provider = BilledFake("x")
+    provider = BilledFake(answer_reply("x"), answer_reply("x"))
     first = process("explain transformers", store=None, provider=provider)
     second = process("explain transformers", store=None, provider=provider)
     answer_now(first)
     answer_now(second)
     assert provider.usage_sink is None
     assert len(first.trace.usage) == len(second.trace.usage) == 1
+
+
+# --- Structured answers (ROADMAP 3.3) ----------------------------------------
+
+@pytest.mark.roadmap("3.3")
+def test_the_answer_is_kept_as_data_and_sent_as_its_text(store):
+    plan = process("what is the refund window?", store=store,
+                   provider=FakeProvider(INTENT, FACETS, answer_reply("Refunds are available within 30 days.", 1)))
+    assert plan.trace.answer is None, "nothing is generated until the stream runs"
+    pieces = list(plan.stream())
+    assert "".join(pieces) == plan.trace.answer.text()
+    assert plan.trace.invalid == []
+
+
+@pytest.mark.roadmap("3.3")
+def test_an_invalid_answer_is_asked_for_again_and_counted(store):
+    uncited = answer_reply("Refunds are available within 30 days.")
+    provider = FakeProvider(INTENT, FACETS, uncited, answer_reply("Refunds are available within 30 days.", 1))
+    plan = process("what is the refund window?", store=store, provider=provider)
+    assert answer_now(plan) == "Refunds are available within 30 days. [1]"
+    assert len(plan.trace.invalid) == 1
+    assert plan.trace.invalid[0]["schema"] == "Answer" and plan.trace.invalid[0]["retried"]
+    assert "at least one excerpt" in plan.trace.invalid[0]["error"]
+    assert "at least one excerpt" in provider.prompts[-1][1], "the model is told what was wrong"
+    assert plan.trace.api_calls == provider.calls == 4
+
+
+@pytest.mark.roadmap("3.3")
+def test_an_answer_that_never_validates_is_said_plainly(store):
+    provider = FakeProvider(INTENT, FACETS, "Refunds within 30 days [1].", "Refunds within 30 days [1].")
+    plan = process("what is the refund window?", store=store, provider=provider)
+    assert answer_now(plan) == UNREADABLE
+    assert plan.trace.answer is None
+    assert [e["retried"] for e in plan.trace.invalid] == [True, False]
+    assert any("did not validate" in n for n in plan.trace.notes)
+    assert plan.trace.api_calls == provider.calls == 4
+
+
+@pytest.mark.roadmap("3.3")
+def test_a_direct_answer_may_not_cite(store):
+    provider = FakeProvider(answer_reply("Transformers use attention.", 1),
+                            answer_reply("Transformers use attention."))
+    plan = process("explain transformers", store=None, provider=provider)
+    assert answer_now(plan) == "Transformers use attention."
+    assert "no excerpts to cite" in plan.trace.invalid[0]["error"]
+
+
+@pytest.mark.roadmap("3.3")
+def test_a_decline_is_an_answer(store):
+    declined = json.dumps({"claims": [], "declined": True,
+                           "decline_reason": "The excerpts do not give a refund window for gift cards."})
+    plan = process("what is the refund window for gift cards?", store=store,
+                   provider=FakeProvider(INTENT, FACETS, declined))
+    assert answer_now(plan) == "The excerpts do not give a refund window for gift cards."
+    assert plan.trace.answer.declined
+
+
+@pytest.mark.roadmap("3.3")
+def test_a_rewrite_that_never_validates_searches_the_original():
+    provider = FakeProvider(rewrite_reply(""), rewrite_reply("   "))
+    result = rewrite("what about its limitations?", HISTORY, provider=provider)
+    assert not result.changed and result.query == "what about its limitations?"
+    assert result.reason == "the rewrite did not validate"
+    assert provider.calls == 2

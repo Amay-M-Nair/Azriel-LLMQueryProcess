@@ -23,7 +23,7 @@ class Recorder(Provider):
 
     def stream(self, system, prompt):
         self.system = system
-        yield "answer"
+        yield '{"claims": [{"text": "answer", "citations": []}], "declined": false, "decline_reason": null}'
 
     def check_ready(self):
         return None
@@ -50,9 +50,10 @@ def test_thorough_asks_for_more_than_brief():
 def test_the_grounding_rules_survive_every_length(length):
     """Length must never be bought by loosening what may be claimed."""
     text = prompts.rag_system(length)
-    assert "Beyond your documents" in text
-    assert "Never attach [n] to a claim its excerpt does not support" in text
+    assert "Never cite an excerpt for a claim it does not support" in text
     assert "the excerpts win" in text
+    assert "decline" in text
+    assert "Beyond your documents" not in text, "an uncited section has no place in a structured answer (3.3)"
 
 
 def test_thorough_forbids_padding_on_the_cited_path():
@@ -67,12 +68,12 @@ def test_an_unknown_length_falls_back_rather_than_raising():
 def test_length_reaches_the_provider():
     for length in prompts.LENGTHS:
         recorder = Recorder()
-        list(rag.stream_answer("q", [], provider=recorder, length=length))
-        assert recorder.system == prompts.rag_system(length)
+        rag.answer("q", [], provider=recorder, length=length)
+        assert recorder.system.startswith(prompts.rag_system(length))
 
         recorder = Recorder()
-        list(rag.stream_direct_answer("q", [], provider=recorder, length=length))
-        assert recorder.system == prompts.direct_system(length)
+        rag.direct_answer("q", [], provider=recorder, length=length)
+        assert recorder.system.startswith(prompts.direct_system(length))
 
 
 def test_the_default_is_unchanged_from_before():

@@ -16,7 +16,8 @@ def test_a_call_is_priced_from_the_table_with_cached_input_cheaper():
 
 def test_every_model_the_pipeline_uses_has_a_price():
     used = {config.GROQ_MODEL, config.GROQ_CHEAP_MODEL, *config.GROQ_FALLBACK_MODELS,
-            *(model for model, _effort in config.GROQ_STAGES.values())}
+            *(model for model, _effort in config.GROQ_STAGES.values()),
+            *config.BEDROCK_TWINS.values()}
     assert used <= set(config.PRICES), f"unpriced: {sorted(used - set(config.PRICES))}"
 
 

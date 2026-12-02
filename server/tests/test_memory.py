@@ -32,7 +32,7 @@ class Recorder(Provider):
 
     def stream(self, system, prompt):
         self.system, self.prompt = system, prompt
-        yield "answer"
+        yield '{"claims": [{"text": "answer", "citations": []}], "declined": false, "decline_reason": null}'
 
     def check_ready(self):
         return None
@@ -40,8 +40,7 @@ class Recorder(Provider):
 
 def test_the_retrieval_path_receives_the_conversation():
     recorder = Recorder()
-    list(rag.stream_answer("Where does that figure come from?", [],
-                           provider=recorder, history=HISTORY))
+    rag.answer("Where does that figure come from?", [], provider=recorder, history=HISTORY)
     assert "25 days a year" in recorder.prompt, "the answer had no idea what was asked"
 
 
@@ -58,6 +57,16 @@ def test_the_prompt_forbids_citing_the_conversation():
     system = prompts.rag_system()
     assert "not evidence" in system.lower()
     assert "never cite it" in system.lower()
+
+
+def test_the_prompt_gives_the_closest_cited_information_and_never_extrapolates():
+    """Owner's choice (2026-12-01): rather than decline, give the nearest period
+    or item the excerpts hold, labelled as such, with the gap in decline_reason;
+    never a figure made up for the period asked about."""
+    system = " ".join(prompts.rag_system().lower().split())
+    assert "closest relevant information" in system
+    assert "names its own period" in system
+    assert "never estimate, project or extrapolate" in system
 
 
 def test_no_conversation_means_no_empty_heading():
@@ -86,12 +95,12 @@ def test_a_long_answer_is_trimmed_in_the_recap():
 
 def test_the_direct_path_still_gets_history_too():
     recorder = Recorder()
-    list(rag.stream_direct_answer("and why is that?", HISTORY, provider=recorder))
+    rag.direct_answer("and why is that?", HISTORY, provider=recorder)
     assert "25 days a year" in recorder.prompt
 
 
 def test_history_does_not_leak_into_the_system_prompt():
     """The contract is fixed text; the conversation belongs in the user turn."""
     recorder = Recorder()
-    list(rag.stream_answer("q", [], provider=recorder, history=HISTORY))
+    rag.answer("q", [], provider=recorder, history=HISTORY)
     assert "25 days a year" not in recorder.system
