@@ -16,6 +16,7 @@ import pytest
 
 from db import ingest
 from db.store import PgVectorStore
+from ingestion import sections
 from ingestion.chunker import chunk_pages
 from ingestion.document_loader import html_text
 from ingestion.filings import source_name
@@ -78,10 +79,13 @@ def test_filings_and_chunks_land_as_the_baseline_index_had_them(db, sources):
     # The chunks are the chunker's own, in order, and each comes back as the same Chunk.
     expected = []
     for s in sources:
-        chunks = chunk_pages([(1, html_text(s.path.read_bytes().decode()))], source=source_name(s.record))
+        text = html_text(s.path.read_bytes().decode())
+        chunks = chunk_pages([(1, text)], source=source_name(s.record))
+        found = sections.sections(text, s.record["form"])
         for c in chunks:
             c.ticker, c.accession, c.form = s.record["ticker"], s.record["accession"], s.record["form"]
             c.fiscal_year, c.fiscal_period = s.record["fiscal_year"], s.record["fiscal_period"]
+            c.section = sections.section_of(found, c.start_char, c.end_char)
         expected += chunks
     ids = [i for (i,) in db.execute("SELECT id FROM chunks ORDER BY id").fetchall()]
     got = PgVectorStore(db).chunks_by_id(ids)
@@ -90,7 +94,7 @@ def test_filings_and_chunks_land_as_the_baseline_index_had_them(db, sources):
 
     words, text, kind, section, vector = db.execute(
         "SELECT words, text, kind, section, embedding FROM chunks ORDER BY id LIMIT 1").fetchone()
-    assert words == len(text.split()) and kind == "text" and section is None
+    assert words == len(text.split()) and kind == "text" and section == expected[0].section == "Cover"
     assert np.array_equal(vector.to_numpy(), fake_embed([text])[0]), "binary COPY keeps float32 exact"
 
 
@@ -169,3 +173,39 @@ def test_latest_takes_what_was_filed_after_the_newest_stored():
 def test_latest_for_a_new_company_starts_from_its_last_10k():
     assert ingest.newest_after(LISTED, None) == LISTED[:4]
     assert ingest.newest_after([filing("10-Q", "2026-08-01")], None) == []
+
+
+# --- Sections (4.1) -----------------------------------------------------------------
+
+def ten_k_with_items() -> bytes:
+    """A made-up 10-K with three Items, each long enough for several chunks."""
+    parts = [("Item 1. Business", 8), ("Item 1A. Risk Factors", 6),
+             ("Item 7. Management’s Discussion and Analysis of Financial Condition and Results of Operations", 8)]
+    body = "".join(f"<p>{heading}</p>" + "".join(f"<p>{PARAGRAPH * 3}</p>" for _ in range(n)) for heading, n in parts)
+    return f"<html><body><p>FORM 10-K</p>{body}</body></html>".encode()
+
+
+@pytest.mark.roadmap("4.1")
+def test_chunks_are_stored_with_their_section_and_can_be_labelled_in_place(db, tmp_path):
+    """Ingest writes each chunk's section; `label_sections` fills them in for
+    chunks stored before 4.1 (here: wiped), from the cached file, without
+    touching anything else - and refuses a filing whose chunks have moved."""
+    source = make_source(tmp_path, "0000320193-25-000079", "10-K", 2025, "FY", content=ten_k_with_items())
+    ingest.ingest(db, [source], embed=fake_embed)
+    stored = db.execute("SELECT chunk_id, section FROM chunks ORDER BY id").fetchall()
+    assert {s for _, s in stored} == {"Business", "Risk Factors", "MD&A"}
+    assert [s for _, s in stored] == [c.section for c in ingest.chunks_of(source)]
+
+    cache = tmp_path / "cache"
+    (cache / "AAPL" / "2025" / "FY").mkdir(parents=True)
+    (cache / "AAPL" / "2025" / "FY" / source.path.name).write_bytes(source.path.read_bytes())
+    db.execute("UPDATE chunks SET section = NULL")
+    before = db.execute("SELECT id, text, embedding::text FROM chunks ORDER BY id").fetchall()
+    counts = ingest.label_sections(db, cache_dir=cache)
+    assert db.execute("SELECT chunk_id, section FROM chunks ORDER BY id").fetchall() == stored
+    assert db.execute("SELECT id, text, embedding::text FROM chunks ORDER BY id").fetchall() == before
+    assert sum(counts.values()) == len(stored)
+
+    db.execute("UPDATE chunks SET start_char = start_char + 1 WHERE id = (SELECT max(id) FROM chunks)")
+    with pytest.raises(ValueError, match="no longer match"):
+        ingest.label_sections(db, cache_dir=cache)

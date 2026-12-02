@@ -238,12 +238,6 @@ LOG_LEVEL = "INFO"
 LOG_FILE = DATA_DIR / "groundedqa.log"
 
 
-# --- Reading documents -----------------------------------------------------
-# A scanned PDF has no text layer, so its pages are rasterised and read back
-# with OCR. It costs a few seconds per page, so it only runs on pages that
-# yielded nothing on their own - never on a document that is already text.
-OCR_ENABLED = True
-OCR_DPI = 200          # lower is faster and loses small print; 200 reads 9pt fine
 
 
 # --- Query processing ------------------------------------------------------

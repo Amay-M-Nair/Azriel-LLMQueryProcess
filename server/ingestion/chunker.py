@@ -46,6 +46,7 @@ class Chunk:
     form: str = ""           # "10-K" | "10-Q"
     fiscal_year: int = 0
     fiscal_period: str = ""  # "FY" | "Q1" | "Q2" | "Q3"
+    section: str = ""        # "MD&A", "Risk Factors", ... (ROADMAP 4.1; ingestion.sections)
 
     def to_dict(self) -> dict:
         return asdict(self)

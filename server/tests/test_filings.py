@@ -12,7 +12,7 @@ import pytest
 
 from db import ingest
 from evaluation import snapshot as snap
-from ingestion import document_loader, filings
+from ingestion import filings
 from ingestion.chunker import chunk_pages
 from ingestion.document_loader import html_text
 from utils import config
@@ -51,12 +51,6 @@ def test_a_table_row_is_one_line_with_its_cells_joined():
 
 def test_a_stray_closing_tag_does_not_swallow_the_rest():
     assert html_text("<p>One</span></p><p>Two</p>") == "One\nTwo"
-
-
-def test_htm_files_load_as_one_page(tmp_path):
-    path = tmp_path / "filing.htm"
-    path.write_bytes(b"<p>FORM 10-K</p><p>Item 1. Business</p>")
-    assert document_loader.load_pages(path) == [(1, "FORM 10-K\nItem 1. Business")]
 
 
 # --- Chunk offsets -------------------------------------------------------------------

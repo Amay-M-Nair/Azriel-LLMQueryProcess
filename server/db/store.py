@@ -36,7 +36,7 @@ from db.keyword import KeywordIndex  # noqa: F401  (re-exported: db.store.Keywor
 
 # What a Chunk is rebuilt from, in order.
 CHUNK_COLUMNS = ("id, chunk_id, accession, ticker, form, fiscal_year, fiscal_period, page,"
-                 " start_char, end_char, start_word, end_word, text")
+                 " start_char, end_char, start_word, end_word, text, section")
 
 
 @dataclass(frozen=True)
@@ -234,7 +234,7 @@ def to_chunk(row) -> Chunk:
     from ingestion.filings import source_name
 
     (_id, chunk_id, accession, ticker, form, year, period, page,
-     start_char, end_char, start_word, end_word, text) = row
+     start_char, end_char, start_word, end_word, text, section) = row
     return Chunk(
         text=text,
         source=source_name({"ticker": ticker, "form": form, "fiscal_year": year, "fiscal_period": period}),
@@ -243,4 +243,5 @@ def to_chunk(row) -> Chunk:
         ticker=ticker, accession=accession, form=form,
         fiscal_year=year if year is not None else 0,
         fiscal_period=period if period is not None else "",
+        section=section or "",
     )

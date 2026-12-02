@@ -3,6 +3,7 @@
     python -m db.ingest --snapshot                 # the 72 pinned filings, into DATABASE_URL
     python -m db.ingest --ticker AAPL --latest     # one company's newest filings
     python -m db.ingest --status                   # what is in the database, change nothing
+    python -m db.ingest --sections                 # label stored chunks with their section (4.1)
     ... --test                                     # the Neon test branch instead
 
 Every step but the last is the FAISS index's own (`ingestion.filings`): the
@@ -34,6 +35,7 @@ import numpy as np
 import psycopg
 
 from db.keyword import LakebaseKeyword
+from ingestion import sections
 from ingestion.chunker import Chunk, chunk_pages
 from ingestion.filings import load_filing_text, source_name
 from utils import logs
@@ -103,7 +105,7 @@ def snapshot_chunks(snapshot: dict, cache_dir: Path | None = None) -> list[Chunk
     key = hashlib.sha256(json.dumps({
         "filings": [(f["accession"], f["sha256"]) for f in snapshot["filings"]],
         "companies": snapshot["companies"],
-        "code": [Path(m.__file__).read_text(encoding="utf-8") for m in (chunker, document_loader)],
+        "code": [Path(m.__file__).read_text(encoding="utf-8") for m in (chunker, document_loader, sections)],
         "chunk_words": config.CHUNK_WORDS, "overlap": config.CHUNK_OVERLAP_WORDS,
     }).encode("utf-8")).hexdigest()[:16]
     path = config.SNAPSHOT_CHUNKS_DIR / f"v{snapshot['version']}-{key}.jsonl"
@@ -122,13 +124,16 @@ def snapshot_chunks(snapshot: dict, cache_dir: Path | None = None) -> list[Chunk
 
 def chunks_of(source: Source) -> list[Chunk]:
     """The filing's chunks: the 1.3 baseline's loader and chunker, plus where
-    each one came from (filing) and sits (character offsets)."""
+    each one came from (filing) and sits (character offsets, and from 4.1 the
+    section of the 10-K or 10-Q holding most of it)."""
     r = source.record
     text = load_filing_text(source.path, r["sha256"])      # refuses a file that is not the pinned one
     chunks = chunk_pages([(1, text)], source=source_name(r))
+    found = sections.sections(text, r["form"])
     for chunk in chunks:
         chunk.ticker, chunk.accession, chunk.form = r["ticker"], r["accession"], r["form"]
         chunk.fiscal_year, chunk.fiscal_period = r["fiscal_year"], r["fiscal_period"]
+        chunk.section = sections.section_of(found, chunk.start_char, chunk.end_char)
     return chunks
 
 
@@ -159,7 +164,7 @@ def write(conn: psycopg.Connection, source: Source, chunks: Sequence[Chunk], vec
             for chunk, vector in zip(chunks, vectors):
                 copy.write_row((
                     chunk.chunk_id, chunk.accession, chunk.ticker, r["cik"], chunk.form, chunk.fiscal_year,
-                    chunk.fiscal_period, None, "text", chunk.page, chunk.start_char, chunk.end_char,
+                    chunk.fiscal_period, chunk.section or None, "text", chunk.page, chunk.start_char, chunk.end_char,
                     chunk.start_word, chunk.end_word, len(chunk.text.split()), chunk.text,
                     np.ascontiguousarray(vector, dtype=np.float32),
                 ))
@@ -208,6 +213,52 @@ def ingest(conn: psycopg.Connection, sources: Iterable[Source],
             LakebaseKeyword.reindex(conn)
     report.seconds = time.monotonic() - started
     return report
+
+
+# --- Sections for chunks already stored (4.1) -----------------------------------------
+
+def label_sections(conn: psycopg.Connection, cache_dir: Path | None = None,
+                   on_progress: Callable[[str], None] | None = None) -> dict[str, int]:
+    """Fill `chunks.section` for every stored filing from its cached file, in place.
+
+    Sections change no chunk's text, offsets or vector, so there is nothing to
+    re-embed: each filing is re-chunked exactly as it was ingested, its chunks
+    are checked against the stored ones (same ids, same offsets, in order), and
+    only the section column is written. A filing whose chunks would differ is
+    refused, rather than labelled from chunks that are not the ones stored.
+    Returns how many chunks each section got.
+    """
+    from utils import config
+
+    say = on_progress or (lambda _message: None)
+    root = Path(cache_dir or config.FILINGS_DIR)
+    if not conn.autocommit:
+        conn.commit()
+        conn.autocommit = True
+    filings = conn.execute(
+        "SELECT accession, ticker, form, fiscal_year, fiscal_period, primary_document, sha256"
+        " FROM filings ORDER BY ticker, fiscal_year, fiscal_period").fetchall()
+    counts: dict[str, int] = {}
+    for accession, ticker, form, year, period, document, sha256 in filings:
+        record = {"accession": accession, "ticker": ticker, "form": form, "fiscal_year": year,
+                  "fiscal_period": period, "sha256": sha256}
+        chunks = chunks_of(Source(record, root / ticker / str(year) / period / document))
+        stored_ = conn.execute("SELECT chunk_id, start_char, end_char FROM chunks WHERE accession = %s ORDER BY id",
+                               (accession,)).fetchall()
+        if stored_ != [(c.chunk_id, c.start_char, c.end_char) for c in chunks]:
+            raise ValueError(f"{source_name(record)}: its chunks no longer match the stored ones; re-ingest it")
+        with conn.transaction():
+            conn.execute("CREATE TEMP TABLE IF NOT EXISTS chunk_sections (chunk_id text PRIMARY KEY, section text)"
+                         " ON COMMIT DELETE ROWS")
+            with conn.cursor() as cur, cur.copy("COPY chunk_sections (chunk_id, section) FROM STDIN") as copy:
+                for c in chunks:
+                    copy.write_row((c.chunk_id, c.section))
+            conn.execute("UPDATE chunks SET section = s.section FROM chunk_sections s"
+                         " WHERE chunks.chunk_id = s.chunk_id AND chunks.section IS DISTINCT FROM s.section")
+        for c in chunks:
+            counts[c.section] = counts.get(c.section, 0) + 1
+        say(f"{source_name(record)}: {len(chunks)} chunks")
+    return counts
 
 
 # --- One company's newest filings ------------------------------------------------
@@ -262,6 +313,8 @@ def main(argv: list[str] | None = None) -> int:
     what.add_argument("--snapshot", action="store_true", help="the pinned snapshot's filings")
     what.add_argument("--ticker", help="one company (with --latest)")
     what.add_argument("--status", action="store_true", help="report what is stored, change nothing")
+    what.add_argument("--sections", action="store_true",
+                      help="label every stored chunk with its 10-K / 10-Q section, without re-embedding (4.1)")
     parser.add_argument("--latest", action="store_true", help="with --ticker: its filings newer than those stored")
     parser.add_argument("--test", action="store_true", help="the Neon test branch (TEST_DATABASE_URL)")
     args = parser.parse_args(argv)
@@ -277,6 +330,12 @@ def main(argv: list[str] | None = None) -> int:
             register_vector(conn)
             if args.status:
                 print(status(conn))
+                return 0
+            if args.sections:
+                counts = label_sections(conn, on_progress=lambda m: print(m, flush=True))
+                print(f"{variable}: {sum(counts.values())} chunks labelled")
+                for name, n in sorted(counts.items(), key=lambda kv: -kv[1]):
+                    print(f"  {name}: {n}")
                 return 0
             if args.snapshot:
                 sources = snapshot_sources(snap.load())

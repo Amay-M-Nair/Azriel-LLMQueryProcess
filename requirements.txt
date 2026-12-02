@@ -6,14 +6,9 @@
 # Interim web UI (replaced by React in Phase 9)
 streamlit==1.67.0
 
-# Document loading
-pypdf==6.21.4             # 7.x available; held for Phase 4 parsing work
-python-docx==1.2.0        # .docx - paragraphs and tables
-
-# Reading scanned PDFs. Optional: about 47 MB, and useless if your documents
-# are already text. Without them a scan is skipped with an explanation.
-pymupdf==1.28.2           # 2.x available; held for Phase 4
-rapidocr-onnxruntime==1.4.4
+# Document loading: filings are HTML, read with the standard library's
+# html.parser (ingestion/document_loader.py). The PDF, Word and OCR readers of
+# the old app went in 4.1, with pypdf, python-docx, pymupdf and rapidocr.
 
 # Embeddings, reranker, NLI - run locally and cost nothing
 #

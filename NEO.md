@@ -10,7 +10,7 @@
 - Anything that differs from ROADMAP.md is listed under **Departures**, with who decided it and when.
 - Proposals stay marked as proposals until agreed.
 
-Last checked against ROADMAP.md: 2026-11-30.
+Last checked against ROADMAP.md: 2026-12-03.
 
 ---
 
@@ -115,6 +115,16 @@ Last checked against ROADMAP.md: 2026-11-30.
   - The provider's privacy note now says excerpts may go to AWS Bedrock.
 - **Tests:** `tests/test_groq_provider.py` (8 new) and `tests/test_evaluate.py` (the host count). The Groq-only fixtures block Bedrock, so a real key in `.env` is never called by a test.
 
+### D11. 4.1 finds sections in the existing text; BeautifulSoup + lxml wait for 4.2
+- **Status:** built by Claude in 4.1 (2026-12-03). **For the owner to accept.**
+- **ROADMAP.md says:** 4.1, "BeautifulSoup + lxml".
+- **What changed:** `ingestion/sections.py` reads the sections from the text `html_text` already gives (the 1.3 loader, unchanged). It does not parse the HTML a second time. So bs4 and lxml are not used yet: both are installed in the venv at their newest (beautifulsoup4 4.15.0, lxml 6.2.1, checked 2026-12-03) but not pinned in `requirements.txt` until code imports them.
+- **Why:**
+  - Every offset stays valid: the golden spans, the chunks' own, and the eval's lakebase table. Nothing is re-chunked or re-embedded; the chunks in Neon only gain a `section`.
+  - Retrieval and answers are unchanged, so 4.1 needs no paid evaluation run (see *4.1* below).
+  - The headings are plain to see in the text ("Item 7. Management's Discussion…"); what is hard is telling them from contents pages and page headers, and the text shows that as well as the HTML does.
+- **What stays for 4.2:** tables need the HTML's structure (rows, cells, header rows), which the text flattens. That is where bs4 + lxml come in, and where their pins are added.
+
 ### D7. "Beyond your documents" goes at 3.3, not 5.4
 - **Status:** built by Claude in 3.3 (2026-11-30), because the structured answer has no place for it. **Accepted by the owner on 2026-12-03**, after run 3 of 3.3. With it, 3.3's checks on answer_relevancy and answer_correctness are read on the questions where retrieval found the evidence (`tests/test_structured_run.py`, `D7_METRICS`): elsewhere the SEC classifier's answers scored on an uncited section that no longer exists. Phase 4's retrieval grows that set.
 - **Measured (3.3 run, 2026-11-30):**
@@ -172,6 +182,32 @@ Last checked against ROADMAP.md: 2026-11-30.
 ---
 
 ## Decisions within the roadmap
+
+### 4.1 — Sections of a 10-K and a 10-Q (2026-12-03)
+- **Versions checked:** beautifulsoup4 4.15.0 and lxml 6.2.1, the newest of each; installed, not yet used (D11).
+- **Where:** `server/ingestion/sections.py`. `sections(text, form)` returns named sections that tile the filing's text. Before the first Item is `Cover`. Names, not Item numbers: "MD&A" is a 10-K's Item 7 and a 10-Q's Part I Item 2.
+- **How it finds them** (from reading all 72 pinned filings):
+  - An Item heading is a line starting "Item 7." (or "ITEM 7. |", "Item 7 —", "Item 7.Management…") followed by *that Item's own title*. This keeps out Microsoft's running page headers ("PART II / Item 8" on every page) and sentences that mention an Item.
+  - Contents entries are skipped: a line ending in a page number ("| 24", "| 9-31"), or one whose lines up to the next Item are mostly page-numbered. JPMorgan's 10-Q lists its statements under "Item 1. | Financial Statements". Only looking at the next few lines would wrongly skip Apple's real Item 8, which opens with an index of its statements.
+  - Of what is left, the longest run of Items in order is kept. Where two runs tie, the later candidate wins, since a contents entry comes before the real heading.
+  - **Items that only point elsewhere** (JPMorgan: "appears on pages 46–160"; Chevron: "presented in the Financial Table of Contents"). Inside a pointer Item, the Cover or an Exhibits Item, the block's own headings start sections. These are "Management's discussion and analysis", "Report of Independent Registered Public Accounting Firm", "Notes to consolidated financial statements", "Consolidated statements of income" (plural only: Chevron's MD&A has a part called "Consolidated Statement of Income"), JPMorgan's glossary and "Five-Year Stock Performance". A relocated section under 1,000 characters is a list naming the block (an exhibits index), not the block, and is dropped.
+  - A chunk's section is the one holding most of its text.
+- **One convention for the owner to confirm:** JPMorgan's 10-K has a "Three-Year Summary of Consolidated Financial Highlights" page just before its MD&A, outside every Item by its own cross-reference (Item 7 is pages 46–160; the summary is page 44). It is labelled **MD&A**, because JPMorgan's 10-Q opens its MD&A with the same table. Two golden spans sit there (jpm-cet1-fy2025, jpm-revenue-followup-fy2024).
+- **The reference labels:** `evaluation/golden_sections.jsonl`, one line per golden span (138: 98 on 10-Ks, 40 on 10-Qs), each with its section and the heading that puts it there.
+  - Labelled by Claude and checked span by span against the filing's own headings, page headers and contents pages (JPMorgan's and Chevron's included).
+  - The labels are open to the owner's review, like the golden set's.
+  - They come to MD&A 90, Financial Statements 30, Business 17, Risk Factors 1. Two looked doubtful and were confirmed in the filing: J&J's employee count is in its MD&A overview, and Walmart's international share of sales is in Risk Factors.
+- **Done when met:** every golden span is in its labelled section (`tests/test_sections.py`). A second real-data check makes sure every pinned 10-K has Business, Risk Factors, MD&A and Financial Statements of at least 5,000 characters, every 10-Q its statements and MD&A, and no Cover over 20% of its filing. There are also 16 checks on made-up filings.
+- **Neon:** `python -m db.ingest --sections` labels the chunks already stored, in place. Each filing is re-chunked from its cached file and checked against the stored chunks (same ids and offsets), and only `chunks.section` is written. No text or vector changes. A filing whose chunks moved is refused. Run on production 2026-12-03, it labelled all **35,908 chunks of 84 filings**:
+  - Financial Statements 17,611; MD&A 11,348; Risk Factors 2,984; Business 1,064; Cover 931.
+  - Every other section has under 410.
+  - New filings get their sections on ingest (`db.ingest.write`), and so do the 2.7 refresh's.
+- **Store and API:** `Chunk.section` is new, and `PgVectorStore` reads it back. `Filters(sections=[...])` (2.2) now has data to filter on. The API's `sources` event does not carry it yet; that is 9.2's to add.
+- **Nothing the evaluation measures changed:** the text, offsets, chunk ids, vectors and keyword table are as they were. The answer-set fingerprint and the lakebase stamp do not cover sections, so answers and grades come from the caches. The rerun after the commit only clears the stale-results check.
+- **Removed, as D3 and D6 planned for 4.1:**
+  - The PDF, Word and OCR readers of the old app (`document_loader.load_pages` and the rest), their tests (`tests/test_document_loader.py`) and `config.OCR_*`.
+  - Their packages: pypdf, python-docx, pymupdf, rapidocr-onnxruntime, plus opencv-python, pyclipper and shapely, which only rapidocr used. `pip check` is clean.
+  - `document_loader.py` now holds `html_text` alone.
 
 ### Phase 3 — Versions checked (2026-11-30)
 Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is not edited.

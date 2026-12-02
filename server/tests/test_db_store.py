@@ -47,14 +47,16 @@ def corpus(seed=7):
             if n % 9 == 0:
                 words += ["xenoberry"] * int(rng.integers(1, 4))   # a rare word BM25 should love
             text = " ".join(words)
+            section = "MD&A" if n % 2 else None
             chunks.append(Chunk(
                 text=text, source=name, page=1, chunk_id=f"{name.replace(' ', '_')}_chunk{n}",
                 start_word=n * 40, end_word=n * 40 + len(words), start_char=n * 300, end_char=n * 300 + len(text),
                 ticker=ticker, accession=accession, form=form, fiscal_year=year, fiscal_period=period,
+                section=section or "",       # read back from chunks.section (4.1); NULL comes back as ""
             ))
             v = rng.normal(size=config.EMBED_DIM).astype("float32")
             vectors.append(v / np.linalg.norm(v))
-            sections.append("MD&A" if n % 2 else None)
+            sections.append(section)
     return chunks, np.stack(vectors), sections
 
 
