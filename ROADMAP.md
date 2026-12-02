@@ -33,7 +33,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 0 Foundations | 7/7 | complete |
 | 1 Data and baseline | 9/9 | complete |
 | 2 Database and API | 7/7 | complete |
-| 3 Structured outputs | 2/3 | 3.3 Validate and retry |
+| 3 Structured outputs | 3/3 | complete |
 | 4 Parsing and hybrid retrieval | 0/6 | 4.1 Layout-aware 10-K and 10-Q parsing |
 | 5 Reranking, expansion, refusal | 0/5 | 5.1 Cross-encoder reranker |
 | 6 Routing and cost | 0/3 | 6.1 Decompose route |
@@ -51,6 +51,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | pgvector + lakebase_text BM25 (retrieval only) | 0.175 [0.103–0.253] | 0.142 [0.083–0.209] | 0.150 [0.092–0.213] |  |  |  |  |  | 2026-11-28 · f422f62 · v1 |
 | Postgres + lakebase_text (current pipeline) | 0.142 [0.078–0.212] | 0.113 [0.061–0.174] | 0.120 [0.069–0.177] | 0.751 [0.678–0.819] |  |  | $0.0005 | 14.7s | 2026-11-28 · 693b418 · v1 |
 | SEC classifier | 0.175 [0.103–0.253] | 0.146 [0.085–0.215] | 0.150 [0.091–0.216] | 0.753 [0.686–0.817] |  |  | $0.0005 | 15.2s | 2026-11-29 · 3508d12 · v1 |
+| Structured outputs | 0.175 [0.103–0.253] | 0.147 [0.087–0.216] | 0.154 [0.095–0.220] | 0.923 [0.866–0.972] |  |  | $0.0006 | 17.8s | 2026-12-02 · 7a9a317 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -234,7 +235,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
   - `IntentResult`, `RewriteResult`, `Answer` (claims with citation ids, `declined`, `decline_reason`). These double as API models.
 - [x] **3.2 Structured completion**
   - `Provider.complete_structured(schema)` using each provider's native JSON-schema mode (Groq `response_format`, Gemini `response_schema`, Ollama `format`).
-- [ ] **3.3 Validate and retry**
+- [x] **3.3 Validate and retry**
   - Feed the validation error back to the model; count invalid outputs. Replaces `parse_reply`.
   - *Done when:* invalid-JSON rate ≈0 with no quality drop.
 
