@@ -34,7 +34,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 1 Data and baseline | 9/9 | complete |
 | 2 Database and API | 7/7 | complete |
 | 3 Structured outputs | 3/3 | complete |
-| 4 Parsing and hybrid retrieval | 1/6 | 4.2 Table extraction |
+| 4 Parsing and hybrid retrieval | 2/6 | 4.3 Metadata filters |
 | 5 Reranking, expansion, refusal | 0/5 | 5.1 Cross-encoder reranker |
 | 6 Routing and cost | 0/3 | 6.1 Decompose route |
 | 7 Verification | 0/5 | 7.1 Claim decomposition |
@@ -52,7 +52,8 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Postgres + lakebase_text (current pipeline) | 0.142 [0.078–0.212] | 0.113 [0.061–0.174] | 0.120 [0.069–0.177] | 0.751 [0.678–0.819] |  |  | $0.0005 | 14.7s | 2026-11-28 · 693b418 · v1 |
 | SEC classifier | 0.175 [0.103–0.253] | 0.146 [0.085–0.215] | 0.150 [0.091–0.216] | 0.753 [0.686–0.817] |  |  | $0.0005 | 15.2s | 2026-11-29 · 3508d12 · v1 |
 | Structured outputs | 0.175 [0.103–0.253] | 0.147 [0.087–0.216] | 0.154 [0.095–0.220] | 0.923 [0.866–0.972] |  |  | $0.0006 | 17.8s | 2026-12-02 · 7a9a317 · v1 |
-| Section labels (4.1) | 0.175 [0.103–0.253] | 0.147 [0.087–0.216] | 0.154 [0.095–0.220] | 0.923 [0.866–0.972] |  |  | $0.0006 | 17.8s | 2026-12-02 · d43812a · v1 |
+| Sections and tables stored (4.1-4.2) | 0.175 [0.103–0.253] | 0.147 [0.087–0.216] | 0.154 [0.095–0.220] | 0.923 [0.866–0.972] |  |  | $0.0006 | 17.8s | 2026-12-04 · 4a581dd · v1 |
+| Text + table chunks (retrieval only) | 0.145 [0.078–0.219] | 0.147 [0.086–0.217] | 0.159 [0.099–0.225] |  |  |  |  |  | 2026-12-04 · 2c8e722 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -248,7 +249,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
   - 10-K: split by Item (1, 1A, 7, 7A, 8).
   - 10-Q: split by Part and Item (Part I Items 1–4, Part II Items 1–6, including 1A). The two forms number their Items differently, so sections are stored as names (for example "MD&A"), not bare Item numbers.
   - *Done when:* the section of every golden span is detected correctly, on both forms.
-- [ ] **4.2 Table extraction**
+- [x] **4.2 Table extraction**
   - Tables become `kind=table` chunks and structured JSONB.
   - *Done when:* the golden table figures are found in the extracted tables.
 - [ ] **4.3 Metadata filters**

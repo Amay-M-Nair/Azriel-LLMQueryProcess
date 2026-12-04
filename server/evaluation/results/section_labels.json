@@ -1,9 +1,9 @@
 {
-  "configuration": "Section labels (4.1)",
+  "configuration": "Sections and tables stored (4.1-4.2)",
   "order": 6,
-  "date": "2026-12-02",
-  "timestamp": 1796240220,
-  "commit": "d43812a11c1da634ebb5c57f5d1c1f43d6e516de",
+  "date": "2026-12-04",
+  "timestamp": 1796396372,
+  "commit": "4a581ddbad41a8cb40633566407e5b3f9a7a8c7c",
   "uncommitted_changes": false,
   "snapshot": "v1",
   "answers": "6d5d7001ad8b",
