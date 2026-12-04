@@ -53,6 +53,15 @@ def test_a_stray_closing_tag_does_not_swallow_the_rest():
     assert html_text("<p>One</span></p><p>Two</p>") == "One\nTwo"
 
 
+def test_line_breaks_in_the_source_of_a_table_row_do_not_split_it():
+    """Microsoft's HTML is pretty-printed, line breaks between and inside cells
+    (NEO, 4.2); a row is still one line. Outside tables, source layout is untouched."""
+    html = ("<table>\n <tr>\n  <td>\n   <p>Revenue</p>\n  </td>\n  <td><p>$</p></td>\n"
+            "  <td>331,839\n  </td>\n </tr>\n <tr><td>Net income</td><td>133,749</td></tr>\n</table>")
+    assert html_text(html) == "Revenue | $ | 331,839\nNet income | 133,749"
+    assert html_text("<p>One\nTwo</p>") == "One\nTwo"
+
+
 # --- Chunk offsets -------------------------------------------------------------------
 
 def test_every_chunk_knows_where_it_sits_in_the_text():
@@ -140,7 +149,8 @@ def test_the_snapshot_is_chunked_as_pinned():
         pytest.skip("pinned filings missing: run  python -m evaluation.snapshot --fresh  (from server/)")
     chunks = ingest.snapshot_chunks(snapshot)
     pinned = {filings.source_name(f): f for f in snapshot["filings"]}
-    assert len(chunks) == 31_119, "the count the baseline, parity and Neon all hold"
+    # 31,119 until 4.2 fixed Microsoft's tables (one row per line, not one cell): 31,381.
+    assert len(chunks) == 31_381, "the count Neon holds for the snapshot"
 
     per_document = {}
     for chunk in chunks:

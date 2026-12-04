@@ -61,7 +61,7 @@ def test_scores_equal_bm25_on_every_real_chunk_for_every_golden_question():
     old, new = BM25(texts), CompactBM25(texts)
     golden = config.PROJECT_ROOT / "evaluation" / "golden.jsonl"
     questions = [json.loads(line)["question"] for line in golden.read_text(encoding="utf-8").splitlines()]
-    assert len(texts) == 31_119 and len(questions) == 101
+    assert len(texts) == 31_381 and len(questions) == 101   # 31,119 before 4.2 fixed Microsoft's tables
     mismatched = [q for q in questions if not np.array_equal(old.scores(q), new.scores(q))]
     assert mismatched == []
     assert new.nbytes() < 30e6, "the index itself should be ~19 MB"
@@ -72,7 +72,7 @@ def test_memory_at_full_size_is_recorded_and_fits():
     assert path.exists(), "run  python -m tools.bm25_memory  (from server/)"
     report = json.loads(path.read_text(encoding="utf-8"))
     compact = report["results"]["compact"]
-    assert compact["chunks"] == 31_119
+    assert compact["chunks"] == 31_119, "measured in 2.3, before 4.2 re-chunked Microsoft"
     assert compact["peak_above_start_mb"] < report["headroom_mb"] == 75
     assert report["fits"] is True
 

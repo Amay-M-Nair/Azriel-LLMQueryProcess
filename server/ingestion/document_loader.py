@@ -86,7 +86,11 @@ class _TextOfHtml(HTMLParser):
 
     def handle_data(self, data):
         if not self.hidden:
-            self.parts.append(data)
+            # A line break in the HTML source is only whitespace. Inside a table row
+            # it must not end the line, or a pretty-printed table (Microsoft's, with
+            # line breaks between its cells) comes out one cell per line (NEO, 4.2).
+            in_row = self.in_cell or any(tag == "tr" for tag, _, _ in self.stack)
+            self.parts.append(data.replace("\r", " ").replace("\n", " ") if in_row else data)
 
 
 def html_text(document: str) -> str:

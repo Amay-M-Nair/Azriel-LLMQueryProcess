@@ -17,10 +17,9 @@ What the filings print, and what is done with it:
   or more cells, and at least one figure that is not a year.
 - **Header rows** are the rows before the first one with a figure that is not a
   year: "(In millions) | 2026 | 2025 | 2024".
-- **Microsoft's tables** come out of `html_text` one cell per line, because its
-  HTML is pretty-printed and the 1.3 loader takes the line breaks inside a cell
-  for new lines (NEO, 4.2). Here a row is a row, so its table chunks read as
-  "Revenue | $331,839 | $281,724 | 18%".
+- **Microsoft's HTML is pretty-printed,** with line breaks between and inside
+  cells. Rows are read from the HTML's own <tr>s, so they are rows whatever the
+  source's layout ("Revenue | $331,839 | $281,724 | 18%").
 
 A table chunk is the table's caption, its header rows, and as many of its rows
 as fit in `config.CHUNK_WORDS`; a longer table is split into several chunks,

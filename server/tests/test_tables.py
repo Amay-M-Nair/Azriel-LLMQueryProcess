@@ -82,13 +82,13 @@ def test_layout_tables_and_hidden_ones_are_not_data():
 
 
 def test_pretty_printed_cells_still_make_one_row():
-    """Microsoft's HTML breaks lines inside cells; html_text puts each cell on a
-    line of its own, but a row stays a row here."""
+    """Microsoft's HTML breaks lines between and inside cells: a row is still
+    one row, in the table and in html_text's text."""
     html = ("<table>\n <tr>\n  <td>\n   <p>\n    <span>Revenue</span>\n   </p>\n  </td>\n"
             "  <td><p><span>$</span></p></td>\n  <td>\n   <p><span>331,839</span></p>\n  </td>\n </tr>\n"
             " <tr>\n  <td><p>Net income</p></td>\n  <td><p>133,749</p></td>\n </tr>\n</table>")
     (table,), text = extract(html)
-    assert "Revenue\n$\n331,839" in text, "the text is html_text's, line breaks and all"
+    assert "Revenue | $ | 331,839\nNet income | 133,749" in text
     assert [(r.label, r.cells) for r in table.rows] == [("Revenue", ["$331,839"]), ("Net income", ["133,749"])]
     assert all(r.start_char >= 0 for r in table.rows)
 
