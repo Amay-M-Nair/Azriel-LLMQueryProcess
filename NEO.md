@@ -183,6 +183,36 @@ Last checked against ROADMAP.md: 2026-12-03.
 
 ## Decisions within the roadmap
 
+### 4.3 — Metadata filters (2026-12-05)
+- **Where:** `server/backend/filters.py`. `filters_for(facets, store)` turns the periods the facets stage reads (D9) into the exact filings to search, as `Filters(accessions=...)`:
+  - A named period is its filing.
+  - **Q4 is that fiscal year's 10-K and Q3 10-Q** (6.1 subtracts for flow figures).
+  - A year with no period is every filing of that year.
+  - A quarter with no year is the newest filing for that quarter.
+  - A company alone is all its filings.
+  - A comparison searches every period it names.
+  - Fiscal years and periods are each company's own, from the cover data on every filing.
+- **Never narrower than the index:** a period that matches no stored filing (a year outside the index) is left out. When none matches, the search is not narrowed at all, as before 4.3, so a question about something not indexed still gets its nearest excerpts. Refusing it is 5.4's job.
+- **The reader's choice wins:** a store already narrowed to companies, forms, years, periods or sections (the API's `filters`, the UI's choice) is not narrowed again. The evaluation's scope is accessions alone, which does not count.
+- **Wiring:**
+  - `config.FACET_FILTERS = True`. `process()` records `trace.filter` (accessions and why), and `retrieve()` passes it to `store.search`.
+  - Answer records are version 6 and hold `filter` and `filter_reason`. The setting is in the fingerprint.
+  - `retrieve()` still decides "small enough to send whole" on the whole store, never the filtered part.
+- **One tool for free comparisons:** `evaluation/table_chunks.py` became `evaluation/retrieval_only.py` with two variants: `tables` (4.2) and `filters` (4.3, reading the facets each cached answer recorded).
+- **Measured, retrieval only** (`python -m evaluation.retrieval_only filters --answers 2bd778d97b6f`, `results/facet_filters_retrieval.json`; the 89 answerable cases, each with its cached query and facets, 91% of them filtered):
+
+  | | No filter | Facet filters | Paired difference [95% CI] |
+  |---|---|---|---|
+  | Recall@5 | 0.175 | **0.397** | **+0.222 [+0.142, +0.306]** |
+  | Recall@10 | 0.220 | **0.525** | **+0.305 [+0.216, +0.398]** |
+  | MRR | 0.146 | 0.260 | +0.115 [+0.073, +0.160] |
+  | nDCG@10 | 0.150 | 0.302 | +0.152 [+0.109, +0.199] |
+
+  - Every type gained at top 5: text lookups 0.20 → 0.70, table lookups 0.09 → 0.30, summaries 0.06 → 0.23, cross-period 0.27 → 0.37, follow-ups 0.25 → 0.33, definitions 0.20 → 0.30.
+  - The unfiltered search reproduced the cached answers' passages exactly (0 of 89 differ).
+  - This is the "right company, wrong filing" weakness found in 1.5, now addressed.
+- **Done when:** the filter row is a full run (answers and the judge), which waits for the owner. `tests/test_filters.py` checks the rules, and its last check skips, keeping 4.3 unticked, until `results/facet_filters.json` exists.
+
 ### 4.2 — Tables (2026-12-04)
 - **Versions:** beautifulsoup4 4.15.0 and lxml 6.2.1 are now pinned in `requirements.txt` (D11).
 - **Where:** `server/ingestion/tables.py`. `extract(html, text, form)` reads each data table from the HTML's own rows and cells:

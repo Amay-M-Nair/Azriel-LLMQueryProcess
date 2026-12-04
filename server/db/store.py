@@ -114,6 +114,7 @@ class PgVectorStore:
         self.scope = scope
         self.keyword = keyword
         self._counts: dict[Filters, int] = {}
+        self._filings: list[tuple] | None = None
 
     # --- What the pipeline reads -------------------------------------------
 
@@ -142,6 +143,24 @@ class PgVectorStore:
         ).fetchall()
         return [source_name({"ticker": t, "form": f, "fiscal_year": y, "fiscal_period": p})
                 for t, f, y, p in rows]
+
+    def filings(self) -> list[tuple[str, str, str, int, str]]:
+        """(accession, ticker, form, fiscal_year, fiscal_period) of each filing
+        in scope, for 4.3's filters. Read once per store."""
+        if self._filings is None:
+            clause, params = where(self.scope)
+            self._filings = [tuple(r) for r in self.conn.execute(
+                "SELECT DISTINCT accession, ticker, form, fiscal_year, fiscal_period FROM chunks" + clause,
+                params).fetchall()]
+        return self._filings
+
+    @property
+    def narrowed(self) -> bool:
+        """Whether the scope picks companies, forms, years, periods or sections:
+        a reader's choice (the UI's filter), which 4.3's filters leave alone.
+        A scope of accessions alone (the evaluation's snapshot) is not one."""
+        s = self.scope
+        return bool(s.tickers or s.forms or s.fiscal_years or s.fiscal_periods or s.sections)
 
     @property
     def total_words(self) -> int:

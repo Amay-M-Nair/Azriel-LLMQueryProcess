@@ -55,6 +55,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Sections and tables stored (4.1-4.2) | 0.175 [0.103–0.253] | 0.147 [0.087–0.216] | 0.154 [0.095–0.220] | 0.923 [0.866–0.972] |  |  | $0.0006 | 17.8s | 2026-12-04 · 4a581dd · v1 |
 | Text + table chunks (retrieval only) | 0.145 [0.078–0.219] | 0.147 [0.086–0.217] | 0.159 [0.099–0.225] |  |  |  |  |  | 2026-12-04 · 2c8e722 · v1 |
 | Microsoft tables fixed | 0.175 [0.103–0.253] | 0.146 [0.085–0.215] | 0.150 [0.091–0.216] | 0.869 [0.801–0.931] |  |  | $0.0006 | 20.8s | 2026-12-04 · ae17baf · v1 |
+| Metadata filters (retrieval only) | 0.397 [0.298–0.496] | 0.260 [0.193–0.334] | 0.302 [0.235–0.372] |  |  |  |  |  | 2026-12-04 · d372014 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage

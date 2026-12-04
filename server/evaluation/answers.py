@@ -48,7 +48,9 @@ from utils import config, prompts
 # 5: question facets (NEO, after 3.3): what each question asks about, read
 #    before the search and scored against the golden `about`. The answer runs
 #    at temperature 0 (config, NEO D8).
-RECORD_VERSION = 5
+# 6: the search keeps to the filings the facets name (ROADMAP 4.3); records
+#    say which.
+RECORD_VERSION = 6
 
 
 def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
@@ -80,6 +82,7 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         "structured_retries": config.STRUCTURED_RETRIES,
         "company_names": config.COMPANY_NAMES,
         "top_k": config.TOP_K,
+        "facet_filters": config.FACET_FILTERS,
         "min_similarity": config.MIN_SIMILARITY,
         "keyword_weight": config.KEYWORD_WEIGHT,
         "full_context_words": config.FULL_CONTEXT_WORDS,
@@ -122,6 +125,8 @@ def answer(case: golden.GoldenCase, store: PgVectorStore, cache_dir: Path, provi
         "rewrite_reason": trace.rewrite.reason if trace.rewrite else None,
         "facets": trace.facets.result.model_dump() if trace.facets and trace.facets.result else None,
         "facets_reason": trace.facets.reason if trace.facets else None,
+        "filter": list(trace.filter.filters.accessions) if trace.filter and trace.filter.filters else None,
+        "filter_reason": trace.filter.reason if trace.filter else None,
         "route": trace.route.name if trace.route else None,
         "search_query": trace.search_query,
         "timings": trace.timings,

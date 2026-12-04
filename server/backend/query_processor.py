@@ -15,8 +15,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Protocol
 
-from backend import calculator, facets, intent_classifier, pricing, query_rewriter, rag, router
+from backend import calculator, facets, filters, intent_classifier, pricing, query_rewriter, rag, router
 from backend.facets import Facets
+from backend.filters import FacetFilter
 from backend.intent_classifier import Intent
 from backend.llm import InvalidReply, Provider
 from backend.query_rewriter import Rewrite
@@ -56,7 +57,8 @@ class QueryTrace:
     intent: Intent | None = None
     route: Route | None = None
     rewrite: Rewrite | None = None
-    facets: Facets | None = None                      # what the question asks about (for 4.3)
+    facets: Facets | None = None                      # what the question asks about
+    filter: FacetFilter | None = None                 # the filings searched because of it (4.3)
     retrieved: list[tuple[Chunk, float]] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)
     api_calls: int = 0
@@ -209,16 +211,18 @@ def process(
         if trace.rewrite.cost_a_call:
             trace.api_calls += 1
 
-        # What the question is about: companies, periods, the figure. Recorded
-        # for 4.3's filters; nothing is filtered on it yet (NEO, after 3.3).
+        # What the question is about: companies, periods, the figure. The search
+        # keeps to the filings it names (4.3).
         with trace.timed("facets"):
             trace.facets = facets.extract(trace.search_query, provider=provider)
         if trace.facets.cost_a_call:
             trace.api_calls += 1
+        trace.filter = (filters.filters_for(trace.facets.result, store) if config.FACET_FILTERS
+                        else FacetFilter(None, "facet filters are off"))
 
         say(f"Searching {len(store)} passage{'' if len(store) == 1 else 's'}")
         with trace.timed("retrieve"):
-            trace.retrieved = retrieve(store, trace.search_query, k=config.TOP_K)
+            trace.retrieved = retrieve(store, trace.search_query, k=config.TOP_K, filters=trace.filter.filters)
 
         if not trace.retrieved:
             # Nothing matched. Rather than stopping, answer unaided and say so

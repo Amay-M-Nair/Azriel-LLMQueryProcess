@@ -59,6 +59,10 @@ KEYWORD_ENGINE = "lakebase"
 # and cells. They stay out of search until a measured run adopts them (NEO, 4.2).
 SEARCH_KINDS = ("text",)
 
+# Search only the filings the question asks about (ROADMAP 4.3): the companies
+# and fiscal periods the facets stage reads become a filter (backend/filters.py).
+FACET_FILTERS = True
+
 # Blending BM25 into the ranking needs a candidate set that already contains
 # the chunk which wins on keywords. Up to this many chunks the store scores
 # every one of them, so the blend is exact. Past it, it takes a pool of the

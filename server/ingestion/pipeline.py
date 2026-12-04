@@ -15,6 +15,7 @@ def retrieve(
     question: str,
     k: int | None = None,
     min_similarity: float | None = None,
+    filters=None,
 ) -> list[tuple[Chunk, float]]:
     """Pull the chunks worth showing the model.
 
@@ -41,4 +42,6 @@ def retrieve(
         # Small enough to send whole - rank for readable citation order only.
         return store.search(query_vector, len(store), query=question)
 
+    if filters is not None:                  # 4.3: only the filings the question asks about
+        return store.search(query_vector, k, query=question, min_similarity=min_similarity, filters=filters)
     return store.search(query_vector, k, query=question, min_similarity=min_similarity)

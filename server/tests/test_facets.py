@@ -122,7 +122,7 @@ ANSWER = json.dumps({"claims": [{"text": "Net income was $132,175 million.", "ci
 
 
 def test_the_retrieval_route_reads_and_records_them(monkeypatch):
-    monkeypatch.setattr("backend.query_processor.retrieve", lambda store, q, k: store.search(None, k))
+    monkeypatch.setattr("backend.query_processor.retrieve", lambda store, q, k, filters=None: store.search(None, k))
     provider = Queue(APPLE_FY2026, ANSWER)
     plan = process("What was Apple's net income for fiscal 2026?", store=Store(), provider=provider)
     answer_now(plan)
