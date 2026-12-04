@@ -116,7 +116,7 @@ Last checked against ROADMAP.md: 2026-12-03.
 - **Tests:** `tests/test_groq_provider.py` (8 new) and `tests/test_evaluate.py` (the host count). The Groq-only fixtures block Bedrock, so a real key in `.env` is never called by a test.
 
 ### D11. 4.1 finds sections in the existing text; BeautifulSoup + lxml wait for 4.2
-- **Status:** built by Claude in 4.1 (2026-12-03). **For the owner to accept.**
+- **Status:** built by Claude in 4.1 (2026-12-03). **Accepted by the owner on 2026-12-04** ("accept both").
 - **ROADMAP.md says:** 4.1, "BeautifulSoup + lxml".
 - **What changed:** `ingestion/sections.py` reads the sections from the text `html_text` already gives (the 1.3 loader, unchanged). It does not parse the HTML a second time. So bs4 and lxml are not used yet: both are installed in the venv at their newest (beautifulsoup4 4.15.0, lxml 6.2.1, checked 2026-12-03) but not pinned in `requirements.txt` until code imports them.
 - **Why:**
@@ -192,7 +192,7 @@ Last checked against ROADMAP.md: 2026-12-03.
   - Of what is left, the longest run of Items in order is kept. Where two runs tie, the later candidate wins, since a contents entry comes before the real heading.
   - **Items that only point elsewhere** (JPMorgan: "appears on pages 46–160"; Chevron: "presented in the Financial Table of Contents"). Inside a pointer Item, the Cover or an Exhibits Item, the block's own headings start sections. These are "Management's discussion and analysis", "Report of Independent Registered Public Accounting Firm", "Notes to consolidated financial statements", "Consolidated statements of income" (plural only: Chevron's MD&A has a part called "Consolidated Statement of Income"), JPMorgan's glossary and "Five-Year Stock Performance". A relocated section under 1,000 characters is a list naming the block (an exhibits index), not the block, and is dropped.
   - A chunk's section is the one holding most of its text.
-- **One convention for the owner to confirm:** JPMorgan's 10-K has a "Three-Year Summary of Consolidated Financial Highlights" page just before its MD&A, outside every Item by its own cross-reference (Item 7 is pages 46–160; the summary is page 44). It is labelled **MD&A**, because JPMorgan's 10-Q opens its MD&A with the same table. Two golden spans sit there (jpm-cet1-fy2025, jpm-revenue-followup-fy2024).
+- **One convention, accepted by the owner on 2026-12-04:** JPMorgan's 10-K has a "Three-Year Summary of Consolidated Financial Highlights" page just before its MD&A, outside every Item by its own cross-reference (Item 7 is pages 46–160; the summary is page 44). It is labelled **MD&A**, because JPMorgan's 10-Q opens its MD&A with the same table. Two golden spans sit there (jpm-cet1-fy2025, jpm-revenue-followup-fy2024).
 - **The reference labels:** `evaluation/golden_sections.jsonl`, one line per golden span (138: 98 on 10-Ks, 40 on 10-Qs), each with its section and the heading that puts it there.
   - Labelled by Claude and checked span by span against the filing's own headings, page headers and contents pages (JPMorgan's and Chevron's included).
   - The labels are open to the owner's review, like the golden set's.
