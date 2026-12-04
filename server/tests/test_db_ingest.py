@@ -209,3 +209,55 @@ def test_chunks_are_stored_with_their_section_and_can_be_labelled_in_place(db, t
     db.execute("UPDATE chunks SET start_char = start_char + 1 WHERE id = (SELECT max(id) FROM chunks)")
     with pytest.raises(ValueError, match="no longer match"):
         ingest.label_sections(db, cache_dir=cache)
+
+
+# --- Tables (4.2) -------------------------------------------------------------------------
+
+def ten_k_with_tables() -> bytes:
+    rows = "".join(f"<tr><td>Segment {n} net sales</td><td>$</td><td>{n}1,234</td><td>$</td><td>{n}0,987</td></tr>"
+                   for n in range(1, 9))
+    table = f"<p>Net sales by segment</p><table><tr><td></td><td>2025</td><td>2024</td></tr>{rows}</table>"
+    body = "".join(f"<p>{PARAGRAPH * 3}</p>" for _ in range(6))
+    return f"<html><body><p>Item 7. Management’s Discussion and Analysis</p>{body}{table}{body}</body></html>".encode()
+
+
+@pytest.mark.roadmap("4.2")
+def test_tables_and_table_chunks_are_stored_but_not_searched_by_default(db, tmp_path):
+    source = make_source(tmp_path, "0000320193-25-000079", "10-K", 2025, "FY", content=ten_k_with_tables())
+    ingest.ingest(db, [source], embed=fake_embed)
+    kinds = dict(db.execute("SELECT kind, count(*) FROM chunks GROUP BY kind").fetchall())
+    assert kinds["text"] > 0 and kinds["table"] >= 1
+    idx, section, caption, data = db.execute("SELECT idx, section, caption, data FROM tables").fetchone()
+    assert (idx, section, caption) == (0, "MD&A", "Net sales by segment")
+    assert data["header"] == [["2025", "2024"]] and data["rows"][0]["values"] == [11234, 10987]
+
+    table_chunk = db.execute("SELECT text, start_char, end_char, section FROM chunks WHERE kind = 'table'").fetchone()
+    assert table_chunk[0].startswith("Net sales by segment\n2025 | 2024\nSegment 1 net sales | $11,234 | $10,987")
+    assert table_chunk[3] == "MD&A" and 0 <= table_chunk[1] < table_chunk[2]
+
+    assert len(PgVectorStore(db)) == kinds["text"], "search reads text chunks unless told otherwise"
+    assert len(PgVectorStore(db, kinds=("text", "table"))) == kinds["text"] + kinds["table"]
+    assert {c.kind for c in PgVectorStore(db, kinds=("table",)).chunks_by_id(
+        [i for (i,) in db.execute("SELECT id FROM chunks WHERE kind = 'table'").fetchall()]).values()} == {"table"}
+
+
+@pytest.mark.roadmap("4.2")
+def test_stored_filings_get_their_tables_added_once(db, tmp_path):
+    source = make_source(tmp_path, "0000320193-25-000079", "10-K", 2025, "FY", content=ten_k_with_tables())
+    ingest.ingest(db, [source], embed=fake_embed)
+    before = db.execute("SELECT chunk_id, text, start_char, end_char FROM chunks WHERE kind = 'table' ORDER BY id").fetchall()
+    tables_before = db.execute("SELECT idx, data FROM tables ORDER BY idx").fetchall()
+    text_before = db.execute("SELECT id, chunk_id FROM chunks WHERE kind = 'text' ORDER BY id").fetchall()
+    db.execute("DELETE FROM chunks WHERE kind = 'table'")
+    db.execute("DELETE FROM tables")
+
+    cache = tmp_path / "cache"
+    (cache / "AAPL" / "2025" / "FY").mkdir(parents=True)
+    (cache / "AAPL" / "2025" / "FY" / source.path.name).write_bytes(source.path.read_bytes())
+    added = ingest.add_tables(db, cache_dir=cache, embed=fake_embed)
+    assert added == {"filings": 1, "tables": len(tables_before), "chunks": len(before)}
+    assert db.execute("SELECT chunk_id, text, start_char, end_char FROM chunks WHERE kind = 'table' ORDER BY id"
+                      ).fetchall() == before
+    assert db.execute("SELECT idx, data FROM tables ORDER BY idx").fetchall() == tables_before
+    assert db.execute("SELECT id, chunk_id FROM chunks WHERE kind = 'text' ORDER BY id").fetchall() == text_before
+    assert ingest.add_tables(db, cache_dir=cache, embed=fake_embed)["filings"] == 0, "a rerun adds nothing"

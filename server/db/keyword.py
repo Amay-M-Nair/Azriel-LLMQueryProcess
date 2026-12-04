@@ -27,7 +27,7 @@ from typing import Iterable, Iterator, Sequence
 import numpy as np
 import psycopg
 
-from utils import logs
+from utils import config, logs
 from vectorstore.keyword import B, K1, tokenize
 
 log = logs.get(__name__)
@@ -293,7 +293,8 @@ class LakebaseKeyword:
             log.info("lakebase: reindexed %s", cls.LIVE_INDEX)
 
     @classmethod
-    def for_snapshot(cls, conn: psycopg.Connection, snapshot: dict, schema: str = SCHEMA) -> LakebaseKeyword:
+    def for_snapshot(cls, conn: psycopg.Connection, snapshot: dict, schema: str = SCHEMA,
+                     kinds: Sequence[str] | None = None) -> LakebaseKeyword:
         """Over the pinned snapshot's chunks alone, in a table of their own.
 
         BM25's statistics (document frequencies, average length) come from
@@ -310,7 +311,9 @@ class LakebaseKeyword:
         """
         from psycopg import sql
 
-        table = f"snapshot_v{snapshot['version']}"
+        kinds = list(config.SEARCH_KINDS if kinds is None else kinds)
+        # Text alone keeps the table's old name: it holds the same rows as before 4.2.
+        table = f"snapshot_v{snapshot['version']}" + ("" if kinds == ["text"] else "_" + "_".join(kinds))
         index = f"{table}_bm25"
         accessions = [f["accession"] for f in snapshot["filings"]]
         conn.execute("CREATE EXTENSION IF NOT EXISTS lakebase_text")
@@ -318,7 +321,7 @@ class LakebaseKeyword:
         name = sql.Identifier(schema, table)
         count, top, digest = conn.execute(
             "SELECT count(*), coalesce(max(id), 0), md5(coalesce(string_agg(id || ':' || md5(text), ',' ORDER BY id), ''))"
-            " FROM chunks WHERE accession = ANY(%s)", [accessions]).fetchone()
+            " FROM chunks WHERE accession = ANY(%s) AND kind = ANY(%s)", [accessions, kinds]).fetchone()
         stamp = json.dumps({"chunks": count, "max_id": top, "text_md5": digest}, sort_keys=True)
         built = conn.execute("SELECT obj_description(to_regclass(%s), 'pg_class')",
                              [f'"{schema}".{table}']).fetchone()[0]
@@ -327,7 +330,7 @@ class LakebaseKeyword:
             conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(name))
             conn.execute(sql.SQL(
                 "CREATE TABLE {} AS SELECT id, to_tsvector('english', text) AS tsv FROM chunks"
-                " WHERE accession = ANY({})").format(name, sql.Literal(accessions)))
+                " WHERE accession = ANY({}) AND kind = ANY({})").format(name, sql.Literal(accessions), sql.Literal(kinds)))
             conn.execute(sql.SQL("ALTER TABLE {} ADD PRIMARY KEY (id)").format(name))
             # Built after loading, so the statistics are those of the full table.
             conn.execute(sql.SQL("CREATE INDEX {} ON {} USING lakebase_bm25 (tsv)")

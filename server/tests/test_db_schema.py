@@ -89,13 +89,14 @@ def test_tests_can_never_reach_the_live_database(monkeypatch):
 
 def test_migrations_apply_to_a_fresh_branch(fresh):
     assert tables_in(fresh) == set()
-    assert migrate.migrate(fresh) == ["001_schema", "002_chunk_words", "003_lakebase_keyword"]
+    assert migrate.migrate(fresh) == ["001_schema", "002_chunk_words", "003_lakebase_keyword", "004_tables"]
     assert tables_in(fresh) == {"schema_migrations", "filings", "chunks", "tables", "eval_runs"}
     dims = fresh.execute(
         "SELECT atttypmod FROM pg_attribute WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'"
     ).fetchone()[0]
     assert dims == 384
-    assert migrate.status(fresh) == ["applied  001_schema", "applied  002_chunk_words", "applied  003_lakebase_keyword"]
+    assert migrate.status(fresh) == ["applied  001_schema", "applied  002_chunk_words", "applied  003_lakebase_keyword",
+                                     "applied  004_tables"]
 
 
 def test_a_second_run_applies_nothing(fresh):
@@ -161,7 +162,7 @@ def test_vectors_must_have_384_dimensions(schema):
 def test_deleting_a_filing_deletes_its_chunks_and_tables(schema):
     add_filing(schema)
     add_chunk(schema, "c1", unit(1))
-    schema.execute("INSERT INTO tables (accession, data) VALUES (%s, '{}')", (ACCESSION,))
+    schema.execute("INSERT INTO tables (accession, idx, data) VALUES (%s, 0, '{}')", (ACCESSION,))
     schema.execute("DELETE FROM filings WHERE accession = %s", (ACCESSION,))
     assert schema.execute("SELECT count(*) FROM chunks").fetchone()[0] == 0
     assert schema.execute("SELECT count(*) FROM tables").fetchone()[0] == 0

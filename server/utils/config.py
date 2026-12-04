@@ -54,6 +54,11 @@ KEYWORD_WEIGHT = 0.35
 #               lakebase_text (0.1.3) proves itself.
 KEYWORD_ENGINE = "lakebase"
 
+# Which kinds of chunk search reads (ROADMAP 4.2). Neon also holds "table"
+# chunks, one table (or a run of its rows) each, built from the HTML's own rows
+# and cells. They stay out of search until a measured run adopts them (NEO, 4.2).
+SEARCH_KINDS = ("text",)
+
 # Blending BM25 into the ranking needs a candidate set that already contains
 # the chunk which wins on keywords. Up to this many chunks the store scores
 # every one of them, so the blend is exact. Past it, it takes a pool of the

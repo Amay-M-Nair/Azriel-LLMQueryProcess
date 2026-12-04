@@ -119,10 +119,11 @@ def lakebase(neon_schema):
         conn.autocommit = True
         created = not conn.execute("SELECT 1 FROM pg_extension WHERE extname = 'lakebase_text'").fetchone()
         schema = conn.execute("SELECT current_schema()").fetchone()[0]
-        conn.execute("CREATE TABLE chunks (id bigint PRIMARY KEY, accession text, text text)")
+        conn.execute("CREATE TABLE chunks (id bigint PRIMARY KEY, accession text, text text, kind text DEFAULT 'text')")
         conn.execute("INSERT INTO chunks VALUES (1, 'a', 'Total net sales increased'),"
                      " (2, 'a', 'Services revenue grew'), (3, 'b', 'Net sales by segment'),"
                      " (4, 'z', 'net sales net sales net sales')")   # not in the snapshot
+        conn.execute("INSERT INTO chunks VALUES (5, 'a', 'net sales | 478,834', 'table')")   # not searched (4.2)
         try:
             yield LakebaseKeyword.for_snapshot(conn, {"version": 1, "filings": [{"accession": "a"},
                                                                                 {"accession": "b"}]},

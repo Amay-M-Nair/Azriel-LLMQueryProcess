@@ -4,6 +4,7 @@
     python -m db.ingest --ticker AAPL --latest     # one company's newest filings
     python -m db.ingest --status                   # what is in the database, change nothing
     python -m db.ingest --sections                 # label stored chunks with their section (4.1)
+    python -m db.ingest --tables                   # add tables and table chunks to stored filings (4.2)
     ... --test                                     # the Neon test branch instead
 
 Every step but the last is the FAISS index's own (`ingestion.filings`): the
@@ -137,14 +138,43 @@ def chunks_of(source: Source) -> list[Chunk]:
     return chunks
 
 
+def tables_of(source: Source) -> tuple[list, list[Chunk]]:
+    """The filing's data tables (4.2) and their table chunks, with the same
+    filing metadata as its text chunks. A table chunk spans the text of the
+    rows it holds, so it is scored against the golden spans like any chunk."""
+    import bisect
+    import re
+
+    from ingestion import tables as tables_
+    from ingestion.chunker import _slug
+    from utils import config
+
+    r = source.record
+    content = source.path.read_bytes()
+    text = load_filing_text(source.path, r["sha256"])
+    found = tables_.extract(content.decode("utf-8", errors="replace"), text, r["form"])
+    starts = [m.start() for m in re.finditer(r"\S+", text)]
+    name, chunks = source_name(r), []
+    for table in found:
+        for part, (body, start, end) in enumerate(tables_.chunk_texts(table, config.CHUNK_WORDS)):
+            first = bisect.bisect_left(starts, max(start, 0))
+            chunks.append(Chunk(
+                text=body, source=name, page=1, chunk_id=f"{_slug(name)}_table{table.index}_part{part}",
+                start_word=first, end_word=max(first, bisect.bisect_left(starts, max(end, 0))),
+                start_char=start, end_char=end, ticker=r["ticker"], accession=r["accession"], form=r["form"],
+                fiscal_year=r["fiscal_year"], fiscal_period=r["fiscal_period"], section=table.section,
+                kind="table"))
+    return found, chunks
+
+
 def stored(conn: psycopg.Connection) -> dict[str, str]:
     """accession -> sha256 of every filing in the database."""
     return dict(conn.execute("SELECT accession, sha256 FROM filings").fetchall())
 
 
 def write(conn: psycopg.Connection, source: Source, chunks: Sequence[Chunk], vectors: np.ndarray,
-          replace: bool) -> None:
-    """The filing and its chunks, in one transaction."""
+          replace: bool, tables: Sequence = ()) -> None:
+    """The filing, its chunks (text, then table) and its tables, in one transaction."""
     r = source.record
     if len(vectors) != len(chunks):
         raise ValueError(f"{len(vectors)} vectors for {len(chunks)} chunks")
@@ -159,15 +189,32 @@ def write(conn: psycopg.Connection, source: Source, chunks: Sequence[Chunk], vec
              r["fiscal_period"], r.get("fiscal_year_end") or None, r.get("report_date") or None,
              r["filing_date"], r["primary_document"], r["sha256"]),
         )
-        with conn.cursor() as cur, cur.copy(COPY_CHUNKS) as copy:
-            copy.set_types(COPY_TYPES)
-            for chunk, vector in zip(chunks, vectors):
-                copy.write_row((
-                    chunk.chunk_id, chunk.accession, chunk.ticker, r["cik"], chunk.form, chunk.fiscal_year,
-                    chunk.fiscal_period, chunk.section or None, "text", chunk.page, chunk.start_char, chunk.end_char,
-                    chunk.start_word, chunk.end_word, len(chunk.text.split()), chunk.text,
-                    np.ascontiguousarray(vector, dtype=np.float32),
-                ))
+        copy_chunks(conn, r["cik"], chunks, vectors)
+        copy_tables(conn, r["accession"], tables)
+
+
+def copy_chunks(conn: psycopg.Connection, cik: str, chunks: Sequence[Chunk], vectors: np.ndarray) -> None:
+    """Chunks by binary COPY, so the vectors arrive as exact float32."""
+    with conn.cursor() as cur, cur.copy(COPY_CHUNKS) as copy:
+        copy.set_types(COPY_TYPES)
+        for chunk, vector in zip(chunks, vectors):
+            copy.write_row((
+                chunk.chunk_id, chunk.accession, chunk.ticker, cik, chunk.form, chunk.fiscal_year,
+                chunk.fiscal_period, chunk.section or None, chunk.kind, chunk.page, chunk.start_char, chunk.end_char,
+                chunk.start_word, chunk.end_word, len(chunk.text.split()), chunk.text,
+                np.ascontiguousarray(vector, dtype=np.float32),
+            ))
+
+
+def copy_tables(conn: psycopg.Connection, accession: str, tables: Sequence) -> None:
+    """A filing's tables (4.2), each as a row of `tables` with its JSONB."""
+    import json
+
+    with conn.cursor() as cur, cur.copy(
+            "COPY tables (accession, idx, section, caption, start_char, end_char, data) FROM STDIN") as copy:
+        for t in tables:
+            copy.write_row((accession, t.index, t.section or None, t.caption or None, t.start_char, t.end_char,
+                            json.dumps(t.data(), ensure_ascii=False)))
 
 
 def ingest(conn: psycopg.Connection, sources: Iterable[Source],
@@ -198,10 +245,12 @@ def ingest(conn: psycopg.Connection, sources: Iterable[Source],
                 continue
             say(f"reading {name}")
             chunks = chunks_of(source)
-            say(f"embedding {len(chunks)} chunks of {name}")
+            found, table_chunks = tables_of(source)
+            chunks += table_chunks
+            say(f"embedding {len(chunks)} chunks of {name} ({len(table_chunks)} of them table chunks)")
             vectors = embed([c.text for c in chunks])
             replace = r["accession"] in have
-            write(conn, source, chunks, vectors, replace)
+            write(conn, source, chunks, vectors, replace, found)
             have[r["accession"]] = r["sha256"]
             (report.replaced if replace else report.inserted).append(name)
             report.chunks += len(chunks)
@@ -243,8 +292,8 @@ def label_sections(conn: psycopg.Connection, cache_dir: Path | None = None,
         record = {"accession": accession, "ticker": ticker, "form": form, "fiscal_year": year,
                   "fiscal_period": period, "sha256": sha256}
         chunks = chunks_of(Source(record, root / ticker / str(year) / period / document))
-        stored_ = conn.execute("SELECT chunk_id, start_char, end_char FROM chunks WHERE accession = %s ORDER BY id",
-                               (accession,)).fetchall()
+        stored_ = conn.execute("SELECT chunk_id, start_char, end_char FROM chunks"
+                               " WHERE accession = %s AND kind = 'text' ORDER BY id", (accession,)).fetchall()
         if stored_ != [(c.chunk_id, c.start_char, c.end_char) for c in chunks]:
             raise ValueError(f"{source_name(record)}: its chunks no longer match the stored ones; re-ingest it")
         with conn.transaction():
@@ -259,6 +308,53 @@ def label_sections(conn: psycopg.Connection, cache_dir: Path | None = None,
             counts[c.section] = counts.get(c.section, 0) + 1
         say(f"{source_name(record)}: {len(chunks)} chunks")
     return counts
+
+
+# --- Tables for filings already stored (4.2) -------------------------------------------
+
+def add_tables(conn: psycopg.Connection, cache_dir: Path | None = None,
+               embed: Callable[[list[str]], np.ndarray] | None = None,
+               on_progress: Callable[[str], None] | None = None) -> dict[str, int]:
+    """Add the tables and table chunks of every stored filing that has none yet.
+
+    Each filing's tables and table chunks go in one transaction, so a rerun
+    resumes where an interrupted one stopped. Its text chunks are not touched.
+    The live keyword index is reindexed once, at the end, if anything changed.
+    """
+    from utils import config
+
+    if embed is None:
+        from ingestion import embedder
+
+        embed = embedder.embed
+    say = on_progress or (lambda _message: None)
+    root = Path(cache_dir or config.FILINGS_DIR)
+    if not conn.autocommit:
+        conn.commit()
+        conn.autocommit = True
+    todo = conn.execute(
+        "SELECT accession, cik, ticker, form, fiscal_year, fiscal_period, primary_document, sha256 FROM filings f"
+        " WHERE NOT EXISTS (SELECT 1 FROM tables t WHERE t.accession = f.accession)"
+        " ORDER BY ticker, fiscal_year, fiscal_period").fetchall()
+    added = {"filings": 0, "tables": 0, "chunks": 0}
+    try:
+        for accession, cik, ticker, form, year, period, document, sha256 in todo:
+            record = {"accession": accession, "ticker": ticker, "form": form, "fiscal_year": year,
+                      "fiscal_period": period, "sha256": sha256}
+            found, chunks = tables_of(Source(record, root / ticker / str(year) / period / document))
+            vectors = embed([c.text for c in chunks]) if chunks else np.zeros((0, config.EMBED_DIM), np.float32)
+            with conn.transaction():
+                copy_chunks(conn, cik, chunks, vectors)
+                copy_tables(conn, accession, found)
+            added["filings"] += 1
+            added["tables"] += len(found)
+            added["chunks"] += len(chunks)
+            say(f"{source_name(record)}: {len(found)} tables, {len(chunks)} table chunks")
+    finally:
+        if added["filings"]:
+            say("reindexing keyword search")
+            LakebaseKeyword.reindex(conn)
+    return added
 
 
 # --- One company's newest filings ------------------------------------------------
@@ -313,6 +409,8 @@ def main(argv: list[str] | None = None) -> int:
     what.add_argument("--snapshot", action="store_true", help="the pinned snapshot's filings")
     what.add_argument("--ticker", help="one company (with --latest)")
     what.add_argument("--status", action="store_true", help="report what is stored, change nothing")
+    what.add_argument("--tables", action="store_true",
+                      help="add the tables and table chunks of stored filings that have none (4.2)")
     what.add_argument("--sections", action="store_true",
                       help="label every stored chunk with its 10-K / 10-Q section, without re-embedding (4.1)")
     parser.add_argument("--latest", action="store_true", help="with --ticker: its filings newer than those stored")
@@ -329,6 +427,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{variable}: applied {', '.join(applied)}")
             register_vector(conn)
             if args.status:
+                print(status(conn))
+                return 0
+            if args.tables:
+                added = add_tables(conn, on_progress=lambda m: print(m, flush=True))
+                print(f"{variable}: {added['tables']} tables and {added['chunks']} table chunks"
+                      f" added to {added['filings']} filings")
                 print(status(conn))
                 return 0
             if args.sections:

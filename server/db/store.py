@@ -24,7 +24,7 @@ Two kinds of filter:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from typing import Sequence
 
 import numpy as np
@@ -36,7 +36,7 @@ from db.keyword import KeywordIndex  # noqa: F401  (re-exported: db.store.Keywor
 
 # What a Chunk is rebuilt from, in order.
 CHUNK_COLUMNS = ("id, chunk_id, accession, ticker, form, fiscal_year, fiscal_period, page,"
-                 " start_char, end_char, start_word, end_word, text, section")
+                 " start_char, end_char, start_word, end_word, text, section, kind")
 
 
 @dataclass(frozen=True)
@@ -55,9 +55,11 @@ class Filters:
     fiscal_periods: tuple[str, ...] = ()
     sections: tuple[str, ...] = ()
     accessions: tuple[str, ...] = ()
+    kinds: tuple[str, ...] = ()            # "text", "table" (4.2)
 
     COLUMNS = {"tickers": "ticker", "forms": "form", "fiscal_years": "fiscal_year",
-               "fiscal_periods": "fiscal_period", "sections": "section", "accessions": "accession"}
+               "fiscal_periods": "fiscal_period", "sections": "section", "accessions": "accession",
+               "kinds": "kind"}
 
     def __post_init__(self):
         for f in fields(self):
@@ -98,11 +100,18 @@ def where(*filters: Filters | None) -> tuple[str, list]:
 
 class PgVectorStore:
     def __init__(self, conn: psycopg.Connection, scope: Filters | None = None,
-                 keyword: KeywordIndex | None = None):
+                 keyword: KeywordIndex | None = None, kinds: Sequence[str] | None = None):
         """`conn` must have pgvector's types registered (`db.connection.connect`
-        does that). Without `keyword`, search ranks by meaning alone."""
+        does that). Without `keyword`, search ranks by meaning alone.
+
+        The store holds only chunks of `kinds` (default `config.SEARCH_KINDS`),
+        unless `scope` names kinds itself: from 4.2 Neon also holds table
+        chunks, which search leaves out until they are adopted (NEO, 4.2)."""
         self.conn = conn
-        self.scope = scope or Filters()
+        scope = scope or Filters()
+        if not scope.kinds:
+            scope = replace(scope, kinds=tuple(config.SEARCH_KINDS if kinds is None else kinds))
+        self.scope = scope
         self.keyword = keyword
         self._counts: dict[Filters, int] = {}
 
@@ -234,7 +243,7 @@ def to_chunk(row) -> Chunk:
     from ingestion.filings import source_name
 
     (_id, chunk_id, accession, ticker, form, year, period, page,
-     start_char, end_char, start_word, end_word, text, section) = row
+     start_char, end_char, start_word, end_word, text, section, kind) = row
     return Chunk(
         text=text,
         source=source_name({"ticker": ticker, "form": form, "fiscal_year": year, "fiscal_period": period}),
@@ -244,4 +253,5 @@ def to_chunk(row) -> Chunk:
         fiscal_year=year if year is not None else 0,
         fiscal_period=period if period is not None else "",
         section=section or "",
+        kind=kind,
     )

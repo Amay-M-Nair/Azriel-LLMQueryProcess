@@ -183,6 +183,36 @@ Last checked against ROADMAP.md: 2026-12-03.
 
 ## Decisions within the roadmap
 
+### 4.2 — Tables (2026-12-04)
+- **Versions:** beautifulsoup4 4.15.0 and lxml 6.2.1 are now pinned in `requirements.txt` (D11).
+- **Where:** `server/ingestion/tables.py`. `extract(html, text, form)` reads each data table from the HTML's own rows and cells:
+  - Every row gets a label, its cells as printed and their values as numbers.
+  - Cells split around one figure are merged ("$ | (210,352 | )" becomes "$(210,352)", value −210352), and spacer cells are dropped.
+  - Header rows are those before the first figure that is not a year.
+  - Layout tables (headings, bullet lists, years only) and hidden ones are skipped.
+  - Each table and each of its rows is placed in the `html_text` text, so offsets, sections (4.1) and the golden spans all line up. Rows are placed from their own `<tr>`, in document order. A first version matched rows by their cells and misplaced Apple's 10-Q tables that print the same rows for three and six months; the backfill caught it.
+- **Found: why Microsoft's tables read one cell per line** (*Findings, 1.3–1.4*): its HTML is pretty-printed, and `html_text` keeps the line breaks inside a cell as new lines. Table chunks read its rows properly ("Revenue | $331,839 | $281,724 | 18%"). Fixing `html_text` itself would move Microsoft's text offsets, so it waits for a step that re-chunks anyway (4.4).
+- **Done when met:** all 55 golden spans that are table rows sit in an extracted table, and every figure their quotes print is a value of the rows they span (`tests/test_tables.py`). They cover all 22 table lookups, plus cross-period and other cases. A span that quotes prose ("reported net income of $14.4 billion") is not a table figure and is not checked.
+- **Neon** (migration 004, `python -m db.ingest --tables`; new filings get theirs at ingest):
+  - 7,310 tables (JSONB in `tables`) and 12,780 table chunks (`kind = 'table'`, each the caption, header rows and as many rows as fit in 176 words) were added to all 84 filings, 10,719 of the chunks in the snapshot.
+  - The database is now 252.5 MB of the free 1 GB.
+  - Text chunks were not touched.
+- **Search leaves table chunks out:** `config.SEARCH_KINDS = ("text",)`. `PgVectorStore` and the evaluation's lakebase table read only those kinds.
+  - The answer-set fingerprint describes a text-only scope as before, since every chunk was text before 4.2, so the cached answers stay valid.
+  - The live keyword index covers every chunk, so its statistics now include table chunks. The live service is not measured; the evaluation has its own table.
+- **Measured, retrieval only** (`python -m evaluation.table_chunks`, no model calls). The 89 answerable cases were searched with their cached answers' own queries, text alone vs text + table chunks (`results/table_chunks.json`):
+
+  | | Text only | + table chunks | Paired difference [95% CI] |
+  |---|---|---|---|
+  | Recall@5 | 0.175 | 0.145 | −0.030 [−0.078, +0.011] |
+  | Recall@10 | 0.231 | 0.254 | +0.022 [−0.022, +0.067] |
+  | MRR | 0.147 | 0.147 | −0.000 [−0.013, +0.015] |
+  | nDCG@10 | 0.154 | 0.159 | +0.005 [−0.012, +0.026] |
+
+  - **A tie,** with recall@5 pointing down. Table chunks took 17% of the top 5. Cross-period questions lost at top 5 (0.27 → 0.10): a table chunk of the right company but the wrong period pushed out the text passages. Table lookups gained a little at top 10 (0.14 → 0.18).
+  - Text-only search reproduced the cached answers' passages exactly (0 of 89 differ).
+  - **So table chunks stay out of search for now.** The wrong-period problem is 4.3's (filters). Table chunks are worth measuring again after 4.3, and in 4.4's chunking comparison (table chunks in place of the table lines inside text chunks).
+
 ### 4.1 — Sections of a 10-K and a 10-Q (2026-12-03)
 - **Versions checked:** beautifulsoup4 4.15.0 and lxml 6.2.1, the newest of each; installed, not yet used (D11).
 - **Where:** `server/ingestion/sections.py`. `sections(text, form)` returns named sections that tile the filing's text. Before the first Item is `Cover`. Names, not Item numbers: "MD&A" is a 10-K's Item 7 and a 10-Q's Part I Item 2.

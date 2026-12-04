@@ -9,6 +9,10 @@ streamlit==1.67.0
 # Document loading: filings are HTML, read with the standard library's
 # html.parser (ingestion/document_loader.py). The PDF, Word and OCR readers of
 # the old app went in 4.1, with pypdf, python-docx, pymupdf and rapidocr.
+# Tables (ROADMAP 4.2, ingestion/tables.py) are read from the HTML's own rows
+# and cells with BeautifulSoup over lxml's parser. Checked newest 2026-12-03.
+beautifulsoup4==4.15.0
+lxml==6.2.1
 
 # Embeddings, reranker, NLI - run locally and cost nothing
 #

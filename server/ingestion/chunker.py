@@ -47,6 +47,7 @@ class Chunk:
     fiscal_year: int = 0
     fiscal_period: str = ""  # "FY" | "Q1" | "Q2" | "Q3"
     section: str = ""        # "MD&A", "Risk Factors", ... (ROADMAP 4.1; ingestion.sections)
+    kind: str = "text"       # "text" | "table" (ROADMAP 4.2; ingestion.tables)
 
     def to_dict(self) -> dict:
         return asdict(self)

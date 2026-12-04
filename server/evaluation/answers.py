@@ -20,6 +20,7 @@ import hashlib
 import json
 from collections import Counter
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
@@ -30,7 +31,7 @@ from backend.llm import get_provider
 from backend.query_processor import answer_now, process
 from db.keyword import KeywordIndex, LakebaseKeyword
 from db.keyword import fingerprint as keyword_fingerprint
-from db.store import Filters, PgVectorStore
+from db.store import Filters, PgVectorStore, where
 from evaluation import golden
 from evaluation import snapshot as snap
 import schemas
@@ -59,6 +60,11 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
     """
     snapshot = snapshot or snap.load()
     chunks = keyword_fingerprint(store.conn, store.scope)
+    if store.scope.kinds == ("text",):
+        # Before 4.2 every chunk was text, so a text-only scope is the search
+        # every earlier answer set ran: described as before, its answers stay valid.
+        clause, params = where(replace(store.scope, kinds=()))
+        chunks["scope"] = [clause, [list(p) for p in params]]
     settings = {
         "record": RECORD_VERSION,
         "snapshot": snapshot["version"],
