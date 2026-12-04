@@ -196,7 +196,23 @@ Last checked against ROADMAP.md: 2026-12-03.
   - **Only Microsoft's 12 pinned filings changed.** In each, only the separators changed (line breaks became " | "); every other character is as it was. The other 60 filings' text is identical, checked file by file. The 10-K FY2026 went from 5,344 lines to 2,239.
   - **The golden set followed** (`golden.jsonl` and `golden_candidates.jsonl`): Microsoft's 22 spans were remapped mechanically. Each quote's line breaks may now be " | ", and the passage had to match exactly once in the new text. All 22 did, and no other span moved. "Total revenue\n331,839\n281,724\n245,122" is now "Total revenue | 331,839 | 281,724 | 245,122". The `golden_sections.jsonl` offsets moved with them; the sections are unchanged.
   - **Chunks:** the snapshot has 31,381 text chunks, up from 31,119, all the difference in Microsoft's. Microsoft's 13 filings in Neon (the 12 pinned and the live 10-Q) were deleted and re-ingested with their tables.
-  - **This changes retrieval,** so the cached answers no longer apply: the change needs a new evaluation run (Groq answers plus the Bedrock judge), which waits for the owner.
+  - **The run** (owner's yes, 2026-12-05; `results/msft_tables.json`, answers `2bd778d97b6f`, all 101 from Groq, 297 judge calls).
+    - Neon dropped the connection at question 20; the rerun resumed from the cached answers.
+    - Paired against the previous row (*Sections and tables stored*):
+
+    | | All 89 | Microsoft's 15 | The other 74 |
+    |---|---|---|---|
+    | Recall@5 | 0.175 → 0.175 | 0.167 → 0.167 | unchanged |
+    | Recall@10 | −0.011 [−0.034, 0.000] | unchanged | −0.014 [−0.041, 0.000] |
+    | Context recall | +0.013 [0.000, +0.037] | **+0.078 [0.000, +0.222]** | unchanged |
+    | Answer correctness | −0.012 [−0.044, +0.018] | +0.026 [0.000, +0.056] | −0.020 [−0.057, +0.015] |
+    | Answer relevancy | +0.032 [−0.007, +0.075] | +0.138 [−0.003, +0.332] | +0.011 [−0.023, +0.046] |
+    | Faithfulness | **−0.054 [−0.099, −0.017]** | **−0.244 [−0.467, −0.067]** | −0.016 [−0.036, 0.000] |
+
+    - **The faithfulness drop is the judge, not the fix.** Three Microsoft answers are word-for-word the same decline in both runs ("The excerpts do not provide Microsoft's net income for fiscal 2026"), each graded 1.0 before and 0.0 now. That alone is −0.20 of Microsoft's −0.244. This is the uneven grading of declines found in 3.3 (run 2), and the case for P3 (checking the judge by hand) and for 5.4 scoring refusals on their own.
+    - The rest: one answer added "(the third quarter of fiscal 2026)", which its excerpt does not state.
+    - Recall@10 elsewhere moved slightly, since the evaluation's keyword statistics now include Microsoft's re-chunked text.
+    - Cost: $0.00059 a query. p50 12.5 s, p95 20.8 s. 0 invalid replies of 222 calls; 43 declined.
 - **Done when met:** all 55 golden spans that are table rows sit in an extracted table, and every figure their quotes print is a value of the rows they span (`tests/test_tables.py`). They cover all 22 table lookups, plus cross-period and other cases. A span that quotes prose ("reported net income of $14.4 billion") is not a table figure and is not checked.
 - **Neon** (migration 004, `python -m db.ingest --tables`; new filings get theirs at ingest):
   - 7,310 tables (JSONB in `tables`) and 12,780 table chunks (`kind = 'table'`, each the caption, header rows and as many rows as fit in 176 words) were added to all 84 filings, 10,719 of the chunks in the snapshot.
