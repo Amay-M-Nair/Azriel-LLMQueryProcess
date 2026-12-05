@@ -186,6 +186,27 @@ Last checked against ROADMAP.md: 2026-12-03.
 
 ## Decisions within the roadmap
 
+### 4.4 — Chunking comparison (2026-12-05)
+- **Where:** `server/evaluation/chunking.py` (`python -m evaluation.chunking --answers 61a247df783e`). `chunker.chunk_sections` is the section-aware splitter.
+- **The three variants:**
+  - **Recursive:** today's chunks (160 words, 40 overlapping).
+  - **Section-aware:** the same splitter run inside each 4.1 section, so no chunk spans two sections.
+  - **Parent-child:** 48-word children (8 overlapping) are searched, and each match hands over the recursive chunk holding most of it. The model sees the same amount of text.
+- **How it was measured:** retrieval only, no model calls. Each variant is embedded (cached in `data/chunking/`) and searched in memory with the store's own hybrid search, plus each cached answer's query and 4.3 filter. Only the cutting differs. The keyword half is CompactBM25 rather than Neon's lakebase_text, so recursive's recall@5 here is 0.376 against 0.408 in the 4.3 row.
+- **Result** (89 answerable cases, paired against recursive):
+
+  | | Recursive | Section-aware | Parent-child |
+  |---|---|---|---|
+  | Passages | 31,381 | 31,768 | 110,926 children |
+  | Recall@5 | 0.376 | 0.371 (−0.004 [−0.045, +0.036]) | 0.373 (−0.002 [−0.085, +0.078]) |
+  | Recall@10 | 0.531 | 0.531 (+0.000) | 0.506 (−0.025 [−0.103, +0.051]) |
+  | MRR | 0.288 | 0.284 (−0.003 [−0.027, +0.016]) | 0.261 (−0.026 [−0.098, +0.042]) |
+  | nDCG@10 | 0.323 | 0.319 (−0.004 [−0.021, +0.008]) | 0.297 (−0.026 [−0.092, +0.037]) |
+
+  - **Section-aware is almost the same search:** 2 cases better and 2 worse at top 5. Few recursive chunks crossed a section boundary in the first place.
+  - **Parent-child moves cases both ways:** 12 better and 9 worse at top 5. It helps summaries (0.09 → 0.23) and table lookups (0.34 → 0.39), but hurts definitions (0.30 → 0.14) and cross-period questions (0.33 → 0.27).
+- **Winner: recursive, kept as it is.** Neither alternative beats it by more than resampling explains, and it is the simplest. Nothing is re-ingested. `tests/test_chunking.py` checks the splitter and the three rows.
+
 ### 4.3 — Metadata filters (2026-12-05)
 - **Where:** `server/backend/filters.py`. `filters_for(facets, store)` turns the periods the facets stage reads (D9) into the exact filings to search, as `Filters(accessions=...)`:
   - A named period is its filing.

@@ -34,7 +34,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 1 Data and baseline | 9/9 | complete |
 | 2 Database and API | 7/7 | complete |
 | 3 Structured outputs | 3/3 | complete |
-| 4 Parsing and hybrid retrieval | 3/6 | 4.4 Chunking comparison |
+| 4 Parsing and hybrid retrieval | 4/6 | 4.5 RRF fusion |
 | 5 Reranking, expansion, refusal | 0/5 | 5.1 Cross-encoder reranker |
 | 6 Routing and cost | 0/3 | 6.1 Decompose route |
 | 7 Verification | 0/5 | 7.1 Claim decomposition |
@@ -57,6 +57,9 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Microsoft tables fixed | 0.175 [0.103–0.253] | 0.146 [0.085–0.215] | 0.150 [0.091–0.216] | 0.869 [0.801–0.931] |  |  | $0.0006 | 20.8s | 2026-12-04 · ae17baf · v1 |
 | Metadata filters (retrieval only) | 0.397 [0.298–0.496] | 0.260 [0.193–0.334] | 0.302 [0.235–0.372] |  |  |  |  |  | 2026-12-04 · d372014 · v1 |
 | Metadata filters (4.3) | 0.408 [0.309–0.507] | 0.265 [0.196–0.338] | 0.306 [0.238–0.376] | 0.949 [0.904–0.989] |  |  | $0.0007 | 14.1s | 2026-12-05 · dc1007e · v1 |
+| Chunking: recursive (retrieval only) | 0.376 [0.279–0.474] | 0.288 [0.213–0.365] | 0.323 [0.251–0.398] |  |  |  |  |  | 2026-12-05 · cb0fd4a · v1 |
+| Chunking: section-aware (retrieval only) | 0.371 [0.274–0.469] | 0.284 [0.209–0.361] | 0.319 [0.248–0.392] |  |  |  |  |  | 2026-12-05 · cb0fd4a · v1 |
+| Chunking: parent-child (retrieval only) | 0.373 [0.278–0.469] | 0.261 [0.192–0.337] | 0.297 [0.228–0.367] |  |  |  |  |  | 2026-12-05 · cb0fd4a · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -260,7 +263,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
   - Periods are the company's **fiscal** periods (Apple's year ends in September, Microsoft's in June), as stored on each chunk from the cover data.
   - No filing covers Q4 on its own, so a Q4 question filters to two filings: that fiscal year's 10-K and its Q3 10-Q. 6.1 then subtracts (flow figures) or reads the 10-K directly (balance-sheet figures).
   - *Done when:* the filter ablation row is filled.
-- [ ] **4.4 Chunking comparison**
+- [x] **4.4 Chunking comparison**
   - Recursive vs section-aware vs parent-child.
   - *Done when:* three rows exist and a winner is chosen.
 - [ ] **4.5 RRF fusion**
