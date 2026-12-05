@@ -78,6 +78,25 @@ def _splitter(chunk_words: int, overlap_words: int):
     )
 
 
+def chunk_sections(text: str, found: list, source: str, chunk_words: int | None = None,
+                   overlap_words: int | None = None) -> list[Chunk]:
+    """Section-aware chunking (ROADMAP 4.4): the same splitter, run inside each
+    section (`ingestion.sections`), so no chunk spans two sections. Offsets are
+    into the whole text, like `chunk_pages`'s; ids number the chunks in order."""
+    chunks: list[Chunk] = []
+    for section in found:
+        for c in chunk_pages([(1, text[section.start:section.end])], source, chunk_words, overlap_words):
+            if c.start_char >= 0:
+                c.start_char += section.start
+                c.end_char += section.start
+            c.start_word += len(text[:section.start].split())
+            c.end_word = c.start_word + len(c.text.split())
+            c.section = section.name
+            c.chunk_id = f"{_slug(source)}_page1_chunk{len(chunks)}"
+            chunks.append(c)
+    return chunks
+
+
 def chunk_pages(
     pages: list[tuple[int, str]],
     source: str,
