@@ -214,7 +214,28 @@ Last checked against ROADMAP.md: 2026-12-03.
   - Every type gained at top 5: text lookups 0.20 → 0.70, table lookups 0.09 → 0.30, summaries 0.06 → 0.23, cross-period 0.27 → 0.37, follow-ups 0.25 → 0.33, definitions 0.20 → 0.30.
   - The unfiltered search reproduced the cached answers' passages exactly (0 of 89 differ).
   - This is the "right company, wrong filing" weakness found in 1.5, now addressed.
-- **Done when:** the filter row is a full run (answers and the judge), which waits for the owner. `tests/test_filters.py` checks the rules, and its last check skips, keeping 4.3 unticked, until `results/facet_filters.json` exists.
+- **Done when:** the filter row is a full run (answers and the judge). `tests/test_filters.py` checks the rules, and its last check passes once `results/facet_filters.json` exists.
+- **The run** (owner's yes, 2026-12-05; `results/facet_filters.json`, answers `61a247df783e`, 761 judge calls, 0 errors), paired against *Microsoft tables fixed*:
+
+  | | Before | Filters | Paired difference [95% CI] |
+  |---|---|---|---|
+  | Recall@5 | 0.175 | **0.408** | +0.233 [+0.153, +0.320] |
+  | Recall@10 | 0.220 | **0.525** | +0.305 [+0.216, +0.398] |
+  | MRR | 0.146 | 0.265 | +0.119 [+0.077, +0.166] |
+  | nDCG@10 | 0.150 | 0.306 | +0.156 [+0.112, +0.204] |
+  | Faithfulness | 0.869 | **0.949** | +0.081 [+0.028, +0.141] |
+  | Answer relevancy | 0.574 | 0.657 | +0.084 [+0.002, +0.165] |
+  | Context precision | 0.205 | 0.393 | +0.188 [+0.131, +0.247] |
+  | Context recall | 0.309 | **0.591** | +0.282 [+0.200, +0.368] |
+  | Answer correctness | 0.361 | **0.497** | +0.136 [+0.085, +0.191] |
+
+  - Every metric gains by more than resampling explains. Answer correctness (0.497) is now above the 1.8 baseline (0.435). Declines fell from 43 to 32.
+  - $0.00072 a query (Bedrock answers are priced higher). p50 7.9 s, p95 14.1 s. 0 invalid replies of 222 calls.
+  - **Caveat, open with the owner: 91 of the 101 answers came from Bedrock.** Groq's daily cap for gpt-oss-120b ran out after 10. Bedrock is the same model, but it is asked for JSON in the prompt where Groq uses strict mode, so this row is not made exactly like the Groq-only rows it is compared with.
+    - Measured on the 11 questions that got the same five excerpts on both hosts: 4 identical, 6 differing only in wording, 1 citing a different fact. All 11 answered or declined alike.
+    - Strict mode on Bedrock was tried three ways on the bedrock-mantle endpoint (OpenAI's `response_format`, AWS's documented shape, a strict forced tool): 1, 1 and 3 of 10 replies valid, so it is not enforced there. bedrock-runtime, where AWS documents enforced structured outputs (Converse, InvokeModel), refuses the API key ("explicit deny in a service control policy").
+    - The options, for the owner: IAM access keys to try Converse's enforced output; asking every host for JSON in the prompt (a patch kept outside the repo); or a Groq-only evaluation that waits for the daily reset (`evaluate.run` empties `BEDROCK_TWINS`, `dc1007e`; that rule was not in force when these answers were made, since the run started before it).
+- **Fixed in the evaluation:** the top-10 search behind recall@10, MRR and nDCG@10 (`evaluate.deep_contexts`) ignored the question's filter, so the first scoring showed them unchanged. It now applies the filter each answer recorded. The rerun reused every answer and grade (0 judge calls).
 
 ### 4.2 — Tables (2026-12-04)
 - **Versions:** beautifulsoup4 4.15.0 and lxml 6.2.1 are now pinned in `requirements.txt` (D11).

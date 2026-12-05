@@ -63,11 +63,15 @@ def _located(ranges: list[metrics.Range | None]) -> list[metrics.Range]:
 
 
 def deep_contexts(store, record: dict) -> list[dict]:
-    """The top 10 for the same query, or nothing when the pipeline did not retrieve."""
+    """The top 10 for the same query and the same filter (4.3), or nothing when
+    the pipeline did not retrieve."""
     if record["route"] != "retrieval" or not record["contexts"]:
         return []
+    from db.store import Filters
+
+    narrowed = Filters(accessions=tuple(record["filter"])) if record.get("filter") else None
     return [{"accession": c.accession, "start_char": c.start_char, "end_char": c.end_char}
-            for c, _score in retrieve(store, record["search_query"], k=DEEP_K)]
+            for c, _score in retrieve(store, record["search_query"], k=DEEP_K, filters=narrowed)]
 
 
 def retrieval_scores(case: golden.GoldenCase, record: dict, deep: list[dict]) -> dict[str, float]:

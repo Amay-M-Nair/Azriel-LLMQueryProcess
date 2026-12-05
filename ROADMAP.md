@@ -34,7 +34,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 1 Data and baseline | 9/9 | complete |
 | 2 Database and API | 7/7 | complete |
 | 3 Structured outputs | 3/3 | complete |
-| 4 Parsing and hybrid retrieval | 2/6 | 4.3 Metadata filters |
+| 4 Parsing and hybrid retrieval | 3/6 | 4.4 Chunking comparison |
 | 5 Reranking, expansion, refusal | 0/5 | 5.1 Cross-encoder reranker |
 | 6 Routing and cost | 0/3 | 6.1 Decompose route |
 | 7 Verification | 0/5 | 7.1 Claim decomposition |
@@ -56,6 +56,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Text + table chunks (retrieval only) | 0.145 [0.078–0.219] | 0.147 [0.086–0.217] | 0.159 [0.099–0.225] |  |  |  |  |  | 2026-12-04 · 2c8e722 · v1 |
 | Microsoft tables fixed | 0.175 [0.103–0.253] | 0.146 [0.085–0.215] | 0.150 [0.091–0.216] | 0.869 [0.801–0.931] |  |  | $0.0006 | 20.8s | 2026-12-04 · ae17baf · v1 |
 | Metadata filters (retrieval only) | 0.397 [0.298–0.496] | 0.260 [0.193–0.334] | 0.302 [0.235–0.372] |  |  |  |  |  | 2026-12-04 · d372014 · v1 |
+| Metadata filters (4.3) | 0.408 [0.309–0.507] | 0.265 [0.196–0.338] | 0.306 [0.238–0.376] | 0.949 [0.904–0.989] |  |  | $0.0007 | 14.1s | 2026-12-05 · dc1007e · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -254,7 +255,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 - [x] **4.2 Table extraction**
   - Tables become `kind=table` chunks and structured JSONB.
   - *Done when:* the golden table figures are found in the extracted tables.
-- [ ] **4.3 Metadata filters**
+- [x] **4.3 Metadata filters**
   - Company, year and quarter extracted from the question ("Q3 2025", "last quarter"); "latest" resolves to the newest filing. The UI filter overrides it.
   - Periods are the company's **fiscal** periods (Apple's year ends in September, Microsoft's in June), as stored on each chunk from the cover data.
   - No filing covers Q4 on its own, so a Q4 question filters to two filings: that fiscal year's 10-K and its Q3 10-Q. 6.1 then subtracts (flow figures) or reads the 10-K directly (balance-sheet figures).
