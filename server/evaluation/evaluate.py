@@ -292,11 +292,11 @@ def run(args, snapshot: dict, store) -> int:
     # to the next; here that would make the score depend on rate-limit timing
     # (it did: one baseline answer came from 20b), so a busy model is waited out.
     config.GROQ_FALLBACK_MODELS = []
-    # Nor from Bedrock (owner, 2026-12-05; NEO D10): Bedrock asks for JSON in the
-    # prompt where Groq decodes to the schema, so a run that switched hosts on the
-    # daily cap would not be made the same way as the rows it is compared with.
-    # At the cap the run stops, and resumes from its cached answers after the reset.
-    config.BEDROCK_TWINS = {}
+    # The same model on Bedrock is not a different answerer, so it stays (NEO D10,
+    # kept by the owner on 2026-12-05 after weighing the JSON-mode difference):
+    # a per-minute Groq limit is waited out, and only the daily cap sends answers
+    # there. Each result records which host wrote each answer (`answer_hosts`).
+    config.BEDROCK_AFTER_WAIT = config.GROQ_MAX_WAIT
 
     cases = golden.load(golden.GOLDEN)
     answer_set = answers.fingerprint(store, snapshot)
