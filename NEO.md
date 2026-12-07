@@ -186,7 +186,7 @@ Last checked against ROADMAP.md: 2026-12-03.
 
 ## Decisions within the roadmap
 
-### 4.6 — Embedding comparison (2026-12-07; free comparison done, the winner is the owner's choice)
+### 4.6 — Embedding comparison (2026-12-07 to 12-08; done, bge-small adopted)
 - **Where:** `server/evaluation/embeddings.py` (`python -m evaluation.embeddings --answers 61a247df783e`).
 - **How it was measured:** retrieval only, no model calls, like 4.4. The same 31,381 recursive text chunks are searched in memory with 4.4's `Index` (pool, blend, floor, keyword rescue, CompactBM25), with each cached answer's query and 4.3 filter. Only the vectors differ. The MiniLM row repeats 4.4's recursive row case for case (checked in `tests/test_embeddings.py`).
 - **Four rows:**
@@ -213,10 +213,37 @@ Last checked against ROADMAP.md: 2026-12-03.
   - **The int8 MiniLM does not clear 0.7's bar.** Recall@10 drops 0.015, two questions worse and none better, with the interval reaching 0. It cannot be said to cost no recall, so the 2 GB instance is the safer fallback.
   - **The similarity floor did nothing here, for any model.** No top-10 was cut short. bge's cosines run higher (median top-1 0.81, tenth 0.70, against MiniLM's 0.72 / 0.57), so 0.12 would never bind for bge. If bge is adopted, the floor has to be reset on bge's scale.
   - **Embedding cost:** bge-small embedded the 31,381 passages in about 80 minutes on this CPU, MiniLM int8 in 13. A re-ingest into Neon (text and table chunks) takes about as long as bge's.
-- **Which model wins is open, with the owner.** The rule from 2.6 calls this a tie.
-  - **For bge-small:** it is ahead on every metric and most types, and recall@10 is the list 5.1's reranker will work from.
-  - **Against it:** about 44 MB more on Render, where 0.7 left about 75 MB of headroom; an ~80-minute re-embed; a new floor; and in 4.4 and 4.5 a tie kept what we had.
-- **Done when** needs the winner re-ingested. If MiniLM stays, Neon already holds it. If bge-small wins: re-embed Neon's chunks in place (ids unchanged, so the keyword index stands), put the model into the fingerprint, reset the floor, and run the full row.
+- **Decision (owner, 2026-12-07): switch to bge-small, without the query instruction.** The rule from 2.6 called the free comparison a tie.
+  - **For it:** ahead on every metric and most types, and recall@10 is the list 5.1's reranker will work from. It is MIT-licensed and runs locally, so it costs no money per query.
+  - **Accepted against it:** about 44 MB more on Render, where 0.7 left about 75 MB of headroom (checked at 9.4), and a re-embed.
+- **How the switch was made:**
+  - **The embedder** (`ingestion/embedder.py`) builds each model from its parts as `SPECS` says (MiniLM mean-pooled at 256 tokens, bge-small CLS-pooled at 512), with sentence-transformers directly instead of LangChain's wrapper. MiniLM's vectors match the pre-4.6 ones to 7e-8; bge's match 4.6's comparison to 1.2e-7. `langchain-huggingface` is no longer imported by the embedder.
+  - **`EMBED_MODEL = BGE_SMALL`.** `MINILM` stays named: the judge embeds with it (pinned, so no row is re-graded), and the 4.4 and 4.6 comparison scripts use it, with their 0.12 floor (`MINILM_MIN_SIMILARITY`), so their rows reproduce exactly.
+  - **The floor is 0.46.** On 4,000 random passages against the golden queries, MiniLM's 0.12 cut 17.1% of pairs; bge cuts the same share at 0.458. Against eight off-topic questions the same matching gives 0.468. 0.46 sits between.
+  - **Neon was re-embedded in place** (`python -m db.ingest --reembed`): one transaction per filing, only `chunks.embedding` and the new `filings.embed_model` change (migration 005), so ids, texts and the keyword index stand, and a crash resumes. All 84 filings, 48,965 chunks, in 62 minutes; the snapshot's 31,381 text chunks reused 4.6's cached vectors. A sample of 40 stored vectors matches fresh bge embeddings (cosine 1.0) and not MiniLM's (at most 0.36).
+  - **Mixed vectors are refused.** `db.store.check_embed_model` raises when any filing's `embed_model` differs from `EMBED_MODEL`; `open_store` and the API's startup call it, and `--tables` refuses to add table chunks beside another model's vectors.
+  - **The answer fingerprint names the model** when it is not MiniLM, so MiniLM-era answer sets keep their fingerprints and are never reused for bge.
+  - **The ONNX export** now carries the pooling into `meta.json`, and `OnnxModel.embed` CLS-pools when told to. The exported `data/models/embedder` is still MiniLM's; re-export before 9.4's memory check.
+  - **Storage:** the chunks table grew from 209 to 243 MB (the database to 352 MB), the old vectors held as dead rows until vacuum reclaims them.
+- **The full row** (`results/bge_small.json`, answers `359a1a3b923c`, every answer on Bedrock, 0 judge errors after one Bedrock 500 was re-graded), paired against the blend's one-host row from 4.5 (MiniLM, Bedrock answers):
+
+  | Metric | MiniLM | bge-small | Paired difference [95% CI] |
+  |---|---|---|---|
+  | Recall@5 | 0.408 | 0.373 | −0.036 [−0.104, +0.030] |
+  | Recall@10 | 0.537 | 0.551 | +0.015 [−0.034, +0.063] |
+  | MRR | 0.272 | 0.314 | +0.042 [−0.003, +0.089] |
+  | nDCG@10 | 0.313 | 0.340 | +0.026 [−0.009, +0.060] |
+  | Faithfulness | 0.935 | 0.971 | +0.036 [−0.007, +0.082] |
+  | Answer relevancy | 0.674 | 0.738 | +0.064 [−0.002, +0.133] |
+  | Context precision | 0.399 | **0.458** | **+0.059 [+0.016, +0.104]** |
+  | Context recall | 0.598 | 0.610 | +0.012 [−0.058, +0.081] |
+  | Answer correctness | 0.520 | 0.519 | −0.001 [−0.046, +0.047] |
+
+  - **Context precision gains by more than chance**: the chunks handed to the model are more often the relevant ones. MRR and answer relevancy come close.
+  - **Recall@5 points the other way here** (5 questions better, 8 worse), unlike the free comparison (+0.033). The full run reads facets and rewrites afresh and searches with lakebase_text, so its queries and keyword half differ from the comparison's. Text lookups lose most (recall@5 0.70 → 0.60); summaries (context recall 0.23 → 0.34) and table lookups (0.58 → 0.67) gain.
+  - **Answer correctness is unchanged** (22 better, 23 worse). Declines fell from 30 to 25.
+  - Cost $0.00075 a query; p50 6.5 s, p95 10.0 s, as before.
+- **4.6 is ticked:** the winner is in use and its full row is filled (`tests/test_embeddings.py`).
 
 ### 4.5 — RRF fusion (2026-12-07; done, the blend stays the default)
 - **Where:** `db/store.py`. `rrf()` sits beside `blend()`, and `config.HYBRID_FUSION` picks one (`"blend"` or `"rrf"`). `PgVectorStore(fusion=...)` can override it for one store, which is how both are measured side by side.

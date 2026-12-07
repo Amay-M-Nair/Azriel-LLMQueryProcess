@@ -34,7 +34,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 1 Data and baseline | 9/9 | complete |
 | 2 Database and API | 7/7 | complete |
 | 3 Structured outputs | 3/3 | complete |
-| 4 Parsing and hybrid retrieval | 5/6 | 4.6 Embedding comparison |
+| 4 Parsing and hybrid retrieval | 6/6 | complete |
 | 5 Reranking, expansion, refusal | 0/5 | 5.1 Cross-encoder reranker |
 | 6 Routing and cost | 0/3 | 6.1 Decompose route |
 | 7 Verification | 0/5 | 7.1 Claim decomposition |
@@ -68,6 +68,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Embeddings: bge-small-en-v1.5 (retrieval only) | 0.409 [0.312–0.507] | 0.306 [0.233–0.383] | 0.344 [0.273–0.416] |  |  |  |  |  | 2026-12-07 · 16b0804 · v1 |
 | Embeddings: bge-small + query instruction (retrieval only) | 0.407 [0.310–0.504] | 0.319 [0.241–0.398] | 0.351 [0.277–0.425] |  |  |  |  |  | 2026-12-07 · 16b0804 · v1 |
 | Embeddings: MiniLM int8 (retrieval only) | 0.379 [0.280–0.478] | 0.283 [0.206–0.363] | 0.317 [0.243–0.392] |  |  |  |  |  | 2026-12-07 · 16b0804 · v1 |
+| bge-small (4.6) | 0.373 [0.279–0.471] | 0.314 [0.235–0.397] | 0.340 [0.267–0.417] | 0.971 [0.941–0.994] |  |  | $0.0007 | 10.0s | 2026-12-07 · 709bd80 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -277,7 +278,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 - [x] **4.5 RRF fusion**
   - Replaces the weighted blend (both reported); drop `FULL_CONTEXT_WORDS`.
   - *Done when:* the hybrid row is filled.
-- [ ] **4.6 Embedding comparison**
+- [x] **4.6 Embedding comparison**
   - MiniLM vs `bge-small-en-v1.5`.
   - *Done when:* the row is filled and the winner is re-ingested.
 
