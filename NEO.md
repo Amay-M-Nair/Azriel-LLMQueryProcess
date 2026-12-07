@@ -186,7 +186,7 @@ Last checked against ROADMAP.md: 2026-12-03.
 
 ## Decisions within the roadmap
 
-### 4.5 — RRF fusion (2026-12-07; done, the default fusion is the owner's choice)
+### 4.5 — RRF fusion (2026-12-07; done, the blend stays the default)
 - **Where:** `db/store.py`. `rrf()` sits beside `blend()`, and `config.HYBRID_FUSION` picks one (`"blend"` or `"rrf"`). `PgVectorStore(fusion=...)` can override it for one store, which is how both are measured side by side.
 - **How RRF works here:**
   - It fuses the same candidate pool the blend re-orders. A chunk's rank by meaning is its place in the pool; its rank by keywords is its place among the chunks with a keyword match. Each chunk scores 1/(60 + rank) in each list (`config.RRF_K = 60`, the usual constant from Cormack et al., 2009). A chunk with no keyword match gets no keyword term. Ties keep the order by meaning.
@@ -267,7 +267,8 @@ Last checked against ROADMAP.md: 2026-12-03.
   - Both cost about $0.00074 a query on Bedrock. p50 6.4 / 6.0 s, p95 11.8 / 9.9 s.
   - The blend's search reran a little differently from the 4.3 row (recall@10 0.537 against 0.525), because the facets and rewrites were read afresh.
 - **4.5 is ticked:** the hybrid row is filled (`tests/test_fusion.py`). The regression check passes.
-- **Which fusion to keep is open, with the owner.** `HYBRID_FUSION` is still `"blend"`. ROADMAP 4.5 says RRF replaces the blend; the numbers neither confirm nor rule that out.
+- **Decision (owner, 2026-12-07): keep the blend.** `HYBRID_FUSION` stays `"blend"`; RRF stays available behind `--fusion rrf` and the store's `fusion=` switch. This departs from ROADMAP 4.5's "RRF replaces the blend": the one-host rerun is a tie, and the blend leans ahead where 5.1 will work.
+  - **Why, in theory:** RRF keeps only each list's order, so it is the safe default when scores can't be compared or tuned. The blend also uses how strong each match is, so with a fitting weight it should match or beat RRF (Bruch et al., 2023). Our 0.35 has never been tuned, so the blend's edge is still unused. Tuning it on the golden set would flatter it; it needs held-out questions.
   - **For RRF:** it has no hand-picked weight (the blend's 0.35 never was tuned), and it helps table lookups, the weakest type since 1.8.
   - **Against it, on one host:** it gains nothing on answers. Recall@10, the part of the list 5.1's reranker will re-order, leans to the blend (−0.022).
   - **For the blend:** better recall@5 today, and it keeps cross-period and text lookups higher.
