@@ -2,7 +2,7 @@
 
     python -m evaluation.evaluate                          # the Baseline row
     python -m evaluation.evaluate --answers-only           # generate answers, judge nothing
-    python -m evaluation.evaluate --name "Hybrid (RRF)" --out hybrid_rrf --order 45
+    python -m evaluation.evaluate --name "Hybrid (RRF)" --out hybrid_rrf --order 15 --fusion rrf
 
 Four steps, each resumable from its cache:
 
@@ -280,7 +280,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--no-judge", action="store_true", help="write the row without RAGAS")
     parser.add_argument("--keyword", choices=answers.KEYWORD_ENGINES, default=config.KEYWORD_ENGINE,
                         help="the keyword half of hybrid search (NEO, 2.6)")
+    parser.add_argument("--fusion", choices=("blend", "rrf"), default=config.HYBRID_FUSION,
+                        help="how hybrid search fuses its halves (4.5); the answer fingerprint records it")
     args = parser.parse_args(argv)
+    config.HYBRID_FUSION = args.fusion
     logs.setup()
     snapshot = snap.load()
     with answers.open_store(snapshot, args.keyword) as store:

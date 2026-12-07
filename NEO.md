@@ -211,9 +211,9 @@ Last checked against ROADMAP.md: 2026-12-03.
   - **Why:** RRF lifts a strong keyword match that ranks low by meaning (a table row naming the figure), and it pays no attention to how far apart the scores are. Where meaning was clearly ahead, the blend kept it ahead and RRF does not.
 - **Status:** `HYBRID_FUSION` stays `"blend"` until the owner chooses. ROADMAP 4.5 says RRF "replaces the weighted blend", but the free comparison does not show it doing better. 4.5's *done when* ("the hybrid row is filled") needs the full run, `results/hybrid_rrf.json`, with answers and the judge. It costs about 250K gpt-oss-120b tokens (more than Groq's daily 200K, so Bedrock answers the rest, D10) and about 760 judge calls (about $0.80):
 
-      python -m evaluation.evaluate --name "Hybrid (RRF)" --out hybrid_rrf --order 15
+      python -m evaluation.evaluate --name "Hybrid (RRF)" --out hybrid_rrf --order 15 --fusion rrf
 
-  run from `server/` with `HYBRID_FUSION = "rrf"`.
+  run from `server/` (`--fusion rrf` sets `HYBRID_FUSION` for the run).
 - **Tests:** `tests/test_fusion.py` (marked 4.5) covers RRF worked by hand, that only the order of each list counts, a case where RRF and the blend disagree, ties, the store's switch, the removed shortcut, and the fingerprint. Its last check skips until `hybrid_rrf.json` exists.
 - **The Results go stale on commit:** `ingestion/pipeline.py` changed. With the blend kept, a rerun of the 4.3 configuration reads every answer and grade from the caches (0 model calls) and clears the check, as 4.1's rerun did.
 

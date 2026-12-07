@@ -114,6 +114,6 @@ def test_the_hybrid_row_is_filled():
     paired = json.loads(free.read_text(encoding="utf-8"))["paired"]
     assert set(paired) == {"recall_at_5", "recall_at_10", "mrr", "ndcg_at_10"}, "both fusions reported"
     if not full.exists():
-        pytest.skip('run  python -m evaluation.evaluate --name "Hybrid (RRF)" --out hybrid_rrf --order 15')
+        pytest.skip('run  python -m evaluation.evaluate --name "Hybrid (RRF)" --out hybrid_rrf --order 15 --fusion rrf')
     result = json.loads(full.read_text(encoding="utf-8"))
     assert result["metrics"]["recall_at_5"]["n"] == 89 and "faithfulness" in result["metrics"]
