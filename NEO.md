@@ -186,6 +186,38 @@ Last checked against ROADMAP.md: 2026-12-03.
 
 ## Decisions within the roadmap
 
+### 4.6 — Embedding comparison (2026-12-07; free comparison done, the winner is the owner's choice)
+- **Where:** `server/evaluation/embeddings.py` (`python -m evaluation.embeddings --answers 61a247df783e`).
+- **How it was measured:** retrieval only, no model calls, like 4.4. The same 31,381 recursive text chunks are searched in memory with 4.4's `Index` (pool, blend, floor, keyword rescue, CompactBM25), with each cached answer's query and 4.3 filter. Only the vectors differ. The MiniLM row repeats 4.4's recursive row case for case (checked in `tests/test_embeddings.py`).
+- **Four rows:**
+  - **MiniLM:** today's `all-MiniLM-L6-v2`, 256 tokens, mean-pooled.
+  - **bge-small:** `BAAI/bge-small-en-v1.5`, 512 tokens, CLS-pooled, questions as they are.
+  - **bge-small + query instruction:** the same passages, each question prefixed with the instruction from bge's model card.
+  - **MiniLM int8:** the 0.7 int8 ONNX export, for passages and questions (0.7's Render fallback, kept on condition that 4.6 shows it costs no recall).
+- **bge's local copy has no pooling config.** The Hugging Face cache holds only the transformer's files, so sentence-transformers would have mean-pooled it. `bge_model()` builds it from its parts instead: transformer, CLS pooling, normalise, as bge's own config names them. Nothing was downloaded.
+- **The judge's embedding model is now pinned to MiniLM** (`JUDGE_EMBED_MODEL`). It used to follow `EMBED_MODEL`, so a switch would have re-graded every row on another scale.
+- **Result** (89 answerable cases, paired against MiniLM):
+
+  | | MiniLM | bge-small | bge-small + instruction | MiniLM int8 |
+  |---|---|---|---|---|
+  | Recall@5 | 0.376 | 0.409 (+0.033 [−0.040, +0.108]) | 0.407 (+0.031 [−0.038, +0.101]) | 0.379 (+0.003 [−0.033, +0.039]) |
+  | Recall@10 | 0.531 | 0.579 (+0.048 [−0.011, +0.111]) | 0.568 (+0.037 [−0.021, +0.097]) | 0.516 (−0.015 [−0.041, 0.000]) |
+  | MRR | 0.288 | 0.306 (+0.019 [−0.021, +0.058]) | 0.319 (+0.031 [−0.002, +0.067]) | 0.283 (−0.004) |
+  | nDCG@10 | 0.323 | 0.344 (+0.021 [−0.014, +0.055]) | 0.351 (+0.027 [−0.005, +0.061]) | 0.317 (−0.006) |
+  | Recall@10: better / worse | | 7 / 2 | 6 / 2 | 0 / 2 |
+  | Query embedding, one at a time | 7.5 ms | 11.4 ms | 11.4 ms | 2.1 ms |
+  | Model on disk (fp32 ONNX) | 90 MB | ~134 MB (33.4M parameters) | same | 23 MB |
+
+  - **No difference is outside chance.** bge-small leads MiniLM on all four metrics, with and without the instruction; recall@10 (+0.048) and the instruction's MRR and nDCG come closest.
+  - **By type** (recall@10, MiniLM → bge-small): follow-ups 0.50 → 0.67, summaries 0.29 → 0.37, table lookups 0.49 → 0.54, cross-period 0.50 → 0.53, definitions and text lookups unchanged. At recall@5, bge loses definitions (0.30 → 0.18); the instruction wins them back (0.28) but loses table lookups (0.34 → 0.27).
+  - **The int8 MiniLM does not clear 0.7's bar.** Recall@10 drops 0.015, two questions worse and none better, with the interval reaching 0. It cannot be said to cost no recall, so the 2 GB instance is the safer fallback.
+  - **The similarity floor did nothing here, for any model.** No top-10 was cut short. bge's cosines run higher (median top-1 0.81, tenth 0.70, against MiniLM's 0.72 / 0.57), so 0.12 would never bind for bge. If bge is adopted, the floor has to be reset on bge's scale.
+  - **Embedding cost:** bge-small embedded the 31,381 passages in about 80 minutes on this CPU, MiniLM int8 in 13. A re-ingest into Neon (text and table chunks) takes about as long as bge's.
+- **Which model wins is open, with the owner.** The rule from 2.6 calls this a tie.
+  - **For bge-small:** it is ahead on every metric and most types, and recall@10 is the list 5.1's reranker will work from.
+  - **Against it:** about 44 MB more on Render, where 0.7 left about 75 MB of headroom; an ~80-minute re-embed; a new floor; and in 4.4 and 4.5 a tie kept what we had.
+- **Done when** needs the winner re-ingested. If MiniLM stays, Neon already holds it. If bge-small wins: re-embed Neon's chunks in place (ids unchanged, so the keyword index stands), put the model into the fingerprint, reset the floor, and run the full row.
+
 ### 4.5 — RRF fusion (2026-12-07; done, the blend stays the default)
 - **Where:** `db/store.py`. `rrf()` sits beside `blend()`, and `config.HYBRID_FUSION` picks one (`"blend"` or `"rrf"`). `PgVectorStore(fusion=...)` can override it for one store, which is how both are measured side by side.
 - **How RRF works here:**

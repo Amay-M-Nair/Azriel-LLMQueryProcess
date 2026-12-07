@@ -221,7 +221,10 @@ EDGAR_TICKER_MAP_MAX_AGE_DAYS = 7
 # the ":0" version suffix.
 JUDGE_MODEL = "deepseek.v3.2"   # confirm with  python -m evaluation.judge --ping
 JUDGE_BASE_URL = BEDROCK_BASE_URL
-JUDGE_EMBED_MODEL = EMBED_MODEL  # answer relevancy and correctness embed locally, free
+# Answer relevancy and correctness embed locally, free. Pinned to MiniLM rather
+# than following EMBED_MODEL, so a change of search model (4.6) re-grades nothing
+# and every row's RAGAS scores stay on one scale.
+JUDGE_EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 JUDGE_MAX_TOKENS = 8192         # RAGAS's default of 1024 can cut a long structured reply short
 JUDGE_CONTEXTS = 5              # retrieved chunks graded per answer: what the answer model saw
 JUDGE_RETRIES = 3               # waits on a throttled call before recording it as failed
