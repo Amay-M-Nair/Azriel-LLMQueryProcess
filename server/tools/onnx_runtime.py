@@ -41,12 +41,16 @@ class OnnxModel:
         return {i.name: arrays[i.name] for i in self.session.get_inputs()}
 
     def embed(self, texts: list[str]) -> np.ndarray:
-        """Mean-pooled, L2-normalised sentence vectors (sentence-transformers' recipe)."""
+        """Pooled as the model was trained (mean, or CLS for bge; exports before
+        4.6 have no "pooling" and are MiniLM's mean), then L2-normalised."""
         encodings = self.tokenizer.encode_batch(texts)
         feed = self._feed(encodings)
         hidden = self.session.run(None, feed)[0]
-        mask = feed["attention_mask"][..., None].astype(np.float32)
-        pooled = (hidden * mask).sum(axis=1) / np.clip(mask.sum(axis=1), 1e-9, None)
+        if self.meta.get("pooling", "mean") == "cls":
+            pooled = hidden[:, 0]
+        else:
+            mask = feed["attention_mask"][..., None].astype(np.float32)
+            pooled = (hidden * mask).sum(axis=1) / np.clip(mask.sum(axis=1), 1e-9, None)
         return pooled / np.clip(np.linalg.norm(pooled, axis=1, keepdims=True), 1e-12, None)
 
     def score(self, queries: list[str], passages: list[str]) -> np.ndarray:

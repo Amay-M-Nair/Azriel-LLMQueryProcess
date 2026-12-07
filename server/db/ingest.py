@@ -5,6 +5,7 @@
     python -m db.ingest --status                   # what is in the database, change nothing
     python -m db.ingest --sections                 # label stored chunks with their section (4.1)
     python -m db.ingest --tables                   # add tables and table chunks to stored filings (4.2)
+    python -m db.ingest --reembed                  # re-embed stored chunks with config.EMBED_MODEL (4.6)
     ... --test                                     # the Neon test branch instead
 
 Every step but the last is the FAISS index's own (`ingestion.filings`): the
@@ -39,7 +40,7 @@ from db.keyword import LakebaseKeyword
 from ingestion import sections
 from ingestion.chunker import Chunk, chunk_pages
 from ingestion.filings import load_filing_text, source_name
-from utils import logs
+from utils import config, logs
 
 log = logs.get(__name__)
 
@@ -183,11 +184,11 @@ def write(conn: psycopg.Connection, source: Source, chunks: Sequence[Chunk], vec
             conn.execute("DELETE FROM filings WHERE accession = %s", (r["accession"],))   # chunks cascade
         conn.execute(
             "INSERT INTO filings (accession, cik, ticker, company, form, fiscal_year, fiscal_period,"
-            " fiscal_year_end, period_end, filed, primary_document, sha256)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            " fiscal_year_end, period_end, filed, primary_document, sha256, embed_model)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (r["accession"], r["cik"], r["ticker"], r["company"], r["form"], r["fiscal_year"],
              r["fiscal_period"], r.get("fiscal_year_end") or None, r.get("report_date") or None,
-             r["filing_date"], r["primary_document"], r["sha256"]),
+             r["filing_date"], r["primary_document"], r["sha256"], config.EMBED_MODEL),
         )
         copy_chunks(conn, r["cik"], chunks, vectors)
         copy_tables(conn, r["accession"], tables)
@@ -336,6 +337,10 @@ def add_tables(conn: psycopg.Connection, cache_dir: Path | None = None,
         "SELECT accession, cik, ticker, form, fiscal_year, fiscal_period, primary_document, sha256 FROM filings f"
         " WHERE NOT EXISTS (SELECT 1 FROM tables t WHERE t.accession = f.accession)"
         " ORDER BY ticker, fiscal_year, fiscal_period").fetchall()
+    stale = conn.execute("SELECT count(*) FROM filings WHERE embed_model <> %s", (config.EMBED_MODEL,)).fetchone()[0]
+    if stale:
+        # New table chunks beside text chunks from another model would mix two spaces in one filing.
+        raise ValueError(f"{stale} filings are embedded with another model: run  python -m db.ingest --reembed  first")
     added = {"filings": 0, "tables": 0, "chunks": 0}
     try:
         for accession, cik, ticker, form, year, period, document, sha256 in todo:
@@ -355,6 +360,57 @@ def add_tables(conn: psycopg.Connection, cache_dir: Path | None = None,
             say("reindexing keyword search")
             LakebaseKeyword.reindex(conn)
     return added
+
+
+# --- Another embedding model for chunks already stored (4.6) ---------------------------
+
+def reembed(conn: psycopg.Connection, model: str | None = None,
+            embed: Callable[[list[str]], np.ndarray] | None = None,
+            on_progress: Callable[[str], None] | None = None) -> dict[str, int]:
+    """Re-embed every stored filing whose vectors are not from `model`, in place.
+
+    Only `chunks.embedding` and `filings.embed_model` change, both in one
+    transaction per filing, so ids, texts and the keyword index stand, and an
+    interrupted run resumes with the filings it had not reached.
+    """
+    model = model or config.EMBED_MODEL
+    if embed is None:
+        from ingestion import embedder
+
+        def embed(texts):
+            return embedder.embed(texts, model=model)
+    say = on_progress or (lambda _message: None)
+    if not conn.autocommit:
+        conn.commit()
+        conn.autocommit = True
+    todo = conn.execute("SELECT accession, ticker, form, fiscal_year, fiscal_period FROM filings"
+                        " WHERE embed_model <> %s ORDER BY ticker, fiscal_year, fiscal_period", (model,)).fetchall()
+    done = {"filings": 0, "chunks": 0}
+    started = time.monotonic()
+    for i, (accession, ticker, form, year, period) in enumerate(todo, 1):
+        rows = conn.execute("SELECT id, text FROM chunks WHERE accession = %s ORDER BY id", (accession,)).fetchall()
+        vectors = embed([text for _, text in rows]) if rows else np.zeros((0, config.EMBED_DIM), np.float32)
+        if len(vectors) != len(rows):
+            raise ValueError(f"{len(vectors)} vectors for {len(rows)} chunks")
+        with conn.transaction():
+            conn.execute("CREATE TEMP TABLE IF NOT EXISTS new_vectors (id bigint PRIMARY KEY, embedding vector)"
+                         " ON COMMIT DELETE ROWS")
+            with conn.cursor() as cur, cur.copy("COPY new_vectors (id, embedding) FROM STDIN WITH (FORMAT BINARY)") as copy:
+                copy.set_types(["int8", "vector"])
+                for (id_, _), vector in zip(rows, vectors):
+                    copy.write_row((id_, np.ascontiguousarray(vector, dtype=np.float32)))
+            conn.execute("UPDATE chunks SET embedding = n.embedding FROM new_vectors n WHERE chunks.id = n.id")
+            conn.execute("UPDATE filings SET embed_model = %s WHERE accession = %s", (model, accession))
+        done["filings"] += 1
+        done["chunks"] += len(rows)
+        say(f"[{i}/{len(todo)}] {ticker} {form} {year} {period}: {len(rows)} chunks"
+            f"  ({time.monotonic() - started:.0f}s)")
+    return done
+
+
+def embed_models(conn: psycopg.Connection) -> dict[str, int]:
+    """How many stored filings each embedding model's vectors cover."""
+    return dict(conn.execute("SELECT embed_model, count(*) FROM filings GROUP BY embed_model ORDER BY 2 DESC").fetchall())
 
 
 # --- One company's newest filings ------------------------------------------------
@@ -395,7 +451,33 @@ def status(conn: psycopg.Connection) -> str:
     lines = [f"{filings} filings, {chunks} chunks; chunks table {sizes[0] / 1e6:.1f} MB,"
              f" filings {sizes[1] / 1e6:.2f} MB, whole database {sizes[2] / 1e6:.1f} MB"]
     lines += [f"  {t}: {n} filings, fiscal {lo}-{hi}" for t, n, lo, hi in by_company]
+    lines += [f"  vectors from {m}: {n} filings" for m, n in embed_models(conn).items()]
     return "\n".join(lines)
+
+
+def _reusing_snapshot_vectors() -> Callable[[list[str]], np.ndarray]:
+    """config.EMBED_MODEL's embed, answering from 4.6's cached vectors of the
+    snapshot's text chunks where it has them: the same model and texts, so the
+    same vectors (to float rounding), without an hour of CPU."""
+    from evaluation import snapshot as snap
+    from ingestion import embedder
+
+    known: dict[str, np.ndarray] = {}
+    if config.EMBED_MODEL == config.BGE_SMALL:
+        import hashlib
+
+        texts = [c.text for c in snapshot_chunks(snap.load())]
+        key = hashlib.sha256("\n\x00".join(texts).encode("utf-8")).hexdigest()[:16]
+        path = config.DATA_DIR / "embeddings" / f"bge-small-{key}.npy"
+        if path.exists():
+            known = dict(zip(texts, np.load(path)))
+
+    def embed(texts: list[str]) -> np.ndarray:
+        missing = sorted({t for t in texts if t not in known})
+        if missing:
+            known.update(zip(missing, embedder.embed(missing)))
+        return np.stack([known[t] for t in texts]) if texts else np.zeros((0, config.EMBED_DIM), np.float32)
+    return embed
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -411,6 +493,8 @@ def main(argv: list[str] | None = None) -> int:
     what.add_argument("--status", action="store_true", help="report what is stored, change nothing")
     what.add_argument("--tables", action="store_true",
                       help="add the tables and table chunks of stored filings that have none (4.2)")
+    what.add_argument("--reembed", action="store_true",
+                      help="re-embed stored chunks not yet embedded with config.EMBED_MODEL, in place (4.6)")
     what.add_argument("--sections", action="store_true",
                       help="label every stored chunk with its 10-K / 10-Q section, without re-embedding (4.1)")
     parser.add_argument("--latest", action="store_true", help="with --ticker: its filings newer than those stored")
@@ -433,6 +517,12 @@ def main(argv: list[str] | None = None) -> int:
                 added = add_tables(conn, on_progress=lambda m: print(m, flush=True))
                 print(f"{variable}: {added['tables']} tables and {added['chunks']} table chunks"
                       f" added to {added['filings']} filings")
+                print(status(conn))
+                return 0
+            if args.reembed:
+                done = reembed(conn, embed=_reusing_snapshot_vectors(), on_progress=lambda m: print(m, flush=True))
+                print(f"{variable}: {done['chunks']} chunks of {done['filings']} filings re-embedded"
+                      f" with {config.EMBED_MODEL}")
                 print(status(conn))
                 return 0
             if args.sections:

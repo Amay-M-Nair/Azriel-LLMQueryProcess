@@ -139,9 +139,9 @@ def db(neon_migrated):
     conn.execute("TRUNCATE filings, tables, eval_runs CASCADE")
     conn.execute(
         "INSERT INTO filings (accession, ticker, cik, company, form, fiscal_year, fiscal_period,"
-        " filed, primary_document, sha256) VALUES " + ", ".join(["(%s, %s, %s, 'Co', %s, %s, %s,"
-                                                                   " '2025-01-01', 'f.htm', %s)"] * len(FILINGS)),
-        [x for f in FILINGS for x in (*f, "b" * 64)],
+        " filed, primary_document, sha256, embed_model) VALUES "
+        + ", ".join(["(%s, %s, %s, 'Co', %s, %s, %s, '2025-01-01', 'f.htm', %s, %s)"] * len(FILINGS)),
+        [x for f in FILINGS for x in (*f, "b" * 64, config.EMBED_MODEL)],
     )
     with conn.cursor() as cur:   # executemany pipelines the rows: a few round trips, not 240
         cur.executemany(

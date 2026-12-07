@@ -15,6 +15,7 @@ import psycopg
 import pytest
 
 from db import connection, migrate
+from utils import config
 
 pytestmark = pytest.mark.roadmap("2.1")
 
@@ -38,9 +39,9 @@ def tables_in(conn) -> set[str]:
 def add_filing(conn, accession=ACCESSION, form="10-K", year=2025, period="FY"):
     conn.execute(
         "INSERT INTO filings (accession, cik, ticker, company, form, fiscal_year, fiscal_period,"
-        " filed, primary_document, sha256)"
-        " VALUES (%s, '0000320193', 'AAPL', 'Apple Inc.', %s, %s, %s, '2025-10-31', 'aapl.htm', %s)",
-        (accession, form, year, period, SHA),
+        " filed, primary_document, sha256, embed_model)"
+        " VALUES (%s, '0000320193', 'AAPL', 'Apple Inc.', %s, %s, %s, '2025-10-31', 'aapl.htm', %s, %s)",
+        (accession, form, year, period, SHA, config.EMBED_MODEL),
     )
 
 
@@ -89,14 +90,15 @@ def test_tests_can_never_reach_the_live_database(monkeypatch):
 
 def test_migrations_apply_to_a_fresh_branch(fresh):
     assert tables_in(fresh) == set()
-    assert migrate.migrate(fresh) == ["001_schema", "002_chunk_words", "003_lakebase_keyword", "004_tables"]
+    assert migrate.migrate(fresh) == ["001_schema", "002_chunk_words", "003_lakebase_keyword", "004_tables",
+                                     "005_embed_model"]
     assert tables_in(fresh) == {"schema_migrations", "filings", "chunks", "tables", "eval_runs"}
     dims = fresh.execute(
         "SELECT atttypmod FROM pg_attribute WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'"
     ).fetchone()[0]
     assert dims == 384
     assert migrate.status(fresh) == ["applied  001_schema", "applied  002_chunk_words", "applied  003_lakebase_keyword",
-                                     "applied  004_tables"]
+                                     "applied  004_tables", "applied  005_embed_model"]
 
 
 def test_a_second_run_applies_nothing(fresh):

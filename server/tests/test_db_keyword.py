@@ -99,8 +99,9 @@ def db(neon_migrated):
     for i, accession in enumerate(ACCESSIONS):
         conn.execute(
             "INSERT INTO filings (accession, cik, ticker, company, form, fiscal_year, fiscal_period, filed,"
-            " primary_document, sha256) VALUES (%s, %s, %s, 'Co', '10-K', 2025, 'FY', '2025-01-01', 'f.htm', %s)",
-            (accession, f"000000000{i}", ["AAPL", "MSFT"][i], "c" * 64))
+            " primary_document, sha256, embed_model)"
+            " VALUES (%s, %s, %s, 'Co', '10-K', 2025, 'FY', '2025-01-01', 'f.htm', %s, %s)",
+            (accession, f"000000000{i}", ["AAPL", "MSFT"][i], "c" * 64, config.EMBED_MODEL))
     docs = made_up(9, n=50)
     vector = np.ones(config.EMBED_DIM, dtype=np.float32) / np.sqrt(config.EMBED_DIM)
     with conn.cursor() as cur:

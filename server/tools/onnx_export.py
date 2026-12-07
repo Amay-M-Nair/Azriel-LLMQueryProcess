@@ -24,7 +24,10 @@ from pathlib import Path
 
 import numpy as np
 
+from ingestion.embedder import SPECS as _EMBED_SPECS
 from utils import config
+
+_EMBED = _EMBED_SPECS[config.EMBED_MODEL]
 
 MODELS_DIR = config.DATA_DIR / "models"
 
@@ -35,10 +38,12 @@ class Spec:
     repo: str
     kind: str              # "embedder" (mean-pooled hidden state) | "cross" (logits)
     max_length: int
+    pooling: str = "mean"  # embedders only: "mean" or "cls", as ingestion.embedder.SPECS says
 
 
 SPECS = {
-    "embedder": Spec("embedder", config.EMBED_MODEL, "embedder", 256),
+    # The search model as the embedder builds it (bge-small from 4.6: CLS-pooled, 512 tokens).
+    "embedder": Spec("embedder", config.EMBED_MODEL, "embedder", _EMBED.max_tokens, _EMBED.pooling),
     "reranker": Spec("reranker", "cross-encoder/ms-marco-MiniLM-L6-v2", "cross", 512),
     "nli": Spec("nli", "cross-encoder/nli-deberta-v3-base", "cross", 512),
 }
@@ -80,7 +85,7 @@ def _export(spec: Spec, out: Path) -> None:
     tokenizer.backend_tokenizer.save(str(out / "tokenizer.json"))
     labels = getattr(model.config, "id2label", None)
     (out / "meta.json").write_text(json.dumps({
-        "repo": spec.repo, "kind": spec.kind, "max_length": spec.max_length,
+        "repo": spec.repo, "kind": spec.kind, "max_length": spec.max_length, "pooling": spec.pooling,
         "inputs": names, "labels": labels,
     }, indent=2), encoding="utf-8")
 
@@ -96,8 +101,9 @@ def _check(spec: Spec, out: Path) -> float:
     onnx_model = OnnxModel(out)
 
     if spec.kind == "embedder":
-        from sentence_transformers import SentenceTransformer
-        reference = SentenceTransformer(spec.repo).encode(texts, normalize_embeddings=True)
+        from ingestion import embedder
+
+        reference = embedder.embed(texts, model=spec.repo)   # built as SPECS says, not from the cache's config
         got = onnx_model.embed(texts)
         return float(np.abs(reference - got).max())
 

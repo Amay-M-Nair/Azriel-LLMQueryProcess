@@ -10,7 +10,11 @@ import json
 import numpy as np
 import pytest
 
+from db import ingest
+from db.store import WrongEmbedModel, check_embed_model
 from evaluation import embeddings
+from ingestion import embedder
+from tests.test_db_ingest import fake_embed, make_source
 from utils import config
 
 pytestmark = pytest.mark.roadmap("4.6")
@@ -78,8 +82,55 @@ def test_four_rows_exist():
         assert set(result["paired_vs_minilm"]) == {"recall_at_5", "recall_at_10", "mrr", "ndcg_at_10"}
 
 
-def test_the_winner_is_chosen_and_in_use():
-    # 4.6 stays unticked until the owner names the winner (NEO.md, 4.6).
-    if embeddings.WINNER is None:
-        pytest.skip("the owner has not picked the winner yet")
-    assert embeddings.MODELS[embeddings.WINNER].startswith(config.EMBED_MODEL)
+def test_the_embedder_builds_each_model_as_specified():
+    assert embedder.SPECS[config.MINILM] == ("mean", 256)
+    assert embedder.SPECS[config.BGE_SMALL] == ("cls", 512)
+    assert embedder.max_input_words(config.BGE_SMALL) > config.CHUNK_WORDS
+    assert config.MIN_SIMILARITY == 0.46 and config.MINILM_MIN_SIMILARITY == 0.12
+
+
+def vec(v) -> np.ndarray:
+    return v.to_numpy() if hasattr(v, "to_numpy") else np.asarray(v)
+
+
+def other_embed(texts):
+    return -fake_embed(texts)
+
+
+def test_reembed_changes_only_the_vectors_and_resumes(neon_migrated, tmp_path):
+    db = neon_migrated
+    db.execute("TRUNCATE filings, tables, eval_runs CASCADE")
+    sources = [make_source(tmp_path, "0000320193-25-000071", "10-Q", 2025, "Q3"),
+               make_source(tmp_path, "0000320193-25-000079", "10-K", 2025, "FY")]
+    ingest.ingest(db, sources, embed=fake_embed)
+    before = db.execute("SELECT id, accession, text, embedding FROM chunks ORDER BY id").fetchall()
+    assert ingest.embed_models(db) == {config.EMBED_MODEL: 2}
+    check_embed_model(db)
+
+    stale = sources[0].record["accession"]
+    db.execute("UPDATE filings SET embed_model = %s WHERE accession = %s", (config.MINILM, stale))
+    with pytest.raises(WrongEmbedModel, match="--reembed"):
+        check_embed_model(db)
+    with pytest.raises(ValueError, match="--reembed"):
+        ingest.add_tables(db, embed=fake_embed)
+
+    assert ingest.reembed(db, embed=other_embed)["filings"] == 1
+    after = db.execute("SELECT id, accession, text, embedding FROM chunks ORDER BY id").fetchall()
+    assert [r[:3] for r in after] == [r[:3] for r in before]          # ids and texts stand
+    for (_, accession, text, old), (*_, new) in zip(before, after):
+        expected = other_embed([text])[0] if accession == stale else old
+        assert np.allclose(vec(new), vec(expected))
+    check_embed_model(db)
+    assert ingest.reembed(db, embed=other_embed) == {"filings": 0, "chunks": 0}
+
+
+def test_the_winner_is_chosen_and_re_ingested():
+    # 4.6 is done when the winner is in use and the full row was run on its vectors
+    # (open_store refuses a database embedded with another model).
+    assert embeddings.WINNER == "bge" and embeddings.MODELS[embeddings.WINNER] == config.EMBED_MODEL
+    path = config.PROJECT_ROOT / "evaluation" / "results" / "bge_small.json"
+    if not path.exists():
+        pytest.skip("run  python -m evaluation.evaluate --name 'bge-small (4.6)' --out bge_small --order 22"
+                    " --answer-host bedrock")
+    result = json.loads(path.read_text(encoding="utf-8"))
+    assert result["metrics"]["recall_at_5"]["n"] == 89

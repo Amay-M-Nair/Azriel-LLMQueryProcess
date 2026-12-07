@@ -292,8 +292,8 @@ EXTRA = "0000000001-25-000001"
 def add_extra_filing(db):
     """One more filing with one chunk: what an ingest or the refresh would add."""
     db.execute("INSERT INTO filings (accession, cik, ticker, company, form, fiscal_year, fiscal_period, filed,"
-               " primary_document, sha256) VALUES (%s, '0000000001', 'ZZZ', 'Z', '10-K', 2025, 'FY',"
-               " '2025-01-01', 'z.htm', %s)", (EXTRA, "d" * 64))
+               " primary_document, sha256, embed_model) VALUES (%s, '0000000001', 'ZZZ', 'Z', '10-K', 2025, 'FY',"
+               " '2025-01-01', 'z.htm', %s, %s)", (EXTRA, "d" * 64, config.EMBED_MODEL))
     db.execute("INSERT INTO chunks (chunk_id, accession, ticker, cik, form, fiscal_year, fiscal_period, start_char,"
                " end_char, start_word, end_word, words, text, embedding) VALUES ('z1', %s, 'ZZZ', '0000000001',"
                " '10-K', 2025, 'FY', 0, 5, 0, 1, 1, 'zebra', %s)", (EXTRA, fake_embed(["z"])[0]))

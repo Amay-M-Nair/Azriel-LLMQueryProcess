@@ -13,14 +13,18 @@ load_dotenv(REPO_ROOT / ".env")  # API keys land in the environment
 DATA_DIR = REPO_ROOT / "data"
 
 # --- Retrieval (runs locally, costs nothing) -------------------------------
-# A small, fast embedding model. 90 MB, downloads once on first use.
-EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-EMBED_DIM = 384  # output size of the model above
+MINILM = "sentence-transformers/all-MiniLM-L6-v2"   # the model until 4.6, 256 tokens
+BGE_SMALL = "BAAI/bge-small-en-v1.5"                 # 512 tokens, CLS-pooled
+# The search model: bge-small since 4.6 (NEO.md). 130 MB, downloads once on
+# first use. Neon's vectors must come from this model: changing it means
+# re-embedding them (python -m db.ingest --reembed).
+EMBED_MODEL = BGE_SMALL
+EMBED_DIM = 384  # output size of both models above
 
-# MUST stay under what the embedding model can read in one go - all-MiniLM
-# truncates at 256 tokens, about 175 words. A larger chunk is not an error and
-# not a warning: the overflow is simply never seen by the search, so those
-# words can never be found.
+# MUST stay under what the embedding model can read in one go - MiniLM
+# truncated at 256 tokens, about 175 words; bge-small reads 512, about 350.
+# A larger chunk is not an error and not a warning: the overflow is simply
+# never seen by the search, so those words can never be found.
 CHUNK_WORDS = 160
 CHUNK_OVERLAP_WORDS = 40   # overlap so a sentence split across chunks isn't lost
 TOP_K = 5                  # how many chunks to hand the model
@@ -28,7 +32,11 @@ TOP_K = 5                  # how many chunks to hand the model
 # Cosine similarity below this counts as "not actually related". Without a
 # floor the store always returns its k closest chunks even when nothing in
 # the index is relevant, which invites the model to answer from noise.
-MIN_SIMILARITY = 0.12
+# It is on the search model's scale: 0.12 for MiniLM; bge-small's cosines run
+# far higher, and 0.46 cuts the same share of question-passage pairs that
+# 0.12 cut for MiniLM (NEO.md, 4.6).
+MIN_SIMILARITY = 0.46
+MINILM_MIN_SIMILARITY = 0.12   # MiniLM's floor, for the rows measured with it (4.4, 4.6)
 
 # ... but a chunk can be a decisive keyword match and still score badly on
 # cosine - "who is Ingrid Halvorsen?" against a page that names her once.
@@ -224,7 +232,7 @@ JUDGE_BASE_URL = BEDROCK_BASE_URL
 # Answer relevancy and correctness embed locally, free. Pinned to MiniLM rather
 # than following EMBED_MODEL, so a change of search model (4.6) re-grades nothing
 # and every row's RAGAS scores stay on one scale.
-JUDGE_EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+JUDGE_EMBED_MODEL = MINILM
 JUDGE_MAX_TOKENS = 8192         # RAGAS's default of 1024 can cut a long structured reply short
 JUDGE_CONTEXTS = 5              # retrieved chunks graded per answer: what the answer model saw
 JUDGE_RETRIES = 3               # waits on a throttled call before recording it as failed

@@ -11,7 +11,8 @@ Three ways of cutting the pinned filings into passages, searched the same way:
   each match hands the model the recursive chunk holding most of it, so the
   model sees as much text as today while the search matches finer passages.
 
-Each variant is embedded here (cached in data/chunking/) and searched in
+Each variant is embedded with MiniLM, the model 4.4 was measured with
+(cached in data/chunking/), and searched in
 memory with the store's own hybrid search: the same pool, blend, similarity
 floor and keyword rescue, with CompactBM25 for the keyword half and each
 case's recorded 4.3 filter. Only the cutting differs between the variants, so
@@ -79,15 +80,18 @@ def build(snapshot: dict) -> dict[str, list]:
     return out
 
 
-def vectors(name: str, chunks: list) -> np.ndarray:
+def vectors(name: str, chunks: list, model: str = config.MINILM) -> np.ndarray:
+    """A variant's passage vectors, cached. MiniLM by default: 4.4 was measured
+    with it, and its files keep their pre-4.6 names; another model's carry its name."""
     texts = [c.text for c in chunks]
     key = hashlib.sha256("\n\x00".join(texts).encode("utf-8")).hexdigest()[:16]
-    path = config.DATA_DIR / "chunking" / f"{name}-{key}.npy"
+    tag = "" if model == config.MINILM else model.split("/")[-1] + "-"
+    path = config.DATA_DIR / "chunking" / f"{name}-{tag}{key}.npy"
     if path.exists():
         return np.load(path)
-    print(f"embedding {len(texts)} {name} passages", flush=True)
+    print(f"embedding {len(texts)} {name} passages with {model}", flush=True)
     started = time.monotonic()
-    v = np.concatenate([embedder.embed(texts[i:i + 2048]) for i in range(0, len(texts), 2048)])
+    v = np.concatenate([embedder.embed(texts[i:i + 2048], model=model) for i in range(0, len(texts), 2048)])
     print(f"  in {time.monotonic() - started:.0f}s", flush=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     np.save(path, v)
@@ -97,8 +101,9 @@ def vectors(name: str, chunks: list) -> np.ndarray:
 class Index:
     """One variant's passages, searched like PgVectorStore.search."""
 
-    def __init__(self, chunks: list, vecs: np.ndarray):
-        self.chunks, self.vecs = chunks, vecs
+    def __init__(self, chunks: list, vecs: np.ndarray, floor: float = config.MINILM_MIN_SIMILARITY):
+        # The floor is on the vectors' scale; 4.4's are MiniLM's.
+        self.chunks, self.vecs, self.floor = chunks, vecs, floor
         self.accession = np.array([c.accession for c in chunks])
         self.bm25 = CompactBM25(c.text for c in chunks)
 
@@ -110,7 +115,7 @@ class Index:
         order = np.lexsort((rows, -cosine))[:pool_size(min(k, len(rows)), len(rows), True)]
         ids, cosine = rows[order], cosine[order]
         cosine, ids, lexical, _ = blend(cosine, ids, self.bm25.scores(query)[ids])
-        related = cosine >= config.MIN_SIMILARITY
+        related = cosine >= self.floor
         if lexical is not None:
             related |= lexical >= config.KEYWORD_RESCUE
         return [int(i) for i in ids[related][:k]]
@@ -161,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
                 per[name][case.id] = dict.fromkeys(NAMES, 0.0)
             continue
         query, scope = r["search_query"], r.get("filter")
-        qvec = embedder.embed([query])[0]
+        qvec = embedder.embed([query], model=config.MINILM)[0]
         for name in ("recursive", "section"):
             idx = indexes[name]
             per[name][case.id] = score(case, ranges(idx.chunks, idx.search(query, qvec, config.TOP_K, scope)),

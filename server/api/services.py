@@ -25,7 +25,7 @@ import psycopg
 
 from backend.providers.base import Provider
 from db.keyword import KeywordIndex, LakebaseKeyword, fingerprint
-from db.store import Filters, PgVectorStore
+from db.store import Filters, PgVectorStore, check_embed_model
 from utils import config, logs
 
 log = logs.get(__name__)
@@ -61,6 +61,8 @@ class Services:
         pool = ConnectionPool(connection.url(connection.LIVE), min_size=0, max_size=4, max_idle=60,
                               kwargs={"connect_timeout": 15}, configure=configure, open=True)
         services = cls(pool.connection, get_provider(), close=pool.close)
+        with services.connect() as conn:
+            check_embed_model(conn)
         if config.KEYWORD_ENGINE == "bm25":
             with services.connect() as conn:
                 services.keyword_index(conn)

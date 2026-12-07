@@ -31,7 +31,7 @@ from backend.llm import get_provider
 from backend.query_processor import answer_now, process
 from db.keyword import KeywordIndex, LakebaseKeyword
 from db.keyword import fingerprint as keyword_fingerprint
-from db.store import Filters, PgVectorStore, where
+from db.store import Filters, PgVectorStore, check_embed_model, where
 from evaluation import golden
 from evaluation import snapshot as snap
 import schemas
@@ -99,6 +99,9 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         "keyword_weight": config.KEYWORD_WEIGHT,
         **fusion_settings(),
     }
+    if config.EMBED_MODEL != config.MINILM:
+        # Only for another model than MiniLM, so the answer sets before 4.6 keep their fingerprints.
+        settings["embed_model"] = config.EMBED_MODEL
     if config.ANSWER_HOST:
         # Only when forced, so the fingerprints of Groq-first answer sets stay as they were.
         settings["answer_host"] = config.ANSWER_HOST
@@ -183,6 +186,7 @@ def open_store(snapshot: dict | None = None, keyword: str | None = None) -> Iter
         raise ValueError(f"keyword engine is one of {KEYWORD_ENGINES}, not {keyword!r}")
     with connection.connect() as conn:
         conn.autocommit = True
+        check_embed_model(conn)
         scope = Filters.snapshot(snapshot)
         engine = (LakebaseKeyword.for_snapshot(conn, snapshot) if keyword == "lakebase"
                   else KeywordIndex.cached(conn, scope)[0])

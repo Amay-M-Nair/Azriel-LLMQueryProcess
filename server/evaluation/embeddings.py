@@ -20,10 +20,10 @@ keyword rescue, CompactBM25 for the keyword half, and each case's recorded
 repeats 4.4's recursive row exactly. No language model is called. Passage
 vectors are cached in data/embeddings/ (minilm's in data/chunking/, 4.4's).
 
-The similarity floor (0.12) was set on MiniLM's scale. bge's cosines sit much
-higher, so there the floor removes almost nothing; each row reports how often
-it cut a top-10 short, and the cosines it saw, so the floor can be reset for
-a winner.
+Every row is searched with MiniLM's similarity floor (0.12), as measured.
+bge's cosines sit much higher, so there the floor removes almost nothing; each
+row reports how often it cut a top-10 short, and the cosines it saw. The
+winner's own floor (0.46) was set from those afterwards (NEO.md, 4.6).
 
 Writes evaluation/results/embeddings_<row>.json, four retrieval-only Results
 rows, with paired differences against minilm.
@@ -47,7 +47,7 @@ from evaluation.evaluate import RESULTS_DIR, by_type, commit, with_ci
 from utils import config, logs
 
 NAMES = chunking.NAMES
-BGE = "BAAI/bge-small-en-v1.5"
+BGE = config.BGE_SMALL
 # From bge's model card: "Represent this sentence for searching relevant passages: ".
 BGE_INSTRUCTION = "Represent this sentence for searching relevant passages: "
 ROWS = {"minilm": ("Embeddings: MiniLM (retrieval only)", 18),
@@ -55,25 +55,16 @@ ROWS = {"minilm": ("Embeddings: MiniLM (retrieval only)", 18),
         "bge_query": ("Embeddings: bge-small + query instruction (retrieval only)", 20),
         "minilm_int8": ("Embeddings: MiniLM int8 (retrieval only)", 21)}
 # The owner's pick (4.6's "a winner"): one of ROWS, or None until chosen.
-WINNER: str | None = None
-MODELS = {"minilm": config.EMBED_MODEL, "bge": BGE, "bge_query": BGE,
-          "minilm_int8": f"{config.EMBED_MODEL} (int8 ONNX)"}
+WINNER: str | None = "bge"
+MODELS = {"minilm": config.MINILM, "bge": BGE, "bge_query": BGE,
+          "minilm_int8": f"{config.MINILM} (int8 ONNX)"}
 
 
 def bge_model():
-    """bge-small built from its parts: the transformer, CLS pooling, unit length.
+    """bge-small as the embedder builds it: CLS-pooled, 512 tokens (see ingestion.embedder)."""
+    from ingestion import embedder
 
-    These are the modules bge's own sentence-transformers config names. The
-    copy in the local cache holds only the transformer's files, and without
-    the pooling config sentence-transformers would mean-pool it, which is not
-    the model bge was trained to be.
-    """
-    from sentence_transformers import SentenceTransformer, models
-
-    body = models.Transformer(BGE, max_seq_length=512, model_kwargs={"local_files_only": True},
-                              processor_kwargs={"local_files_only": True})
-    pool = models.Pooling(body.get_embedding_dimension(), pooling_mode="cls")
-    return SentenceTransformer(modules=[body, pool, models.Normalize()], device="cpu")
+    return embedder.get_model(BGE)
 
 
 class Int8:
@@ -129,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
                 "bge": passage_vectors("bge-small", bge, texts),
                 "minilm_int8": passage_vectors("minilm-int8", int8, texts)}
     passages["bge_query"] = passages["bge"]
-    asked = {"minilm": embedder.embed(queries),
+    asked = {"minilm": embedder.embed(queries, model=config.MINILM),
              "bge": np.asarray(bge.encode(queries, batch_size=32), np.float32),
              "bge_query": np.asarray(bge.encode([BGE_INSTRUCTION + q for q in queries], batch_size=32), np.float32),
              "minilm_int8": int8.encode(queries)}
@@ -139,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
         model = {"bge": bge, "minilm_int8": int8}.get(name)
         started = time.monotonic()
         for q in queries:
-            embedder.embed([q]) if model is None else model.encode([q])
+            embedder.embed([q], model=config.MINILM) if model is None else model.encode([q])
         seconds[name] = (time.monotonic() - started) / len(queries)
     seconds["bge_query"] = seconds["bge"]
 
@@ -181,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
             "answers": args.answers, "model": MODELS[name], "query_instruction": name == "bge_query",
             "passages": len(chunks), "questions": {"answerable": len(ids), "searched": len(searched)},
             "query_embed_seconds": seconds[name],
-            "floor": {"min_similarity": config.MIN_SIMILARITY, "top10_cut_short": seen[name]["short"],
+            "floor": {"min_similarity": indexes[name].floor, "top10_cut_short": seen[name]["short"],
                       "median_top1_cosine": float(np.median(seen[name]["top1"])),
                       "median_tenth_cosine": float(np.median(seen[name]["tenth"]))},
             "metrics": {("mrr" if m == "reciprocal_rank" else m): with_ci([per[name][i][m] for i in ids]) for m in NAMES},

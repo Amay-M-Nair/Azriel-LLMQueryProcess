@@ -253,6 +253,24 @@ def pool_size(k: int, total: int, hybrid: bool) -> int:
     return k
 
 
+class WrongEmbedModel(RuntimeError):
+    """Stored vectors come from another model than the one questions are embedded with."""
+
+
+def check_embed_model(conn: psycopg.Connection) -> None:
+    """Refuse a database whose vectors are not all from config.EMBED_MODEL (4.6).
+
+    Vectors from two models live in different spaces: a search across them
+    runs, returns k chunks and ranks nonsense, with no error anywhere.
+    """
+    others = conn.execute("SELECT embed_model, count(*) FROM filings WHERE embed_model <> %s GROUP BY 1",
+                          (config.EMBED_MODEL,)).fetchall()
+    if others:
+        found = ", ".join(f"{n} filings from {m}" for m, n in others)
+        raise WrongEmbedModel(f"questions are embedded with {config.EMBED_MODEL}, but the database holds {found}:"
+                              " run  python -m db.ingest --reembed  (from server/)")
+
+
 def blend(cosine: np.ndarray, ids: np.ndarray, raw: np.ndarray):
     """The FAISS store's hybrid blend, unchanged: both signals on a 0-1 scale,
     weighted, and the pool re-ordered by the result.
