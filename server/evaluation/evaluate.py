@@ -282,8 +282,11 @@ def main(argv: list[str]) -> int:
                         help="the keyword half of hybrid search (NEO, 2.6)")
     parser.add_argument("--fusion", choices=("blend", "rrf"), default=config.HYBRID_FUSION,
                         help="how hybrid search fuses its halves (4.5); the answer fingerprint records it")
+    parser.add_argument("--answer-host", choices=("bedrock",),
+                        help="answer every gpt-oss-120b call on Bedrock, not Groq first (4.5)")
     args = parser.parse_args(argv)
     config.HYBRID_FUSION = args.fusion
+    config.ANSWER_HOST = args.answer_host
     logs.setup()
     snapshot = snap.load()
     with answers.open_store(snapshot, args.keyword) as store:

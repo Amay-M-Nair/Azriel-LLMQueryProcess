@@ -159,6 +159,11 @@ BEDROCK_TIMEOUT = 180.0          # seconds; a high-effort answer thinks for a wh
 # so a run stays on Groq until the daily cap and only the rest goes to Bedrock.
 BEDROCK_AFTER_WAIT = 0.0
 GROQ_SHORT_WAITS = 3             # short waits on one call before it goes to Bedrock
+# None: Groq first, Bedrock as the fallback (above). "bedrock": a model with a
+# Bedrock twin is asked on Bedrock alone, so a comparison of two runs is not
+# blurred by which host wrote which answers (NEO, 4.5). Set by
+# `evaluation.evaluate --answer-host bedrock`; the answer fingerprint records it.
+ANSWER_HOST: str | None = None
 
 OLLAMA_MODEL = "llama3.2:3b"     # fits comfortably in 4 GB of VRAM
 

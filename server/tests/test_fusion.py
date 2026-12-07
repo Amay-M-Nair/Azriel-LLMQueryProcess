@@ -117,3 +117,20 @@ def test_the_hybrid_row_is_filled():
         pytest.skip('run  python -m evaluation.evaluate --name "Hybrid (RRF)" --out hybrid_rrf --order 15 --fusion rrf')
     result = json.loads(full.read_text(encoding="utf-8"))
     assert result["metrics"]["recall_at_5"]["n"] == 89 and "faithfulness" in result["metrics"]
+
+
+def test_answers_can_be_held_to_bedrock(monkeypatch):
+    """The two 4.5 reruns answer on one host, so only the fusion differs."""
+    from backend.providers import groq_provider
+    from backend.providers.base import ProviderError
+    from backend.providers.groq_provider import GroqProvider
+
+    monkeypatch.setattr(config, "ANSWER_HOST", "bedrock")
+    monkeypatch.setenv(groq_provider.BEDROCK_ENV_VAR, "k")
+    assert GroqProvider().candidates() == [("bedrock", "openai.gpt-oss-120b")]
+    cheap = GroqProvider().for_stage("classify").candidates()
+    assert cheap[0] == ("groq", config.GROQ_CHEAP_MODEL), "a model with no twin stays on Groq"
+    monkeypatch.delenv(groq_provider.BEDROCK_ENV_VAR)
+    with pytest.raises(ProviderError, match="not set"):
+        GroqProvider().candidates()
+

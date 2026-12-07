@@ -140,8 +140,12 @@ class GroqProvider(Provider):
         """(host, model) in the order tried, without duplicates: this model on
         Groq; the same model on Bedrock, when it has a twin and a Bedrock key is
         set (NEO D10); then the Groq fallbacks."""
-        found = [(GROQ, self.model)]
         twin = config.BEDROCK_TWINS.get(self.model)
+        if twin and config.ANSWER_HOST == BEDROCK:
+            if not os.environ.get(BEDROCK_ENV_VAR):
+                raise ProviderError(f"ANSWER_HOST is Bedrock but {BEDROCK_ENV_VAR} is not set")
+            return [(BEDROCK, twin)]
+        found = [(GROQ, self.model)]
         if twin and os.environ.get(BEDROCK_ENV_VAR):
             found.append((BEDROCK, twin))
         found += [(GROQ, model) for model in config.GROQ_FALLBACK_MODELS]

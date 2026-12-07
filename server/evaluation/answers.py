@@ -99,6 +99,9 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         "keyword_weight": config.KEYWORD_WEIGHT,
         **fusion_settings(),
     }
+    if config.ANSWER_HOST:
+        # Only when forced, so the fingerprints of Groq-first answer sets stay as they were.
+        settings["answer_host"] = config.ANSWER_HOST
     blob = json.dumps(settings, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
 
