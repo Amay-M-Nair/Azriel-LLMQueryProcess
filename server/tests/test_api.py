@@ -31,7 +31,11 @@ ANSWER = {"claims": [{"text": "Total net sales were $478.8 billion.", "citations
                      {"text": "Services grew.", "citations": [1, 2]}],
           "declined": False, "decline_reason": None}
 ANSWER_TEXT = "Total net sales were $478.8 billion. [1] Services grew. [1, 2]"
-FACETS = {"periods": [{"ticker": "AAPL", "fiscal_year": 2025, "fiscal_period": "FY"}], "metric": "total net sales"}
+# Both companies, so the facet filter (4.3) searches both made-up filings and the
+# answer's two citations have two excerpts to point at. (Until 4.5 the whole
+# index was sent, being under 4,000 words, and the filter was never reached.)
+FACETS = {"periods": [{"ticker": "AAPL", "fiscal_year": 2025, "fiscal_period": "FY"},
+                      {"ticker": "MSFT", "fiscal_year": 2025, "fiscal_period": "FY"}], "metric": "total net sales"}
 
 
 def fake_embed(texts, **_):

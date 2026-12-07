@@ -11,9 +11,15 @@ it equals the cosine similarity, without the division `<=>` would add. Ties are
 broken by row id, which is ingest order: the order FAISS holds the chunks in.
 
 The keyword half of hybrid search is a `KeywordIndex` (db/keyword.py), BM25
-over the same chunks, kept in memory and loaded from Postgres at startup. The blend is
-the FAISS store's, line for line; `tests/test_db_store.py` runs both stores
-over the same chunks and checks they return the same thing.
+over the same chunks, kept in memory and loaded from Postgres at startup, or
+lakebase_text inside Postgres (NEO D4). The two signals are fused one of two
+ways (`config.HYBRID_FUSION`):
+- "blend", the FAISS store's weighted blend, line for line;
+  `tests/test_db_store.py` runs both stores over the same chunks and checks
+  they return the same thing.
+- "rrf", reciprocal rank fusion (ROADMAP 4.5): each chunk scores
+  1/(K + its rank by meaning) + 1/(K + its rank by keywords), so only the
+  order of each list counts, never the size of its scores.
 
 Two kinds of filter:
 - `scope`, fixed for the store's lifetime, limits everything it reports. The
@@ -100,9 +106,13 @@ def where(*filters: Filters | None) -> tuple[str, list]:
 
 class PgVectorStore:
     def __init__(self, conn: psycopg.Connection, scope: Filters | None = None,
-                 keyword: KeywordIndex | None = None, kinds: Sequence[str] | None = None):
+                 keyword: KeywordIndex | None = None, kinds: Sequence[str] | None = None,
+                 fusion: str | None = None):
         """`conn` must have pgvector's types registered (`db.connection.connect`
         does that). Without `keyword`, search ranks by meaning alone.
+
+        `fusion` ("blend" or "rrf") is how the two halves of a hybrid search
+        combine; by default `config.HYBRID_FUSION`, read at each search.
 
         The store holds only chunks of `kinds` (default `config.SEARCH_KINDS`),
         unless `scope` names kinds itself: from 4.2 Neon also holds table
@@ -113,6 +123,9 @@ class PgVectorStore:
             scope = replace(scope, kinds=tuple(config.SEARCH_KINDS if kinds is None else kinds))
         self.scope = scope
         self.keyword = keyword
+        if fusion is not None and fusion not in FUSIONS:
+            raise ValueError(f"fusion must be one of {sorted(FUSIONS)}, not {fusion!r}")
+        self.fusion = fusion
         self._counts: dict[Filters, int] = {}
         self._filings: list[tuple] | None = None
 
@@ -198,7 +211,8 @@ class PgVectorStore:
 
         lexical = None
         if hybrid:
-            cosine, ids, lexical, _ranking = blend(cosine, ids, self.keyword.scores(query, ids))
+            fuse = FUSIONS[self.fusion or config.HYBRID_FUSION]
+            cosine, ids, lexical, _ranking = fuse(cosine, ids, self.keyword.scores(query, ids))
 
         if min_similarity is not None:
             related = cosine >= min_similarity
@@ -255,6 +269,35 @@ def blend(cosine: np.ndarray, ids: np.ndarray, raw: np.ndarray):
     ranking = (1 - config.KEYWORD_WEIGHT) * dense + config.KEYWORD_WEIGHT * lexical
     order = np.argsort(-ranking)
     return cosine[order], ids[order], lexical[order], ranking[order]
+
+
+def rrf(cosine: np.ndarray, ids: np.ndarray, raw: np.ndarray):
+    """Reciprocal rank fusion (Cormack, Clarke and Buettcher, 2009) over the
+    same pool `blend` re-orders (ROADMAP 4.5).
+
+    The pool arrives best first by meaning, so a chunk's rank by meaning is
+    its place in it (ties already broken by id). Its rank by keywords is its
+    place among the chunks with a keyword match; a chunk with none gets no
+    keyword term. Each chunk scores 1/(K + rank) summed over the two lists,
+    K = `config.RRF_K`. Ties keep the order by meaning.
+
+    Returns what `blend` returns, so the similarity floor and its keyword
+    rescue (`lexical`, the keyword score over the pool's best) work unchanged.
+    """
+    if raw.max() <= 0:
+        return cosine, ids, None, None
+    n = len(ids)
+    place = np.arange(n)
+    by_keyword = np.lexsort((place, -raw))
+    keyword_rank = np.empty(n, dtype=np.int64)
+    keyword_rank[by_keyword] = place + 1
+    k = config.RRF_K
+    fused = 1.0 / (k + place + 1) + np.where(raw > 0, 1.0 / (k + keyword_rank), 0.0)
+    order = np.lexsort((place, -fused))
+    return cosine[order], ids[order], (raw / raw.max())[order], fused[order]
+
+
+FUSIONS = {"blend": blend, "rrf": rrf}
 
 
 def to_chunk(row) -> Chunk:

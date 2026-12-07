@@ -85,7 +85,10 @@ def store():
         Chunk("Employees accrue 25 days of paid annual leave each year.",
               "leave.pdf", 1, "leave_page1_chunk0", 0, 9),
     ]
-    return TinyStore(chunks, np.eye(len(chunks), 384, dtype="float32"))
+    # Real embeddings: retrieval always searches now (the whole-index shortcut
+    # went in 4.5), so the refund question must clear the similarity floor.
+    from ingestion import embedder
+    return TinyStore(chunks, embedder.embed([c.text for c in chunks]))
 
 
 # --- Routing, end to end ---------------------------------------------------

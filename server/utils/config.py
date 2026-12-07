@@ -37,14 +37,17 @@ MIN_SIMILARITY = 0.12
 # Lower it to rescue more, raise it towards 1.0 to rescue only exact hits.
 KEYWORD_RESCUE = 0.6
 
-# If the whole index is smaller than this, skip retrieval and send everything.
-# A short document does not need compressing, and retrieving over one can only
-# lose information. Raise it if your model has a large context window.
-FULL_CONTEXT_WORDS = 4000
+# How the meaning and keyword halves of hybrid search combine (ROADMAP 4.5):
+#   "rrf"    reciprocal rank fusion: each chunk scores 1/(RRF_K + rank) in each
+#            list, so only the order counts, never how the scores are scaled.
+#   "blend"  the weighted blend of 0-1 scaled scores the baseline used,
+#            KEYWORD_WEIGHT keyword to the rest meaning.
+HYBRID_FUSION = "blend"
+RRF_K = 60                 # the constant from Cormack et al. (2009), the usual default
 
-# How much keyword (BM25) matching counts against vector similarity when
-# ranking. 0.0 = pure meaning, 1.0 = pure keyword. Keywords matter for lookups
-# like a name or an error code; meaning matters for everything else.
+# The blend's weight on keyword (BM25) matching: 0.0 = pure meaning, 1.0 =
+# pure keyword. Keywords matter for lookups like a name or a figure's label;
+# meaning matters for everything else.
 KEYWORD_WEIGHT = 0.35
 
 # Which engine scores the keyword half (NEO, 2.6, owner 2026-11-29):

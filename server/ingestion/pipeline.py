@@ -23,10 +23,9 @@ def retrieve(
     (`backend.query_processor.Store`): `db.store.PgVectorStore` in the service
     and the evaluation.
 
-    When the whole index is small enough to fit in a prompt, retrieval is
-    skipped entirely and everything is returned. Retrieval exists to compress
-    a corpus that cannot fit in the context window; running it over a two-page
-    document only creates a chance to drop the answer.
+    Always a top-k search. The old app's shortcut, sending the whole index
+    when it held under 4,000 words (`FULL_CONTEXT_WORDS`), went in 4.5: an
+    index of SEC filings is never that small.
     """
     k = config.TOP_K if k is None else k
     min_similarity = (
@@ -37,11 +36,6 @@ def retrieve(
         return []
 
     query_vector = embedder.embed([question])[0]
-
-    if store.total_words <= config.FULL_CONTEXT_WORDS:
-        # Small enough to send whole - rank for readable citation order only.
-        return store.search(query_vector, len(store), query=question)
-
     if filters is not None:                  # 4.3: only the filings the question asks about
         return store.search(query_vector, k, query=question, min_similarity=min_similarity, filters=filters)
     return store.search(query_vector, k, query=question, min_similarity=min_similarity)

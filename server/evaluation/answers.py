@@ -53,6 +53,18 @@ from utils import config, prompts
 RECORD_VERSION = 6
 
 
+def fusion_settings() -> dict:
+    """How hybrid search fuses its two halves (4.5), for the fingerprint.
+
+    The blend is described as every answer set before 4.5 described it, with
+    the retired full-context limit (it never fired on the snapshot), so those
+    fingerprints, and their cached answers, stay valid.
+    """
+    if config.HYBRID_FUSION == "blend":
+        return {"full_context_words": 4000}
+    return {"fusion": {"method": config.HYBRID_FUSION, "k": config.RRF_K}}
+
+
 def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
     """A short hash of everything that decides what an answer will be.
 
@@ -85,7 +97,7 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         "facet_filters": config.FACET_FILTERS,
         "min_similarity": config.MIN_SIMILARITY,
         "keyword_weight": config.KEYWORD_WEIGHT,
-        "full_context_words": config.FULL_CONTEXT_WORDS,
+        **fusion_settings(),
     }
     blob = json.dumps(settings, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]

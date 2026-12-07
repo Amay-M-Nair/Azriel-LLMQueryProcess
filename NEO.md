@@ -186,6 +186,37 @@ Last checked against ROADMAP.md: 2026-12-03.
 
 ## Decisions within the roadmap
 
+### 4.5 — RRF fusion (2026-12-07, built; the choice is the owner's)
+- **Where:** `db/store.py`. `rrf()` sits beside `blend()`, and `config.HYBRID_FUSION` picks one (`"blend"` or `"rrf"`). `PgVectorStore(fusion=...)` can override it for one store, which is how both are measured side by side.
+- **How RRF works here:**
+  - It fuses the same candidate pool the blend re-orders. A chunk's rank by meaning is its place in the pool; its rank by keywords is its place among the chunks with a keyword match. Each chunk scores 1/(60 + rank) in each list (`config.RRF_K = 60`, the usual constant from Cormack et al., 2009). A chunk with no keyword match gets no keyword term. Ties keep the order by meaning.
+  - Only the order changes. The score returned is still the cosine, and the similarity floor and its keyword rescue work as before.
+  - With a 4.3 filter (91% of golden questions), the pool is every chunk of the filtered filings, so both lists cover them all. Unfiltered (31,381 chunks, over `HYBRID_EXACT_LIMIT`), the pool is the 50 nearest by meaning, as for the blend. Only the fusion differs between the two rows.
+- **`FULL_CONTEXT_WORDS` is gone** (ROADMAP 4.5). This was the old app's shortcut: an index under 4,000 words was sent whole. It never fired on the snapshot. `retrieve()` now always runs a top-k search with the floor. The 4.3 note above ("still decides 'small enough to send whole'") no longer applies.
+  - Two tests relied on the shortcut, because their made-up indexes were tiny. The pipeline test's two-chunk store now has real embeddings. The API test's stand-in facets now name both made-up companies, so the 4.3 filter searches both filings.
+- **The fingerprint:** with `"blend"`, answer records are described exactly as before 4.5 (the retired limit is kept in the description), so the cached answers stay valid. With `"rrf"`, the fingerprint names the fusion, which starts a new answer set.
+- **Measured, retrieval only** (`python -m evaluation.retrieval_only rrf --answers 61a247df783e`, `results/hybrid_rrf_retrieval.json`, no model calls): the 89 answerable cases, each searched with its cached query and 4.3 filter, blend vs RRF, keyword half on lakebase_text:
+
+  | | Blend | RRF | Paired difference [95% CI] |
+  |---|---|---|---|
+  | Recall@5 | 0.408 | 0.377 | −0.031 [−0.104, +0.042] |
+  | Recall@10 | 0.525 | 0.514 | −0.011 [−0.034, 0.000] |
+  | MRR | 0.265 | 0.280 | +0.015 [−0.025, +0.055] |
+  | nDCG@10 | 0.306 | 0.310 | +0.004 [−0.027, +0.032] |
+
+  - The blend reproduced the cached answers' passages exactly (0 of 89 differ), so the "before" column is the 4.3 pipeline.
+  - **A tie by the 2.6 rule:** every interval includes 0. Recall@5, what the answer model sees, points down.
+  - RRF changed the top 5 on 92% of questions, but the evidence moved on few: recall@5 5 better and 8 worse; MRR 12 better and 12 worse; recall@10 1 worse.
+  - **By type, recall@5:** table lookups 0.30 → 0.39 and summaries 0.23 → 0.25 gain. Cross-period 0.37 → 0.23, definitions 0.30 → 0.20 and text lookups 0.75 → 0.65 lose. Follow-ups are unchanged at 0.33.
+  - **Why:** RRF lifts a strong keyword match that ranks low by meaning (a table row naming the figure), and it pays no attention to how far apart the scores are. Where meaning was clearly ahead, the blend kept it ahead and RRF does not.
+- **Status:** `HYBRID_FUSION` stays `"blend"` until the owner chooses. ROADMAP 4.5 says RRF "replaces the weighted blend", but the free comparison does not show it doing better. 4.5's *done when* ("the hybrid row is filled") needs the full run, `results/hybrid_rrf.json`, with answers and the judge. It costs about 250K gpt-oss-120b tokens (more than Groq's daily 200K, so Bedrock answers the rest, D10) and about 760 judge calls (about $0.80):
+
+      python -m evaluation.evaluate --name "Hybrid (RRF)" --out hybrid_rrf --order 15
+
+  run from `server/` with `HYBRID_FUSION = "rrf"`.
+- **Tests:** `tests/test_fusion.py` (marked 4.5) covers RRF worked by hand, that only the order of each list counts, a case where RRF and the blend disagree, ties, the store's switch, the removed shortcut, and the fingerprint. Its last check skips until `hybrid_rrf.json` exists.
+- **The Results go stale on commit:** `ingestion/pipeline.py` changed. With the blend kept, a rerun of the 4.3 configuration reads every answer and grade from the caches (0 model calls) and clears the check, as 4.1's rerun did.
+
 ### 4.4 — Chunking comparison (2026-12-05)
 - **Where:** `server/evaluation/chunking.py` (`python -m evaluation.chunking --answers 61a247df783e`). `chunker.chunk_sections` is the section-aware splitter.
 - **The three variants:**

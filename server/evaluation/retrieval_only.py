@@ -2,19 +2,21 @@
 
     python -m evaluation.retrieval_only tables     (4.2: + table chunks)
     python -m evaluation.retrieval_only filters    (4.3: + the facets' filters)
+    python -m evaluation.retrieval_only rrf        (4.5: RRF in place of the blend)
     ... --answers 2bd778d97b6f                     (which cached answer set to read)
 
 Every answerable golden case is searched again with the exact query its
 cached answer searched with (the record's `search_query`), once as search runs
 today and once with the change, and both are scored against the golden spans
 as the evaluation scores retrieval. No model is called: the filters variant
-reads the facets the cached answer recorded.
+reads the facets the cached answer recorded. The rrf variant searches both
+ways within the filter each cached answer recorded (4.3), as the pipeline does.
 
 Recall@5 comes from a top-5 search (what the answer model would be given), the
 rest from a top-10 search, as in `evaluation.evaluate`. As a check, the
 unchanged search's top 5 must equal the passages the cached answers were given.
 
-Writes evaluation/results/{table_chunks,facet_filters_retrieval}.json, a
+Writes evaluation/results/{table_chunks,facet_filters_retrieval,hybrid_rrf_retrieval}.json, a
 retrieval-only Results row with its paired differences, overall and by type.
 """
 
@@ -42,6 +44,7 @@ NAMES = ["recall_at_5", "recall_at_10", "reciprocal_rank", "ndcg_at_10"]
 VARIANTS = {  # name: (Results row, results file, order)
     "tables": ("Text + table chunks (retrieval only)", "table_chunks", 7),
     "filters": ("Metadata filters (retrieval only)", "facet_filters_retrieval", 9),
+    "rrf": ("Hybrid: RRF (retrieval only)", "hybrid_rrf_retrieval", 14),
 }
 
 
@@ -74,12 +77,15 @@ def main(argv: list[str] | None = None) -> int:
     with connection.connect() as conn:
         conn.autocommit = True
         scope = Filters.snapshot(snapshot)
-        text = PgVectorStore(conn, scope=scope, keyword=LakebaseKeyword.for_snapshot(conn, snapshot, kinds=("text",)),
-                             kinds=("text",))
+        keyword = LakebaseKeyword.for_snapshot(conn, snapshot, kinds=("text",))
+        fusion = "blend" if args.variant == "rrf" else None
+        text = PgVectorStore(conn, scope=scope, keyword=keyword, kinds=("text",), fusion=fusion)
         if args.variant == "tables":
             both = ("text", "table")
             changed = PgVectorStore(conn, scope=scope, kinds=both,
                                     keyword=LakebaseKeyword.for_snapshot(conn, snapshot, kinds=both))
+        elif args.variant == "rrf":
+            changed = PgVectorStore(conn, scope=scope, keyword=keyword, kinds=("text",), fusion="rrf")
         else:
             changed = text
         answer_dir = config.ANSWER_CACHE_DIR / (args.answers or answers.fingerprint(text, snapshot))
@@ -97,16 +103,22 @@ def main(argv: list[str] | None = None) -> int:
                 per["before"][case.id] = per["after"][case.id] = dict.fromkeys(NAMES, 0.0)
                 continue
             query = record["search_query"]
-            f = None
+            f = before = None
             if args.variant == "filters" and record.get("facets"):
                 f = filters_for(QueryFacets.model_validate(record["facets"]), changed).filters
-            b5, b10 = search(text, query, config.TOP_K), search(text, query, 10)
+            if args.variant == "rrf" and record.get("filter"):
+                f = before = Filters(accessions=tuple(record["filter"]))
+            b5, b10 = search(text, query, config.TOP_K, before), search(text, query, 10, before)
             a5, a10 = search(changed, query, config.TOP_K, f), search(changed, query, 10, f)
             seen = [(c["accession"], c["start_char"], c["end_char"]) for c in record["contexts"]]
             if [(c.accession, c.start_char, c.end_char) for c in b5] != seen:
                 drift.append(case.id)
-            extra.append(sum(c.kind == "table" for c in a5) / max(len(a5), 1) if args.variant == "tables"
-                         else float(f is not None))
+            if args.variant == "tables":
+                extra.append(sum(c.kind == "table" for c in a5) / max(len(a5), 1))
+            elif args.variant == "rrf":
+                extra.append(float([c.chunk_id for c in a5] != [c.chunk_id for c in b5]))
+            else:
+                extra.append(float(f is not None))
             per["before"][case.id] = scores(case, ranges(b5), ranges(b10))
             per["after"][case.id] = scores(case, ranges(a5), ranges(a10))
         print(f"searched in {time.monotonic() - started:.0f}s; today's top 5 differs from the cached answers' "
@@ -131,9 +143,11 @@ def main(argv: list[str] | None = None) -> int:
         "questions": {"answerable": len(ids)},
         "metrics": out_metrics,
         "by_type": {"before": by_type(cases, per["before"], NAMES), "after": by_type(cases, per["after"], NAMES)},
-        "compared_with": "search as it runs today, same queries",
+        "compared_with": ("the weighted blend, same queries and filters" if args.variant == "rrf"
+                          else "search as it runs today, same queries"),
         "paired": paired,
-        # tables: the share of the top 5 that is table chunks; filters: the share of questions filtered
+        # tables: the share of the top 5 that is table chunks; filters: the share of questions filtered;
+        # rrf: the share of questions whose top 5 changed
         "changed_share": float(np.mean(extra)) if extra else 0.0,
         "drift": drift,
         "per_case": per,

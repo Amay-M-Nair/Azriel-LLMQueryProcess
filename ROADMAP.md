@@ -60,6 +60,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Chunking: recursive (retrieval only) | 0.376 [0.279–0.474] | 0.288 [0.213–0.365] | 0.323 [0.251–0.398] |  |  |  |  |  | 2026-12-05 · cb0fd4a · v1 |
 | Chunking: section-aware (retrieval only) | 0.371 [0.274–0.469] | 0.284 [0.209–0.361] | 0.319 [0.248–0.392] |  |  |  |  |  | 2026-12-05 · cb0fd4a · v1 |
 | Chunking: parent-child (retrieval only) | 0.373 [0.278–0.469] | 0.261 [0.192–0.337] | 0.297 [0.228–0.367] |  |  |  |  |  | 2026-12-05 · cb0fd4a · v1 |
+| Hybrid: RRF (retrieval only) | 0.377 [0.279–0.476] | 0.280 [0.203–0.359] | 0.310 [0.239–0.383] |  |  |  |  |  | 2026-12-07 · 356c834 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
