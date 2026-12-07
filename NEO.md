@@ -186,7 +186,7 @@ Last checked against ROADMAP.md: 2026-12-03.
 
 ## Decisions within the roadmap
 
-### 4.5 — RRF fusion (2026-12-07, built; the choice is the owner's)
+### 4.5 — RRF fusion (2026-12-07; done, the default fusion is the owner's choice)
 - **Where:** `db/store.py`. `rrf()` sits beside `blend()`, and `config.HYBRID_FUSION` picks one (`"blend"` or `"rrf"`). `PgVectorStore(fusion=...)` can override it for one store, which is how both are measured side by side.
 - **How RRF works here:**
   - It fuses the same candidate pool the blend re-orders. A chunk's rank by meaning is its place in the pool; its rank by keywords is its place among the chunks with a keyword match. Each chunk scores 1/(60 + rank) in each list (`config.RRF_K = 60`, the usual constant from Cormack et al., 2009). A chunk with no keyword match gets no keyword term. Ties keep the order by meaning.
@@ -209,13 +209,43 @@ Last checked against ROADMAP.md: 2026-12-03.
   - RRF changed the top 5 on 92% of questions, but the evidence moved on few: recall@5 5 better and 8 worse; MRR 12 better and 12 worse; recall@10 1 worse.
   - **By type, recall@5:** table lookups 0.30 → 0.39 and summaries 0.23 → 0.25 gain. Cross-period 0.37 → 0.23, definitions 0.30 → 0.20 and text lookups 0.75 → 0.65 lose. Follow-ups are unchanged at 0.33.
   - **Why:** RRF lifts a strong keyword match that ranks low by meaning (a table row naming the figure), and it pays no attention to how far apart the scores are. Where meaning was clearly ahead, the blend kept it ahead and RRF does not.
-- **Status:** `HYBRID_FUSION` stays `"blend"` until the owner chooses. ROADMAP 4.5 says RRF "replaces the weighted blend", but the free comparison does not show it doing better. 4.5's *done when* ("the hybrid row is filled") needs the full run, `results/hybrid_rrf.json`, with answers and the judge. It costs about 250K gpt-oss-120b tokens (more than Groq's daily 200K, so Bedrock answers the rest, D10) and about 760 judge calls (about $0.80):
+- **The full run** (2026-12-07, run without asking as the owner allows; `results/hybrid_rrf.json`, answers `2b48546b6835`, 495 judge calls, 0 errors):
 
       python -m evaluation.evaluate --name "Hybrid (RRF)" --out hybrid_rrf --order 15 --fusion rrf
 
-  run from `server/` (`--fusion rrf` sets `HYBRID_FUSION` for the run).
-- **Tests:** `tests/test_fusion.py` (marked 4.5) covers RRF worked by hand, that only the order of each list counts, a case where RRF and the blend disagree, ties, the store's switch, the removed shortcut, and the fingerprint. Its last check skips until `hybrid_rrf.json` exists.
-- **The Results go stale on commit:** `ingestion/pipeline.py` changed. With the blend kept, a rerun of the 4.3 configuration reads every answer and grade from the caches (0 model calls) and clears the check, as 4.1's rerun did.
+  - `--fusion` (new) sets `HYBRID_FUSION` for one run, so the code's default stayed the blend.
+  - The first try stopped at question 25: Groq rate-limited the call, then Bedrock said "unavailable" twice. The rerun resumed from the 24 cached answers and finished.
+  - **99 answers came from Groq and 2 from Bedrock.** The 4.3 run it is compared with had 91 from Bedrock (D10).
+  - Paired against *Metadata filters (4.3)*, the blend, on the 89 answerable cases:
+
+  | | Blend (4.3) | RRF | Paired difference [95% CI] |
+  |---|---|---|---|
+  | Recall@5 | 0.408 | 0.377 | −0.031 [−0.110, +0.045] |
+  | Recall@10 | 0.525 | 0.514 | −0.011 [−0.056, +0.022] |
+  | MRR | 0.265 | 0.280 | +0.015 [−0.032, +0.064] |
+  | nDCG@10 | 0.306 | 0.313 | +0.007 [−0.032, +0.047] |
+  | Faithfulness | 0.949 | 0.949 | −0.001 [−0.030, +0.022] |
+  | Answer relevancy | 0.657 | 0.696 | +0.039 [−0.033, +0.111] |
+  | Context precision | 0.393 | 0.420 | +0.027 [−0.024, +0.080] |
+  | Context recall | 0.591 | 0.609 | +0.018 [−0.058, +0.096] |
+  | Answer correctness | 0.497 | 0.516 | +0.019 [−0.026, +0.062] |
+
+  - **A tie on every metric:** every interval includes 0. Retrieval at top 5 points down, and the answer metrics point up.
+  - **The answer metrics are not a clean comparison.** The hosts differ (4.3 was mostly Bedrock, which is asked for JSON in the prompt; this run is mostly Groq in strict mode). So the small answer-side gains may be the host, not the fusion.
+  - **By type** (recall@5 / answer correctness / context recall, blend → RRF):
+    - Table lookups 0.30 → 0.39 / 0.47 → 0.52 / 0.58 → 0.80.
+    - Follow-ups 0.33 → 0.42 / 0.47 → 0.57.
+    - Summaries 0.23 → 0.25 / 0.35 → 0.44.
+    - Cross-period 0.37 → 0.23 / 0.56 → 0.51.
+    - Text lookups 0.75 → 0.60 / 0.55 → 0.51.
+    - Definitions 0.30 → 0.20 / correctness unchanged at 0.56.
+  - 28 declined (32 in 4.3). 0 invalid replies of 222 calls. Facets: company 92%, exact 76%.
+  - $0.00063 a query. p50 15.0 s, p95 24.5 s, against 7.9 s / 14.1 s for 4.3. The extra time is the host, not the fusion: Groq's gpt-oss-120b reasoned about 377 tokens a question here, while Bedrock reports none, and the answers spent Groq's per-minute waits.
+- **4.5 is ticked:** the hybrid row is filled (`tests/test_fusion.py`). The regression check passes.
+- **Which fusion to keep is open, with the owner.** `HYBRID_FUSION` is still `"blend"`. ROADMAP 4.5 says RRF replaces the blend; the numbers neither confirm nor rule that out.
+  - **For RRF:** it has no hand-picked weight (the blend's 0.35 never was tuned). It helps table lookups, the weakest type since 1.8. And 5.1's reranker will re-order the top 20 anyway, so the fused list's recall@10 matters more than its top 5, and recall@10 is level.
+  - **For the blend:** better recall@5 today, and it keeps cross-period and text lookups higher.
+- **Tests:** `tests/test_fusion.py` (marked 4.5) covers RRF worked by hand, that only the order of each list counts, a case where RRF and the blend disagree, ties, the store's switch, the removed shortcut, the fingerprint, and the filled row.
 
 ### 4.4 — Chunking comparison (2026-12-05)
 - **Where:** `server/evaluation/chunking.py` (`python -m evaluation.chunking --answers 61a247df783e`). `chunker.chunk_sections` is the section-aware splitter.

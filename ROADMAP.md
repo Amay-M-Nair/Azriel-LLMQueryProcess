@@ -34,7 +34,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 1 Data and baseline | 9/9 | complete |
 | 2 Database and API | 7/7 | complete |
 | 3 Structured outputs | 3/3 | complete |
-| 4 Parsing and hybrid retrieval | 4/6 | 4.5 RRF fusion |
+| 4 Parsing and hybrid retrieval | 5/6 | 4.6 Embedding comparison |
 | 5 Reranking, expansion, refusal | 0/5 | 5.1 Cross-encoder reranker |
 | 6 Routing and cost | 0/3 | 6.1 Decompose route |
 | 7 Verification | 0/5 | 7.1 Claim decomposition |
@@ -61,6 +61,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Chunking: section-aware (retrieval only) | 0.371 [0.274–0.469] | 0.284 [0.209–0.361] | 0.319 [0.248–0.392] |  |  |  |  |  | 2026-12-05 · cb0fd4a · v1 |
 | Chunking: parent-child (retrieval only) | 0.373 [0.278–0.469] | 0.261 [0.192–0.337] | 0.297 [0.228–0.367] |  |  |  |  |  | 2026-12-05 · cb0fd4a · v1 |
 | Hybrid: RRF (retrieval only) | 0.377 [0.279–0.476] | 0.280 [0.203–0.359] | 0.310 [0.239–0.383] |  |  |  |  |  | 2026-12-07 · 356c834 · v1 |
+| Hybrid (RRF) | 0.377 [0.281–0.476] | 0.280 [0.203–0.360] | 0.313 [0.240–0.387] | 0.949 [0.899–0.988] |  |  | $0.0006 | 24.5s | 2026-12-07 · ce879c8 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -267,7 +268,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 - [x] **4.4 Chunking comparison**
   - Recursive vs section-aware vs parent-child.
   - *Done when:* three rows exist and a winner is chosen.
-- [ ] **4.5 RRF fusion**
+- [x] **4.5 RRF fusion**
   - Replaces the weighted blend (both reported); drop `FULL_CONTEXT_WORDS`.
   - *Done when:* the hybrid row is filled.
 - [ ] **4.6 Embedding comparison**
