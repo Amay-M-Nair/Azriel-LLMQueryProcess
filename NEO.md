@@ -241,9 +241,35 @@ Last checked against ROADMAP.md: 2026-12-03.
     - Definitions 0.30 → 0.20 / correctness unchanged at 0.56.
   - 28 declined (32 in 4.3). 0 invalid replies of 222 calls. Facets: company 92%, exact 76%.
   - $0.00063 a query. p50 15.0 s, p95 24.5 s, against 7.9 s / 14.1 s for 4.3. The extra time is the host, not the fusion: Groq's gpt-oss-120b reasoned about 377 tokens a question here, while Bedrock reports none, and the answers spent Groq's per-minute waits.
+- **Rerun on one host** (owner, 2026-12-07: "run the eval run for both again"). The comparison above mixed hosts, so both fusions were run again with every gpt-oss-120b answer on Bedrock (`--answer-host bedrock`, new; `config.ANSWER_HOST`, recorded in the answer fingerprint only when set). The 20b stages stay on Groq in both runs, and only the fusion differs. Both ran on `1a201f8` with fresh answer sets: `results/hybrid_blend_bedrock.json` (answers `fcfe843b22d0`) and `results/hybrid_rrf_bedrock.json` (`c30a05f963c8`). 101 of 101 answers came from Bedrock in each, 0 invalid replies, 0 judge errors.
+
+  | | Blend | RRF | Paired difference [95% CI] |
+  |---|---|---|---|
+  | Recall@5 | 0.408 | 0.377 | −0.031 [−0.104, +0.042] |
+  | Recall@10 | 0.537 | 0.514 | −0.022 [−0.056, 0.000] |
+  | MRR | 0.272 | 0.285 | +0.014 [−0.026, +0.054] |
+  | nDCG@10 | 0.313 | 0.314 | +0.001 [−0.030, +0.030] |
+  | Faithfulness | 0.935 | 0.948 | +0.012 [−0.036, +0.060] |
+  | Answer relevancy | 0.674 | 0.700 | +0.026 [−0.041, +0.096] |
+  | Context precision | 0.399 | 0.427 | +0.028 [−0.013, +0.070] |
+  | Context recall | 0.598 | 0.609 | +0.010 [−0.061, +0.084] |
+  | Answer correctness | 0.520 | 0.504 | −0.016 [−0.060, +0.027] |
+
+  - **Still a tie on every metric.** Recall@10 is the closest to a difference: its interval touches 0 on the blend's side, with 2 questions worse and none better.
+  - **The answer-side gain in the mixed-host run was the host.** On one host, answer correctness points the other way (−0.016; 21 better, 20 worse).
+  - **By type** (recall@5 / answer correctness / context recall, blend → RRF):
+    - Table lookups 0.30 → 0.39 / 0.49 → 0.51 / 0.58 → 0.80.
+    - Summaries 0.23 → 0.25 / 0.31 → 0.38.
+    - Follow-ups unchanged.
+    - Cross-period 0.37 → 0.23 / 0.53 → 0.50.
+    - Definitions 0.30 → 0.20 / 0.64 → 0.58.
+    - Text lookups 0.70 → 0.60 / 0.57 → 0.50.
+  - Both cost about $0.00074 a query on Bedrock. p50 6.4 / 6.0 s, p95 11.8 / 9.9 s.
+  - The blend's search reran a little differently from the 4.3 row (recall@10 0.537 against 0.525), because the facets and rewrites were read afresh.
 - **4.5 is ticked:** the hybrid row is filled (`tests/test_fusion.py`). The regression check passes.
 - **Which fusion to keep is open, with the owner.** `HYBRID_FUSION` is still `"blend"`. ROADMAP 4.5 says RRF replaces the blend; the numbers neither confirm nor rule that out.
-  - **For RRF:** it has no hand-picked weight (the blend's 0.35 never was tuned). It helps table lookups, the weakest type since 1.8. And 5.1's reranker will re-order the top 20 anyway, so the fused list's recall@10 matters more than its top 5, and recall@10 is level.
+  - **For RRF:** it has no hand-picked weight (the blend's 0.35 never was tuned), and it helps table lookups, the weakest type since 1.8.
+  - **Against it, on one host:** it gains nothing on answers. Recall@10, the part of the list 5.1's reranker will re-order, leans to the blend (−0.022).
   - **For the blend:** better recall@5 today, and it keeps cross-period and text lookups higher.
 - **Tests:** `tests/test_fusion.py` (marked 4.5) covers RRF worked by hand, that only the order of each list counts, a case where RRF and the blend disagree, ties, the store's switch, the removed shortcut, the fingerprint, and the filled row.
 
