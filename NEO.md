@@ -999,18 +999,54 @@ Phases 5–9 of ROADMAP.md read against this file and the code: `af01814`, plus 
 - **R5, the figure check and the multi-hop pass** (`evaluation/figures.py`; P4 built). `figure_recall` is the share of the reference's figures the answer states, allowing for rounding and units (391,035 million = $391.0 billion), ignoring years, days and form names. `multi_hop_pass` is, on the 15 cross-period cases, whether the answer states the **headline figure**: the result of the first step of the case's calculation ("Q4 = full year − nine months = 478,834 − 364,357 = 114,477" → 114,477).
   - Checked by hand on the misses of the 4.6 answers: each one stated a different figure (STELARA's US sales instead of worldwide, Walmart's net sales instead of revenue, Chevron's Q4 as $193 million). The first version took the reference's first figure as the headline, which marked `msft-cloud-growth-fy2026` (a right answer) wrong; the calculation gives the right one.
   - **On the 4.6 answers** (`359a1a3b923c`): multi-hop pass **6 of 15**; figure recall 0.396 over the 79 answerable cases with figures. Six of the nine failures are Q4 questions (declined, or answered with the year's figure instead of the year less nine months): 6.1's subtraction.
-- **R6, answer temperature 0 / 0.3 / 1.0:** `evaluate --answer-temperature` (in the fingerprint through `stage_temperatures`). Runs below.
+- **R6, answer temperature 0 / 0.3 / 1.0:** `evaluate --answer-temperature` (in the fingerprint through `stage_temperatures`). Runs and the decision below: **0 stays.**
 - **R7, the route-labelled set** (`evaluation/route_labels.jsonl`, `python -m evaluation.routing --labelled`, `results/route_labels_check.json`). 30 questions apart from the golden set: 10 retrieval, 5 decompose, 6 direct, 5 calculate, 4 clarify. Until 6.1 adds a decompose route, a decompose question is expected to go to retrieval.
   - **First run (2026-12-08, two passes on gpt-oss-20b): 26 of 30 right.** Retrieval 15 of 15 (decompose included), calculate 5 of 5, direct 5 of 6, clarify 1 of 4.
   - The 3 clarify misses ("hello", "thanks!", gibberish) are searched by design (D5: only an empty question goes to clarify; "left as it is"). 6.3 prices that choice.
   - The direct miss was a Groq parse failure on the classifier call ("output_parse_failed"), which falls back to searching. `dir-10k-vs-10q` and `dir-fcf-meaning` routed differently between the two passes.
   - Tests: `tests/test_route_labels.py`, not marked 6.3.
 - **R15, search-only before any full run:** the working rule for Phase 5. Each variant (reranker, multi-query, HyDE) is compared on retrieval alone first, free, as 4.4–4.6 were; only a winner gets a full run with answers and the judge.
-- **R4, critical failure cases only:** below, after the R6 runs.
+- **R4, critical failure cases only:** below, from the temperature-0 run.
 - **Code cleaned at the same time:** `langchain-huggingface` dropped from `requirements.txt` and uninstalled (nothing imports it since 4.6; item 7 of the 4.6 deployment plan; `pip check` clean), the unused `config.USE_REFUSAL_FALLBACKS` removed, and stale comments fixed (the answer's temperature in `evaluation/answers.py`, "uploaded documents" in the chunker). Ruff was already clean. `data/uploads/` (the old app's uploaded PDFs) is not code and not in git; it is left for the owner.
 
+### R6 — Answer temperature 0, 0.3 and 1.0 (2026-12-08)
+Three full runs on `9352676`, everything else as the 4.6 row (bge-small, Bedrock answers, DeepSeek judge); only the answer stage's temperature changes. Results rows 23–25 (`results/temp_00.json`, `temp_03.json`, `temp_10.json`; answers `bc85d5976596`, `439724de8cb5`, `6dfa4f2ff15f`). Retrieval is identical in all three (recall@5 0.373, @10 0.551, **@20 0.644**, nDCG@10 0.340), so only the answer columns can move.
+
+| Answer temperature | Faithfulness | Relevancy | Correctness | Figure recall | Multi-hop pass | Unanswerable declined | Answerable wrongly declined | p50 / p95 |
+|---|---|---|---|---|---|---|---|---|
+| 0 (4.6 row, before R3) | 0.971 | 0.738 | 0.519 | 0.396 | 6/15 | 12/12 | 13/89 | 6.5s / 10.0s |
+| **0** | 0.978 | **0.744** | 0.511 | 0.396 | **6/15** | **11/12** | **13/89** | 6.8s / 11.0s |
+| 0.3 | 0.979 | 0.719 | 0.509 | 0.399 | 6/15 | 11/12 | 15/89 | 6.5s / 11.1s |
+| 1.0 | 0.978 | 0.728 | 0.519 | 0.391 | 5/15 | 10/12 | 13/89 | 7.0s / 12.6s |
+
+Cost $0.00074–0.00075 a question in all three. One judge error in the 1.0 run (a connection error on one relevancy grade; n=88 there).
+
+Paired against temperature 0 (bootstrap 95%):
+- **0.3:** relevancy **−0.024 [−0.056, −0.000]**, worse on 24 cases and better on 12, the only interval clear of zero; declines 2 more answerable questions (`jnj-stelara-share-fy2025`, `wmt-comp-sales-q3-2026`) and none fewer. Everything else a tie.
+- **1.0:** a tie on every metric (correctness +0.008 [−0.027, +0.043]), but it loses one multi-hop case and answers one more unanswerable question (`msft-xbox-units-fy2026`), and its p95 is the slowest.
+
+**Decision: the answer stays at temperature 0** (`config.GROQ_STAGE_TEMPERATURES["answer"]` unchanged). Neither higher temperature wins anything, 0.3 is measurably less relevant, 1.0 refuses less well, and 0 keeps D8's reason (repeatable answers). Nothing in the build changes. This also answers 6.2's "temperature 1.0 vs 0.3" ablation for the answer stage; 6.2 still owns it per route and model.
+
+**R3's effect, temperature 0 now against the 4.6 row** (the same settings plus R3; it adds `decline_outside_index` to the fingerprint, so every answer was asked again): a tie everywhere (correctness −0.009 [−0.036, +0.017], declines 2 better 2 worse). R3 declined only `cvx-capex-2027` before searching, as expected. Its one cost is not R3's: `jpm-ceo-pay-fy2025`, declined in the 4.6 row, is now answered wrongly at all three temperatures (case 1 below). gpt-oss on Bedrock is not byte-repeatable at temperature 0: the same question can come back declined in one run and answered in the next, so a one-case refusal difference between two runs is noise, not a change.
+
+### R4 — Critical failure cases (2026-12-08, from the temperature-0 run)
+Only the failures that matter most: an answer that states a wrong figure as if it were right, or answers a different question. Taken from `results/temp_00.json` (answers `bc85d5976596`). The figure check (R5) found 21 answered cases without the headline figure; these are the critical ones, grouped by cause, each with the phase that should fix it.
+
+1. **A share count reported as pay** (`jpm-ceo-pay-fy2025`, unanswerable). "Jamie Dimon's total compensation for 2025 was $200,000. [2]". Excerpt 2 is the 10-K's trading-plan table, where 200,000 is the **number of shares** in Dimon's 10b5-1 plan. A confident, cited, wrong answer to a question the filings do not answer; the judge scored it faithful. → 7.3 (units: a share count is not dollars), 7.2 (claim checking).
+2. **A figure worked out but not stated** (`jnj-darzalex-fy2025`). "approximately $14.1 billion [1, 5]" against $14,351 million. No excerpt states 14.1: the model took "about 15.0% of total revenues" from excerpt 1 and multiplied, then cited it as if read. Faithfulness 1.0. → 7.3 (a figure must match one in the cited excerpt, or come from the calculator).
+3. **Answers the wrong measure** (the R5 misses):
+   - `jnj-stelara-decline-fy2025`: gives U.S. STELARA ($6.7 → $3.8 billion, −43.3%) for a worldwide question ($10,361 → $6,078 million, −41.3%); it does say worldwide figures are missing.
+   - `wmt-revenue-growth-fy2026`: net sales (+$20.6 billion, 4.4%) for total revenues (+$32.2 billion, 4.7%).
+   - `aapl-buybacks-followup-q3-2026`: 53.388 million shares for "how much" ($25.8 billion).
+   → 5.1 (the right table in the top 5), 7.2 (the claim must be about the measure asked).
+4. **A follow-up resolved to the wrong years** (`jpm-revenue-followup-fy2024`, "What was it in the two years before that?" after 2025). It answers 2023 and 2022 and says 2024 is missing; the reference is 2024 and 2023. → no phase owns this yet: the follow-up rewrite (Phase 3) counted "the two years before that" from 2024, not 2025. 5.5 should tag it; 6.1's per-period sub-questions would expose it.
+5. **Q4 asked, another quarter given** (`msft-q4-revenue-fy2026`). Gives Q3's $82.886 billion, then says Q4 is missing; `aapl-q4-net-sales-fy2026` gives the full year and declines Q4. Q4 is never reported on its own; it is the year less nine months. Six of the nine multi-hop failures are this. → 6.1 (decompose + subtract).
+6. **Summaries built from trivia** (correctness 0.00–0.21). Asked to summarize a year, segment or quarter, the answer is assembled from whatever came back: J&J's segments from restructuring charges, JPMorgan's Q3 2025 from a closed $119,000 account, Walmart's Q3 from a 2-basis-point gross margin change, Chevron's 2025 from Gulf of America volumes. Every sentence is true and cited; the answer misses the point. Search ranks detail chunks above the results overview for "summarize" questions. → 5.2 / 5.3 (multi-query, HyDE), 6.1 (one sub-question per part of the summary).
+
+**Not critical:** the 13 wrong refusals (14.6% of answerable questions). Eleven had none of the evidence in the top 10, and two had only part of it (`jnj-q4-sales-fy2025` half; `wmt-grocery-q3-2026` at rank 6–10, past the five excerpts the answer sees). Each says what is missing instead of guessing: honest refusals caused by search, which Phase 5 is for.
+
 ### Before Phase 5 starts
-- **4.6 is not closed.** `EMBED_MODEL` is already bge-small and the floor is 0.46, but the 4.6 section above still says the winner is open. It needs the owner's decision written up, the re-embed finished, and the full row run. Phase 5 should start on the bge-small index, since 5.1 re-orders its list.
+- ~~**4.6 is not closed.**~~ Closed since (`a720c3f`, `d81291d`): bge-small, floor 0.46, Neon re-embedded, full row run. Phase 5 starts on the bge-small index, since 5.1 re-orders its list.
 - **Phase 5's version check** (ROADMAP: every phase opens with one): onnxruntime, tokenizers, sentence-transformers, and the reranker model.
 
 ### Facts that shape Phases 5–9
