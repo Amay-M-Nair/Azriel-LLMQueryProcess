@@ -244,6 +244,17 @@ Last checked against ROADMAP.md: 2026-12-03.
   - **Answer correctness is unchanged** (22 better, 23 worse). Declines fell from 30 to 25.
   - Cost $0.00075 a query; p50 6.5 s, p95 10.0 s, as before.
 - **4.6 is ticked:** the winner is in use and its full row is filled (`tests/test_embeddings.py`).
+- **Deployment plan after the switch (for 9.4).** 0.7 chose Render free (512 MB): an fp32 embedder and an int8 reranker through ONNX, with ~75 MB of headroom measured with MiniLM. bge-small changes that budget, so before 9.4 deploys:
+  1. **Re-export the embedder:** `python -m tools.onnx_export embedder`. `data/models/embedder` still holds MiniLM; the export now writes `"pooling": "cls"` into `meta.json` and checks the ONNX vectors against `embedder.embed`.
+  2. **Re-measure memory:** `python -m tools.spike_memory`, the "embedder (fp32) + reranker (int8)" line. bge-small is 33.4M parameters against MiniLM's 22.7M, about 134 MB on disk against 90, so ~44 MB of the ~75 MB headroom goes. Render embeds only questions (filings are embedded offline), and questions are short, so bge's 512-token limit adds little working memory at query time. Check the result against Render's own metrics, as 0.7 asked.
+  3. **If it does not fit, in order:**
+     - Move to a 2 GB instance (paid).
+     - An int8 bge-small, only with its own retrieval check, and with Neon re-embedded by the same int8 model (questions and filings must share one model). The int8 MiniLM failed 0.7's bar in 4.6, so int8 cannot be assumed safe.
+     - Going back to MiniLM gives up 4.6's gain and costs a re-embed.
+  4. **Order of a model change:** re-embed Neon first (`python -m db.ingest --reembed`), then deploy the code. The API refuses to start while any filing's `embed_model` differs from `EMBED_MODEL`, so the other order leaves the site down until the re-embed ends.
+  5. **Neon storage:** the database is 352 MB after the re-embed, the old vectors held as dead rows. Autovacuum makes that space reusable but does not shrink the files; `VACUUM FULL chunks` does, with the table locked while it runs. Check the total against the Neon plan's storage limit before 9.4, and remember that every future re-embed briefly needs room for a second copy of the vectors.
+  6. **Ship the model files with the service** (the exported `model.onnx` and `tokenizer.json`), or fetch them at build time: the service should not download from Hugging Face when it starts.
+  7. **Drop `langchain-huggingface`** from requirements.txt: nothing imports it since the embedder stopped using it, and the deployed image is smaller without it.
 
 ### 4.5 — RRF fusion (2026-12-07; done, the blend stays the default)
 - **Where:** `db/store.py`. `rrf()` sits beside `blend()`, and `config.HYBRID_FUSION` picks one (`"blend"` or `"rrf"`). `PgVectorStore(fusion=...)` can override it for one store, which is how both are measured side by side.
