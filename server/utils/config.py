@@ -74,6 +74,13 @@ SEARCH_KINDS = ("text",)
 # and fiscal periods the facets stage reads become a filter (backend/filters.py).
 FACET_FILTERS = True
 
+# Decline, before any search, a question whose every period is a year no
+# stored filing of that company can report ("Apple's revenue in fiscal 2019"
+# when Apple's filings cover 2024-2026 and their comparatives reach 2022). 4.3 searches such a question unfiltered and leaves
+# the model to decline from the nearest excerpts; this is exact and free
+# (NEO, R3; part of ROADMAP 5.4). backend/filters.py, `outside_index`.
+DECLINE_OUTSIDE_INDEX = True
+
 # Blending BM25 into the ranking needs a candidate set that already contains
 # the chunk which wins on keywords. Up to this many chunks the store scores
 # every one of them, so the blend is exact. Past it, it takes a pool of the
@@ -193,8 +200,6 @@ PRICES: dict[str, dict[str, float]] = {
 OLLAMA_HOST = "http://localhost:11434"
 OLLAMA_NUM_PREDICT = 2048
 OLLAMA_TIMEOUT = 300             # seconds; local models can be slow
-
-USE_REFUSAL_FALLBACKS = True     # retry on another model if a request is declined
 
 # --- SEC EDGAR (ingestion/edgar.py) ----------------------------------------
 # Filings are cached here as data/filings/{ticker}/{fiscal_year}/{period}/.

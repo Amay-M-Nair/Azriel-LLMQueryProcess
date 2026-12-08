@@ -175,3 +175,48 @@ def test_a_run_counts_the_answers_each_host_wrote():
         "e": rec(("classify", "groq")),                        # a chat reply: no answer call
     }
     assert evaluate.answer_hosts(records) == {"groq": 2, "bedrock": 2}
+
+
+# --- NEO R1, R2 and R5 (2026-12-08) -------------------------------------------------------
+
+def test_recall_at_20_comes_from_its_own_top_20_and_leaves_the_top_10_alone():
+    deep = [ctx(0, 50)] * 10
+    wide = deep + [ctx(110, 190)]                                # the span at rank 11
+    s = evaluate.retrieval_scores(case(), record([]), deep, wide)
+    assert s["recall_at_10"] == 0.0 and s["recall_at_20"] == 1.0
+    assert "recall_at_20" not in evaluate.retrieval_scores(case(), record([]), deep)
+
+
+def test_refusals_are_two_numbers_and_the_row_shows_both():
+    cases = [case("a"), case("b", spans=((300, 400),)), case("no", type="unanswerable", spans=())]
+    records = {"a": {**record([ctx(100, 200)]), "declined": False},
+               "b": {**record([]), "declined": True},              # answerable, wrongly declined
+               "no": {**record([]), "declined": True}}
+    retrieval = {c.id: evaluate.retrieval_scores(c, records[c.id], []) for c in cases[:2]}
+    result = evaluate.build_result("Row", 0, cases, records, retrieval, {}, None, {"version": 1}, "abc")
+    m = result["metrics"]
+    assert m["refusal_accuracy"]["value"] == 1.0 and m["wrong_refusal_rate"]["value"] == 0.5
+    assert result["refusals"]["wrongly_declined"] == ["b"] and result["refusals"]["wrongly_answered"] == []
+    assert "] · 50.0% of answerable declined |" in roadmap.render_results([result])
+
+
+def test_figures_are_found_across_units_and_rounding():
+    from evaluation import figures
+
+    c = golden.GoldenCase.model_validate({
+        "id": "x-growth", "type": "cross_period", "question": "How much did sales grow in fiscal 2026?",
+        "answer": "By $14,143 million, about 13%: from $109,158 million to $123,301 million.",
+        "calculation": "123,301 - 109,158 = 14,143; 14,143 / 109,158 = 13.0%",
+        "spans": [{"accession": ACC, "start_char": 0, "end_char": 10, "quote": "x" * 10},
+                  {"accession": ACC, "start_char": 20, "end_char": 30, "quote": "x" * 10}],
+        "about": [{"ticker": "NWND", "fiscal_year": 2026, "fiscal_period": "FY"},
+                  {"ticker": "NWND", "fiscal_year": 2025, "fiscal_period": "FY"}]})
+    said = {"declined": False, "answer": {"claims": [
+        {"text": "Sales rose $14.1 billion in fiscal 2026 (10-K), to $123.3 billion.", "citations": [1]}]}}
+    s = figures.scores(c, said)
+    assert s["multi_hop_pass"] == 1.0 and s["figure_recall"] == 0.5     # 14,143 and 123,301 of four
+    assert figures.scores(c, {"declined": True})["multi_hop_pass"] == 0.0
+    wrong = {"declined": False, "answer": {"claims": [{"text": "Sales rose $13.0 billion.", "citations": [1]}]}}
+    assert figures.scores(c, wrong)["multi_hop_pass"] == 0.0
+    assert figures.figures_in("the 10-K for fiscal 2026, on March 31 2026") == []
+    assert not figures._same((5, 0), (5123, 0)), "a one-digit figure is never rescaled"

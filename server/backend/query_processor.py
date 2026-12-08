@@ -217,6 +217,13 @@ def process(
             trace.facets = facets.extract(trace.search_query, provider=provider)
         if trace.facets.cost_a_call:
             trace.api_calls += 1
+        if config.DECLINE_OUTSIDE_INDEX and (why := filters.outside_index(trace.facets.result, store)):
+            # Nothing the index holds can answer it, so no search and no answer
+            # call: the decline is exact and free (NEO, R3).
+            trace.filter = FacetFilter(None, "every period asked about is outside the index")
+            trace.answer = Answer(claims=[], declined=True, decline_reason=why)
+            trace.notes.append("declined before searching: the periods asked about are not indexed")
+            return Plan(trace, answer=trace.answer.text())
         trace.filter = (filters.filters_for(trace.facets.result, store) if config.FACET_FILTERS
                         else FacetFilter(None, "facet filters are off"))
 

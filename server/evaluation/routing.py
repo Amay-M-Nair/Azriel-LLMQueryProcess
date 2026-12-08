@@ -2,6 +2,7 @@
 
     python -m evaluation.routing            # from server/; Groq's gpt-oss-20b only
     python -m evaluation.routing --passes 3
+    python -m evaluation.routing --labelled # the route-labelled set (NEO, R7)
 
 Every golden question is about the filings (the unanswerable ones too: their
 right answer is to search and then say the filing does not say), so every one
@@ -12,6 +13,13 @@ clarify in the 1.8 baseline and 10 in the 2.6 run.
 Costs only classifier calls: no retrieval, no answers, no judge. Questions the
 rules settle cost nothing. Writes evaluation/results/routing_check.json, which
 is not a Results row.
+
+`--labelled` routes the route-labelled set instead (`route_labels.jsonl`, NEO
+R7): 30 questions apart from the golden set, each with the route it should
+take (retrieval, decompose, direct, calculate, clarify), so 6.3's confusion
+matrix has more than one column. Until 6.1 adds a decompose route, a question
+labelled decompose is expected to go to retrieval, the route it takes today.
+Writes evaluation/results/route_labels_check.json.
 """
 
 from __future__ import annotations
@@ -31,6 +39,9 @@ from ingestion.filings import source_name
 from utils import config, logs
 
 OUT = config.PROJECT_ROOT / "evaluation" / "results" / "routing_check.json"
+LABELS = config.PROJECT_ROOT / "evaluation" / "route_labels.jsonl"
+LABELLED_OUT = config.PROJECT_ROOT / "evaluation" / "results" / "route_labels_check.json"
+ROUTES = ("retrieval", "decompose", "direct", "calculate", "clarify")
 EARLIER = {"baseline": "baa8cc655e3d", "2.6 run": "ae0c0d017245"}   # answer sets to compare with
 
 
@@ -43,6 +54,84 @@ def route_of(case, sources, provider) -> dict:
             "method": intent.method, "reason": intent.reason,
             "tokens": sum((u.get("prompt_tokens") or 0) - (u.get("cached_tokens") or 0)
                           + (u.get("completion_tokens") or 0) for u in usage)}
+
+
+def load_labels(path=LABELS) -> list[dict]:
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    for row in rows:
+        if row["route"] not in ROUTES:
+            raise ValueError(f"{row['id']}: route {row['route']!r} is not one of {ROUTES}")
+    return rows
+
+
+def expected_today(label: str) -> str:
+    """The route a labelled question should take with the routes that exist now."""
+    if label == "decompose" and not hasattr(router, "DECOMPOSE"):
+        return router.RETRIEVAL
+    return label
+
+
+def confusion(gold: list[str], predicted: list[str]) -> dict[str, dict[str, int]]:
+    """{gold route: {predicted route: count}}, every route a row and a column."""
+    names = list(ROUTES)
+    matrix = {g: {p: 0 for p in names} for g in names}
+    for g, p in zip(gold, predicted):
+        matrix[g][p] += 1
+    return matrix
+
+
+class _Asked:
+    """A labelled question in the shape `route_of` reads."""
+
+    def __init__(self, question: str):
+        self.question, self.history = question, []
+
+
+def run_labelled(sources, provider, passes: int) -> int:
+    from utils.preprocessing import preprocess
+
+    rows = load_labels()
+    runs = []
+    for _ in range(passes):
+        routed = {}
+        for row in rows:
+            query = preprocess(row["question"])
+            if query.is_empty:      # the pipeline answers an empty question before classifying it
+                routed[row["id"]] = {"route": router.CLARIFY, "intent": None, "method": "empty",
+                                     "reason": "empty question", "tokens": 0}
+            else:
+                routed[row["id"]] = route_of(_Asked(query.cleaned), sources, provider)
+        runs.append(routed)
+    first = runs[0]
+    gold = [row["route"] for row in rows]
+    today = [expected_today(g) for g in gold]
+    got = [first[row["id"]]["route"] for row in rows]
+    wrong = [{"id": row["id"], "question": row["question"], "label": row["route"],
+              "expected_today": t, "got": first[row["id"]]["route"], "reason": first[row["id"]]["reason"]}
+             for row, t in zip(rows, today) if first[row["id"]]["route"] != t]
+    report = {
+        "date": time.strftime("%Y-%m-%d", time.gmtime()),
+        "questions": len(rows), "passes": passes,
+        "labels": dict(Counter(gold)),
+        "correct_today": len(rows) - len(wrong),
+        "confusion_today": confusion(today, got),
+        "confusion_labels": confusion(gold, got),
+        "wrong": wrong,
+        "routes_differ_between_passes": sorted(r["id"] for r in rows
+                                               if len({p[r["id"]]["route"] for p in runs}) > 1),
+        "tokens_per_pass": [sum(r["tokens"] for r in p.values()) for p in runs],
+        "per_case": {r["id"]: [p[r["id"]] for p in runs] for r in rows},
+    }
+    LABELLED_OUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(f"right route today: {report['correct_today']} of {len(rows)}")
+    print("gold (rows) x routed (columns), decompose expected as retrieval until 6.1:")
+    print("  " + " ".join(f"{n:>9}" for n in ROUTES))
+    for g in ROUTES:
+        print(f"  {g:9} " + " ".join(f"{report['confusion_today'][g][p]:>9}" for p in ROUTES))
+    for w in wrong:
+        print(f"  {w['id']}: {w['label']} -> {w['got']} ({w['reason']})")
+    print(f"differ between passes: {report['routes_differ_between_passes'] or 'none'}")
+    return 0
 
 
 def earlier_routes(cases) -> dict[str, dict[str, str]]:
@@ -58,12 +147,15 @@ def earlier_routes(cases) -> dict[str, dict[str, str]]:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--passes", type=int, default=2)
+    parser.add_argument("--labelled", action="store_true", help="route the route-labelled set (NEO, R7)")
     args = parser.parse_args(argv)
     logs.setup()
     config.GROQ_FALLBACK_MODELS = []
 
     snapshot = snap.load()
     sources = [source_name(f) for f in snapshot["filings"]]
+    if args.labelled:
+        return run_labelled(sources, get_provider(), args.passes)
     cases = golden.load(golden.GOLDEN)
     provider = get_provider()
     passes = []

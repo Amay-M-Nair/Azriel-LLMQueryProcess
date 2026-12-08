@@ -3,6 +3,7 @@
     python -m evaluation.evaluate                          # the Baseline row
     python -m evaluation.evaluate --answers-only           # generate answers, judge nothing
     python -m evaluation.evaluate --name "Hybrid (RRF)" --out hybrid_rrf --order 15 --fusion rrf
+    python -m evaluation.evaluate --name "Answer at 0.3" --out temp_03 --answer-temperature 0.3 --answer-host bedrock
 
 Four steps, each resumable from its cache:
 
@@ -11,7 +12,14 @@ Four steps, each resumable from its cache:
               scored on the passages the answer model was given. Recall@10 and
               nDCG@10 come from a top-10 search with the same retriever and the
               same query: above 20,000 chunks the candidate pool grows with k,
-              so a top-10 list can order its first five differently.
+              so a top-10 list can order its first five differently. Recall@20
+              comes from a top-20 search of its own (NEO, R1): the list a
+              reranker (5.1) would re-order, so it shows how much evidence a
+              reranker has to work with. It is searched apart so that the
+              top-10 scores stay comparable with every earlier row.
+     score    refusals and figures, from the answers alone (NEO, R2 and R5):
+              unanswerable cases declined and answerable cases wrongly declined,
+              and whether each answer states the reference's figures (figures.py).
   3. judge    RAGAS on the answerable cases (judge.py). Unanswerable cases are
               left to refusal accuracy (5.4).
   4. write    evaluation/results/{out}.json: every metric as a mean with a 95%
@@ -35,13 +43,14 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from evaluation import answers, golden, judge, metrics
+from evaluation import answers, figures, golden, judge, metrics
 from evaluation import snapshot as snap
 from ingestion.pipeline import retrieve
 from utils import config, logs
 
 RESULTS_DIR = config.PROJECT_ROOT / "evaluation" / "results"
 DEEP_K = 10
+WIDE_K = 20       # recall@20: what a reranker re-orders (NEO, R1)
 
 
 # --- Retrieval --------------------------------------------------------------------------
@@ -62,27 +71,56 @@ def _located(ranges: list[metrics.Range | None]) -> list[metrics.Range]:
     return [r if r is not None else metrics.Range("", 0, 1) for r in ranges]
 
 
-def deep_contexts(store, record: dict) -> list[dict]:
-    """The top 10 for the same query and the same filter (4.3), or nothing when
-    the pipeline did not retrieve."""
+def deep_contexts(store, record: dict, k: int = DEEP_K) -> list[dict]:
+    """The top `k` (10 unless asked) for the same query and the same filter (4.3),
+    or nothing when the pipeline did not retrieve."""
     if record["route"] != "retrieval" or not record["contexts"]:
         return []
     from db.store import Filters
 
     narrowed = Filters(accessions=tuple(record["filter"])) if record.get("filter") else None
     return [{"accession": c.accession, "start_char": c.start_char, "end_char": c.end_char}
-            for c, _score in retrieve(store, record["search_query"], k=DEEP_K, filters=narrowed)]
+            for c, _score in retrieve(store, record["search_query"], k=k, filters=narrowed)]
 
 
-def retrieval_scores(case: golden.GoldenCase, record: dict, deep: list[dict]) -> dict[str, float]:
-    """Recall@5 on what the answer model saw; recall@10, MRR and nDCG@10 on the top 10."""
+def retrieval_scores(case: golden.GoldenCase, record: dict, deep: list[dict],
+                     wide: list[dict] | None = None) -> dict[str, float]:
+    """Recall@5 on what the answer model saw; recall@10, MRR and nDCG@10 on the top 10;
+    recall@20 on the top 20, when it is given."""
     spans = span_ranges(case)
     seen = _located(chunk_ranges(record["contexts"]))
     ranked = _located(chunk_ranges(deep))
     five = metrics.score_question(seen, spans, ks=(5,))
     ten = metrics.score_question(ranked, spans, ks=(10,))
-    return {"recall_at_5": five["recall_at_5"], "recall_at_10": ten["recall_at_10"],
-            "reciprocal_rank": ten["reciprocal_rank"], "ndcg_at_10": ten["ndcg_at_10"]}
+    out = {"recall_at_5": five["recall_at_5"], "recall_at_10": ten["recall_at_10"],
+           "reciprocal_rank": ten["reciprocal_rank"], "ndcg_at_10": ten["ndcg_at_10"]}
+    if wide is not None:
+        out["recall_at_20"] = metrics.score_question(_located(chunk_ranges(wide)), spans, ks=(20,))["recall_at_20"]
+    return out
+
+
+# --- Refusals and figures (NEO, R2 and R5) ---------------------------------------------
+
+def refusals(cases: list[golden.GoldenCase], records: dict[str, dict]) -> dict:
+    """Refusals as two numbers, never one (R2).
+
+    - `refusal_accuracy`: the unanswerable cases declined (ROADMAP 5.4's "refusal
+      accuracy", the "Correct refusals" column).
+    - `wrong_refusal_rate`: the answerable cases declined. Alone, the first number
+      would read 100% for a pipeline that declines everything.
+    Only a declined answer counts as a refusal; a clarify message does not.
+    """
+    unanswerable = [c for c in cases if not c.spans]
+    answerable = [c for c in cases if c.spans]
+    declined = {c.id for c in cases if records[c.id].get("declined")}
+    return {
+        "unanswerable": len(unanswerable),
+        "unanswerable_declined": sum(c.id in declined for c in unanswerable),
+        "answerable": len(answerable),
+        "answerable_declined": sum(c.id in declined for c in answerable),
+        "wrongly_declined": sorted(c.id for c in answerable if c.id in declined),
+        "wrongly_answered": sorted(c.id for c in unanswerable if c.id not in declined),
+    }
 
 
 # --- Aggregation ------------------------------------------------------------------------
@@ -130,15 +168,27 @@ def build_result(name: str, order: int, cases: list[golden.GoldenCase], records:
     """
     answerable = judge.answerable(cases)
     errored = {e["case_id"] for e in judge_errors}
-    per_case = {c.id: {**retrieval.get(c.id, {}), **grades.get(c.id, {})} for c in cases}
+    figure_scores = {c.id: figures.scores(c, records[c.id]) for c in answerable}
+    per_case = {c.id: {**retrieval.get(c.id, {}), **grades.get(c.id, {}), **figure_scores.get(c.id, {}),
+                       "declined": bool(records[c.id].get("declined"))} for c in cases}
     retrieval_names = ["recall_at_5", "recall_at_10", "reciprocal_rank", "ndcg_at_10"]
+    if any("recall_at_20" in retrieval.get(c.id, {}) for c in answerable):
+        retrieval_names.append("recall_at_20")
     out_metrics = {}
     for key in retrieval_names:
         out_metrics["mrr" if key == "reciprocal_rank" else key] = with_ci(
-            [retrieval[c.id][key] for c in answerable])
+            [retrieval[c.id].get(key) for c in answerable])
     if grades:
         for m in judge.METRICS:
             out_metrics[m] = with_ci([grades.get(c.id, {}).get(m) for c in answerable])
+    refused = refusals(cases, records)
+    if refused["unanswerable"]:
+        out_metrics["refusal_accuracy"] = with_ci(
+            [float(not c.spans and bool(records[c.id].get("declined"))) for c in cases if not c.spans])
+    out_metrics["wrong_refusal_rate"] = with_ci([float(bool(records[c.id].get("declined"))) for c in answerable])
+    out_metrics["figure_recall"] = with_ci([figure_scores[c.id]["figure_recall"] for c in answerable])
+    out_metrics["multi_hop_pass"] = with_ci([figure_scores[c.id].get("multi_hop_pass") for c in answerable
+                                             if c.type.value == figures.MULTI_HOP_TYPE])
     cost = answers.summarize([records[c.id] for c in cases])
     out_metrics["cost_per_query"] = cost["cost_per_query"]
     out_metrics["p50_seconds"] = cost["p50_seconds"]
@@ -164,9 +214,11 @@ def build_result(name: str, order: int, cases: list[golden.GoldenCase], records:
         "structured": cost["structured"],
         "facets": answers.facets_summary(cases, records),
         "routes": dict(Counter(r["route"] for r in records.values())),
+        "refusals": refused,
         "answer_models": dict(answer_models),
         "answer_hosts": answer_hosts(records),
-        "by_type": by_type(answerable, per_case, retrieval_names + (list(judge.METRICS) if grades else [])),
+        "by_type": by_type(answerable, per_case, retrieval_names + ["figure_recall", "declined"]
+                           + (list(judge.METRICS) if grades else [])),
         "per_case": per_case,
     }
 
@@ -284,7 +336,12 @@ def main(argv: list[str]) -> int:
                         help="how hybrid search fuses its halves (4.5); the answer fingerprint records it")
     parser.add_argument("--answer-host", choices=("bedrock",),
                         help="answer every gpt-oss-120b call on Bedrock, not Groq first (4.5)")
+    parser.add_argument("--answer-temperature", type=float,
+                        help="the answer stage's temperature for this run (NEO, R6; 6.2); "
+                             "the answer fingerprint records it")
     args = parser.parse_args(argv)
+    if args.answer_temperature is not None:
+        config.GROQ_STAGE_TEMPERATURES = {**config.GROQ_STAGE_TEMPERATURES, "answer": args.answer_temperature}
     config.HYBRID_FUSION = args.fusion
     config.ANSWER_HOST = args.answer_host
     logs.setup()
@@ -319,7 +376,8 @@ def run(args, snapshot: dict, store) -> int:
         return 0
 
     print("scoring retrieval", flush=True)
-    retrieval = {c.id: retrieval_scores(c, records[c.id], deep_contexts(store, records[c.id]))
+    retrieval = {c.id: retrieval_scores(c, records[c.id], deep_contexts(store, records[c.id]),
+                                        deep_contexts(store, records[c.id], k=WIDE_K))
                  for c in judge.answerable(cases)}
 
     grades, judge_name, report = {}, None, None
@@ -344,8 +402,12 @@ def run(args, snapshot: dict, store) -> int:
         else (f.format(m[k]["value"]) + f" [{f.format(m[k]['ci'][0])}–{f.format(m[k]['ci'][1])}]"
               if isinstance(m[k], dict) else f.format(m[k]))
     print(f"\n{args.name} -> {path.name}")
-    for key in ("recall_at_5", "recall_at_10", "mrr", "ndcg_at_10", *(judge.METRICS if grades else ())):
+    for key in ("recall_at_5", "recall_at_10", "recall_at_20", "mrr", "ndcg_at_10",
+                *(judge.METRICS if grades else ()), "figure_recall", "multi_hop_pass"):
         print(f"  {key:20} {show(key, '{:.3f}')}")
+    r = result["refusals"]
+    print(f"  refusals: unanswerable declined {r['unanswerable_declined']}/{r['unanswerable']}, "
+          f"answerable wrongly declined {r['answerable_declined']}/{r['answerable']}")
     print(f"  {'$/query':20} {show('cost_per_query', '${:.5f}')}")
     print(f"  {'p50 / p95':20} {show('p50_seconds', '{:.1f}s')} / {show('p95_seconds', '{:.1f}s')}")
     print(f"  routes {result['routes']}; answer models {result['answer_models']}; "

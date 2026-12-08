@@ -1,0 +1,30 @@
+{"id": "ret-cvx-capex-2024", "question": "What was Chevron's total capital expenditure in fiscal 2024?", "route": "retrieval", "note": "a figure from one 10-K"}
+{"id": "ret-wmt-employees-2025", "question": "How many associates did Walmart employ at the end of fiscal 2025?", "route": "retrieval", "note": "a fact from one 10-K"}
+{"id": "ret-msft-ai-risks", "question": "What risks does Microsoft list about its AI investments?", "route": "retrieval", "note": "risk factors"}
+{"id": "ret-jpm-q2-2024-summary", "question": "Summarize JPMorgan's results in its Q2 2024 10-Q.", "route": "retrieval", "note": "a summary of one filing"}
+{"id": "ret-jnj-talc", "question": "What does Johnson & Johnson say about talc litigation in its 2024 10-K?", "route": "retrieval", "note": "legal proceedings"}
+{"id": "ret-aapl-margin-q1-2025", "question": "What was Apple's gross margin percentage in the first quarter of fiscal 2025?", "route": "retrieval", "note": "a quarterly figure"}
+{"id": "ret-wmt-segment-q1-2025", "question": "Which segment contributed most to Walmart's operating income in Q1 fiscal 2025?", "route": "retrieval", "note": "a segment table"}
+{"id": "ret-sams-membership", "question": "What was Sam's Club membership fee income in fiscal 2024?", "route": "retrieval", "note": "a segment named without its company"}
+{"id": "ret-azure-growth", "question": "How fast did Azure grow in fiscal 2025?", "route": "retrieval", "note": "a product named without its company"}
+{"id": "ret-cvx-dividends-2023", "question": "What dividends per share did Chevron declare in 2023?", "route": "retrieval", "note": "a figure from one 10-K"}
+{"id": "dec-aapl-iphone-yoy", "question": "How did Apple's iPhone revenue change from fiscal 2024 to fiscal 2025?", "route": "decompose", "note": "two periods, a change"}
+{"id": "dec-jpm-nii-compare", "question": "Compare JPMorgan's net interest income in 2023 and 2024.", "route": "decompose", "note": "two periods"}
+{"id": "dec-msft-q4-2025", "question": "What was Microsoft's revenue in Q4 of fiscal 2025?", "route": "decompose", "note": "Q4 is the year less nine months"}
+{"id": "dec-jnj-segments-growth", "question": "Did Johnson & Johnson's Innovative Medicine sales grow faster than MedTech sales in 2024?", "route": "decompose", "note": "two segments, two growth rates"}
+{"id": "dec-wmt-ecom-quarters", "question": "How did Walmart's eCommerce sales change between Q1 and Q3 of fiscal 2025?", "route": "decompose", "note": "two quarters"}
+{"id": "dir-ebitda", "question": "What is EBITDA?", "route": "direct", "note": "general finance knowledge"}
+{"id": "dir-10k-contents", "question": "What does a 10-K contain?", "route": "direct", "note": "about filings in general"}
+{"id": "dir-10k-vs-10q", "question": "What is the difference between a 10-K and a 10-Q?", "route": "direct", "note": "about filings in general"}
+{"id": "dir-capital-france", "question": "What is the capital of France?", "route": "direct", "note": "off topic"}
+{"id": "dir-poem", "question": "Write me a short poem about the stock market.", "route": "direct", "note": "off topic"}
+{"id": "dir-fcf-meaning", "question": "Explain what free cash flow means.", "route": "direct", "note": "general finance knowledge"}
+{"id": "calc-percent", "question": "What is 12% of 450?", "route": "calculate", "note": "arithmetic"}
+{"id": "calc-subtract", "question": "What is 478834 minus 364357?", "route": "calculate", "note": "arithmetic"}
+{"id": "calc-divide", "question": "Divide 14143 by 109158.", "route": "calculate", "note": "arithmetic"}
+{"id": "calc-growth-expression", "question": "What is (123301 - 109158) / 109158 * 100?", "route": "calculate", "note": "arithmetic"}
+{"id": "calc-times", "question": "What is 2.5 times 40?", "route": "calculate", "note": "arithmetic"}
+{"id": "clar-hello", "question": "hello", "route": "clarify", "note": "not a question (D5 searches it anyway)"}
+{"id": "clar-gibberish", "question": "asdf qwerty zxcv", "route": "clarify", "note": "not a question"}
+{"id": "clar-thanks", "question": "thanks!", "route": "clarify", "note": "not a question"}
+{"id": "clar-empty", "question": "   ", "route": "clarify", "note": "empty"}

@@ -135,6 +135,12 @@ def render_results(results: list[dict]) -> str:
     for r in results:
         metrics = r.get("metrics", {})
         cells = [_cell(metrics.get(key), fmt) for _, key, fmt in COLUMNS]
+        wrong = metrics.get("wrong_refusal_rate")
+        if wrong and metrics.get("refusal_accuracy"):
+            # Refusals as two numbers, never one (NEO, R2): a pipeline that declines
+            # everything would read 100% correct refusals.
+            at = [key for _, key, _ in COLUMNS].index("refusal_accuracy")
+            cells[at] += f" · {wrong['value']:.1%} of answerable declined"
         run = " · ".join(x for x in (r.get("date"), r.get("commit", "")[:7], r.get("snapshot")) if x)
         rows.append(f"| {r['configuration']} | " + " | ".join(cells) + f" | {run} |")
     return "\n".join(rows)

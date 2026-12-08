@@ -10,7 +10,7 @@
 - Anything that differs from ROADMAP.md is listed under **Departures**, with who decided it and when.
 - Proposals stay marked as proposals until agreed.
 
-Last checked against ROADMAP.md: 2026-12-03.
+Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review of Phases 5–9*).
 
 ---
 
@@ -981,6 +981,102 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
 - **OpenRouter:** free models 50 requests a day, or 1,000 a day after $10 of credit (a run then spans about 2 days). No embeddings.
 - **Groq Qwen:** preview only. 200K tokens a day (about 2.5 weeks a run), or $0.80 / $4.00 per 1M tokens paid.
 - **Local Ollama** on the RTX 3050 (4 GB): free, 4–15 hours a run, a weaker judge.
+
+---
+
+## Review of Phases 5–9 (2026-12-08, Claude; R1–R7 and R15 accepted by the owner)
+Phases 5–9 of ROADMAP.md read against this file and the code: `af01814`, plus the uncommitted 4.6 work (bge-small adopted in `config.py`, migration 005, a Neon re-embed running: 54 of 84 filings at 04:13). 4.6 has since closed (`709bd80`, `a720c3f`, `d81291d`): Phase 4 is 6 of 6.
+
+**Decision (owner, 2026-12-08):** "I accept R1, R2, R3, R4 (but only critical), R5, R6, R7, R15. Just do these, don't need other as other phases will handle that." bge-small stays the search model ("just dont change bge small, so that we dont have to change build"). R8–R14 are not taken now: each is left to the phase it belongs to, where it can be raised again.
+
+### What was built for the accepted items (2026-12-08)
+- **R1, recall@20** (`evaluation/evaluate.py`, `WIDE_K = 20`). A top-20 search of its own per answerable case, so recall@10, MRR and nDCG@10 keep coming from the same top-10 search as every earlier row. In the result JSON, `by_type` and the run's printout; not a Results column.
+- **R2, refusals as two numbers** (`evaluate.refusals`). `refusal_accuracy` (unanswerable declined, ROADMAP's "Correct refusals" column) and `wrong_refusal_rate` (answerable declined), with the ids of both kinds of mistake in `refusals`. The Results cell shows both: "100.0% [...] · 14.6% of answerable declined" (`tools/roadmap.py`). Only a declined answer counts as a refusal.
+- **R3, a year no filing can report is declined before searching** (`backend/filters.outside_index`, `config.DECLINE_OUTSIDE_INDEX`, in the answer fingerprint). It declines only when every period asked about names a company in the index and a fiscal year beyond anything its filings report: more than one year after the newest filing, or more than two before the oldest.
+  - **Why those margins:** the first version declined any year the index does not hold, and on the 4.6 answers it would have refused `cvx-production-outlook-2026`, which the FY2025 10-K answers with its 2026 outlook. A 10-K also reports the two years before its own beside it, so "Apple's revenue in fiscal 2023" is answerable from the FY2024 10-K.
+  - **On the golden set it catches one question,** `cvx-capex-2027`, which the model already declined. It is now exact and costs no search and no answer call. The decline reads "The filings do not say: the index holds CVX for fiscal 2023-2025, and none of them reports CVX fiscal 2027."
+  - Tests: `tests/test_outside_index.py`, not marked 5.4 (5.4 is not done).
+- **R5, the figure check and the multi-hop pass** (`evaluation/figures.py`; P4 built). `figure_recall` is the share of the reference's figures the answer states, allowing for rounding and units (391,035 million = $391.0 billion), ignoring years, days and form names. `multi_hop_pass` is, on the 15 cross-period cases, whether the answer states the **headline figure**: the result of the first step of the case's calculation ("Q4 = full year − nine months = 478,834 − 364,357 = 114,477" → 114,477).
+  - Checked by hand on the misses of the 4.6 answers: each one stated a different figure (STELARA's US sales instead of worldwide, Walmart's net sales instead of revenue, Chevron's Q4 as $193 million). The first version took the reference's first figure as the headline, which marked `msft-cloud-growth-fy2026` (a right answer) wrong; the calculation gives the right one.
+  - **On the 4.6 answers** (`359a1a3b923c`): multi-hop pass **6 of 15**; figure recall 0.396 over the 79 answerable cases with figures. Six of the nine failures are Q4 questions (declined, or answered with the year's figure instead of the year less nine months): 6.1's subtraction.
+- **R6, answer temperature 0 / 0.3 / 1.0:** `evaluate --answer-temperature` (in the fingerprint through `stage_temperatures`). Runs below.
+- **R7, the route-labelled set** (`evaluation/route_labels.jsonl`, `python -m evaluation.routing --labelled`, `results/route_labels_check.json`). 30 questions apart from the golden set: 10 retrieval, 5 decompose, 6 direct, 5 calculate, 4 clarify. Until 6.1 adds a decompose route, a decompose question is expected to go to retrieval.
+  - **First run (2026-12-08, two passes on gpt-oss-20b): 26 of 30 right.** Retrieval 15 of 15 (decompose included), calculate 5 of 5, direct 5 of 6, clarify 1 of 4.
+  - The 3 clarify misses ("hello", "thanks!", gibberish) are searched by design (D5: only an empty question goes to clarify; "left as it is"). 6.3 prices that choice.
+  - The direct miss was a Groq parse failure on the classifier call ("output_parse_failed"), which falls back to searching. `dir-10k-vs-10q` and `dir-fcf-meaning` routed differently between the two passes.
+  - Tests: `tests/test_route_labels.py`, not marked 6.3.
+- **R15, search-only before any full run:** the working rule for Phase 5. Each variant (reranker, multi-query, HyDE) is compared on retrieval alone first, free, as 4.4–4.6 were; only a winner gets a full run with answers and the judge.
+- **R4, critical failure cases only:** below, after the R6 runs.
+- **Code cleaned at the same time:** `langchain-huggingface` dropped from `requirements.txt` and uninstalled (nothing imports it since 4.6; item 7 of the 4.6 deployment plan; `pip check` clean), the unused `config.USE_REFUSAL_FALLBACKS` removed, and stale comments fixed (the answer's temperature in `evaluation/answers.py`, "uploaded documents" in the chunker). Ruff was already clean. `data/uploads/` (the old app's uploaded PDFs) is not code and not in git; it is left for the owner.
+
+### Before Phase 5 starts
+- **4.6 is not closed.** `EMBED_MODEL` is already bge-small and the floor is 0.46, but the 4.6 section above still says the winner is open. It needs the owner's decision written up, the re-embed finished, and the full row run. Phase 5 should start on the bge-small index, since 5.1 re-orders its list.
+- **Phase 5's version check** (ROADMAP: every phase opens with one): onnxruntime, tokenizers, sentence-transformers, and the reranker model.
+
+### Facts that shape Phases 5–9
+- **Refusals today** (blend on Bedrock, answers `fcfe843b22d0`):
+  - All 12 unanswerable questions were declined.
+  - 18 of the 89 answerable ones were declined too. 16 of those 18 had no golden evidence in the top 5, so they are retrieval misses that the model rightly would not answer from.
+  - 7 of the 18 are cross-period, 4 table lookups, 3 definitions, 3 text lookups, 1 follow-up.
+- **The golden set is small for ablations.** 89 answerable cases give intervals of about ±0.07 on recall@5. 4.4, 4.5 and 4.6 all ended in ties, and most Phase 5 and 6 changes will be smaller than those.
+- **Every golden question routes to retrieval** (101 of 101 since D5), and none carries a gold route.
+- **Memory on Render:** 0.7 measured 435 MB with the MiniLM embedder and the int8 reranker. bge-small is about 44 MB larger (4.6), so roughly 480 MB of the free 512 MB, before anything Phases 7–8 add. 4.6 also ruled out 0.7's int8-embedder fallback (it cost recall@10), so the fallback left is the 2 GB instance.
+- **Groq's free day** for gpt-oss-120b (200K tokens) is about 100 questions (D10). That limits every full run and the public demo.
+
+### Phase 5
+- **5.1 Reranker**
+  - The model is ready: `cross-encoder/ms-marco-MiniLM-L6-v2`, exported in 0.7 as fp32 and int8 (`data/models/reranker*`). 0.7 checked int8 on 4 queries only; the golden set decides int8 vs fp32.
+  - **R1. Add recall@20 to the evaluation.** The reranker re-orders the top 20, but the eval stops at 10 (`DEEP_K = 10`), so it can't show how much evidence the reranker had to work with.
+  - Latency here is a desktop CPU; Render's free instance gets a fraction of one. Record time per (question, passage) pair so 9.4 can scale it.
+  - Retrieval-only comparison first (free, like 4.4–4.6), then one full row.
+- **5.2 Multi-query and 5.3 HyDE**
+  - Each adds one cheap-model call per question. With 4.3's filter the search already sits inside the right filings, so they can only re-order within them.
+  - HyDE writes a made-up answer, and for financial questions that means made-up figures in the text it embeds. Worth its row, but expect little.
+  - Generate the paraphrases and hypothetical passages once, cache them, compare retrieval-only, and give only a winner a full run.
+- **5.4 Refusal path**
+  - D7 already built declining. Left: the "The filing does not say" wording, the API and UI message, and the measurement.
+  - **R2. Report refusals as two numbers:** unanswerable declined (12 of 12 today) and answerable wrongly declined (18 of 89). "Correct refusals" alone would read 100% and hide the 18. With 12 cases, one case moves the score by 8 points.
+  - **R3. Decline a period outside the index from the facets, before searching.** 4.3 leaves such a period unfiltered ("refusing it is 5.4's job"), e.g. "Apple's 2019 revenue" when the index holds 2024–2026. The check is exact and free.
+- **5.5 Failure taxonomy**
+  - The tags can be set by rule from what each run already stores, then checked by a person:
+    - **Retrieval:** no golden evidence in the top 5.
+    - **Wrong refusal:** an answerable question declined.
+    - **Generation:** evidence retrieved, answer wrong (correctness under a cut, or P4's figure check).
+    - **Parsing:** the evidence is in no chunk, or its section or table was read wrong.
+  - **R4. Failure cases go in NEO.md, not ROADMAP.md.** ROADMAP.md's "Failure cases" section is meant to be filled "from Phase 5 on", but ROADMAP.md is not edited. They go to the README at 9.6.
+
+### Phase 6
+- **6.1 Decompose**
+  - `calculator.py` does plain arithmetic today. It needs growth, margins, and Q4 as the year minus nine months.
+  - Facets already list each period, and 4.3 already searches all the named filings together, but the 5 excerpts are then shared between periods. That is where cross-period loses: recall@5 0.37, and 7 of the 18 wrong refusals.
+  - **R5. Define "the multi-hop questions pass":** the 15 cross-period cases (and the derived Q4 ones) pass when P4's figure check finds the reference's figures in the answer. ROADMAP gives no measure.
+- **6.2 Model choice**
+  - D8 already runs the answer at temperature 0. **R6. Ablate 0 vs 0.3 vs 1.0**, not only ROADMAP's 1.0 vs 0.3.
+  - All-120b runs go past Groq's free day, so run them on Bedrock (`--answer-host bedrock`) to keep rows on one host. 20b has no Bedrock twin.
+  - $/query is under a tenth of a cent, so the trade-off is mostly latency.
+- **6.3 Router accuracy**
+  - **R7. A small route-labelled set** (~30 questions: direct, calculate, clarify, decompose, retrieval), kept apart from `golden.jsonl`. On the golden set alone the confusion matrix would be one column.
+
+### Phase 7
+- **7.1 Claim decomposition is mostly built:** 3.1's `Answer` is already a list of claims, each with its citations. What is left is checking that each claim is atomic.
+- **7.2 Claim checking.** **R8. One 20b call per answer that checks all its claims together** (structured), not one per claim: fewer calls against Groq's limits and less latency. The fp32 NLI model for the offline second opinion is in `data/models/nli`.
+- **7.3 Numeric verifier.** **R9. One figure matcher for three uses:** `golden check`'s figure rule, P4's figure check and 7.3 all match numbers allowing for rounding and units. 7.3 matches against 4.2's JSONB tables.
+- **7.5 Judge calibration.** The judge is now DeepSeek on Bedrock (D1). P3's early check never happened, and every tie in Phase 4 leaned on that judge. **R10. Do 7.5's ~50 hand labels early in Phase 5**, not at the end.
+
+### Phase 8
+- **8.1:** instructions "planted inside filings" can't go into the pinned filings (their hashes are checked). **R11. A separate test store with planted chunks,** never Neon's live index or the snapshot. Executives' names are public in filings, so the set needs a line on what counts as a PII request.
+- **8.2:** spotlighting is prompt-only and free; an LLM input or output guard adds a call per question.
+- **8.3 MLflow** is not installed. The full package is heavy; on Render, tracing would need `mlflow-skinny` or run only in the evaluation. `QueryTrace` (1.7) already records most of what a span would hold. P2 (online metrics) could join here.
+
+### Phase 9
+- `web/` holds only a README. 9.1 needs a Node version check.
+- **9.4:** **R12. Rerun 0.7's memory spike with bge-small now**, not at 9.4, so a 2 GB instance isn't a surprise at deployment. Render's free instance sleeps when idle and Neon's free compute suspends, so the first question after a pause also loads the models. Whether production keeps the Bedrock fallback (it spends credits per public question) is the owner's call.
+- **9.5:** the daily LLM cap must sit under Groq's free day (about 100 gpt-oss-120b questions), or the Bedrock fallback pays for the rest.
+
+### Across phases
+- **R13. A held-out split.** Set aside about 30 answerable golden cases that no choice is made on; tune (blend weight, rerank depth, floor, effort) on the rest. 4.5 already noted the blend's weight can't be tuned fairly without one.
+- **R14. A written tie rule:** a tie keeps what we have unless the owner decides otherwise. 4.4 and 4.5 kept; 4.6 switched. A rule saves asking at every subphase.
+- **R15. Retrieval-only before any full run** in Phase 5 (P1 applied). Each full run is cheap now that runs are pre-approved, but it is slow and noisy, and only a winner needs one.
 
 ---
 

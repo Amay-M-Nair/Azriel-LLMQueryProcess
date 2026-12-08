@@ -1,8 +1,9 @@
 """The pipeline's answers to golden-set questions, generated once and kept.
 
 An answer is what the evaluation grades, so it has to stay fixed between
-runs: the answer model samples at temperature 1.0, and a regenerated answer
-would be a different answer, graded afresh. Each one is cached under a
+runs: the model is a sampler (the answer runs at temperature 0 since NEO D8,
+and 6.2 measures higher ones), so a regenerated answer may be a different
+answer, graded afresh. Each one is cached under a
 fingerprint of everything that produced it (snapshot version, index, models,
 retrieval settings), so changing any of those starts a new set rather than
 mixing two.
@@ -102,6 +103,9 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
     if config.EMBED_MODEL != config.MINILM:
         # Only for another model than MiniLM, so the answer sets before 4.6 keep their fingerprints.
         settings["embed_model"] = config.EMBED_MODEL
+    if config.DECLINE_OUTSIDE_INDEX:
+        # Only when on, so the answer sets from before R3 keep their fingerprints.
+        settings["decline_outside_index"] = True
     if config.ANSWER_HOST:
         # Only when forced, so the fingerprints of Groq-first answer sets stay as they were.
         settings["answer_host"] = config.ANSWER_HOST
