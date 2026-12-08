@@ -35,11 +35,11 @@ numpy==2.4.6
 onnxruntime==1.32.0
 tokenizers==0.23.2
 
-# LangChain, for the two pieces where it is a straight win: the text splitter
-# and the embedding wrapper. The standalone packages, not langchain-community.
+# LangChain, for the one piece where it is a straight win: the text splitter.
+# The standalone packages, not langchain-community. (The embedding wrapper,
+# langchain-huggingface, went after 4.6: the embedder builds its models itself.)
 langchain-core==1.8.4
 langchain-text-splitters==1.2.0
-langchain-huggingface==1.3.0
 
 python-dotenv==1.2.4
 

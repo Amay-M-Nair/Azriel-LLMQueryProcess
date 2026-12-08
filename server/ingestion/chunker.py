@@ -40,7 +40,7 @@ class Chunk:
     # page_text[start_char:end_char] == text. -1 if it could not be located.
     start_char: int = -1
     end_char: int = -1
-    # Filing metadata (ROADMAP 1.3). Empty for uploaded documents.
+    # Filing metadata (ROADMAP 1.3).
     ticker: str = ""
     accession: str = ""
     form: str = ""           # "10-K" | "10-Q"
