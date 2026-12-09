@@ -29,6 +29,13 @@ CHUNK_WORDS = 160
 CHUNK_OVERLAP_WORDS = 40   # overlap so a sentence split across chunks isn't lost
 TOP_K = 5                  # how many chunks to hand the model
 
+# The cross-encoder reranker (ROADMAP 5.1, vectorstore/reranker.py): search
+# returns RERANK_CANDIDATES chunks and the reranker keeps the best TOP_K. The
+# name is the ONNX export under data/models/; None searches without it.
+RERANKER: str | None = None
+RERANK_CANDIDATES = 20
+RERANKER_THREADS = 2       # as on Render's shared CPUs (0.7)
+
 # Cosine similarity below this counts as "not actually related". Without a
 # floor the store always returns its k closest chunks even when nothing in
 # the index is relevant, which invites the model to answer from noise.

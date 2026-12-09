@@ -35,7 +35,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 2 Database and API | 7/7 | complete |
 | 3 Structured outputs | 3/3 | complete |
 | 4 Parsing and hybrid retrieval | 6/6 | complete |
-| 5 Reranking, expansion, refusal | 0/5 | 5.1 Cross-encoder reranker |
+| 5 Reranking, expansion, refusal | 1/5 | 5.2 Multi-query |
 | 6 Routing and cost | 0/3 | 6.1 Decompose route |
 | 7 Verification | 0/5 | 7.1 Claim decomposition |
 | 8 Safety and tracing | 0/3 | 8.1 Adversarial set |
@@ -72,6 +72,8 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Answer at temperature 0.0 (R6) | 0.373 [0.279–0.471] | 0.314 [0.235–0.397] | 0.340 [0.267–0.417] | 0.978 [0.957–0.996] |  | 91.7% [75.0%–100.0%] · 14.6% of answerable declined | $0.0007 | 11.0s | 2026-12-08 · 9352676 · v1 |
 | Answer at temperature 0.3 (R6) | 0.373 [0.279–0.471] | 0.314 [0.235–0.397] | 0.340 [0.267–0.417] | 0.979 [0.951–0.997] |  | 91.7% [75.0%–100.0%] · 16.9% of answerable declined | $0.0007 | 11.1s | 2026-12-08 · 9352676 · v1 |
 | Answer at temperature 1.0 (R6) | 0.373 [0.279–0.471] | 0.314 [0.235–0.397] | 0.340 [0.267–0.417] | 0.978 [0.950–1.000] |  | 83.3% [58.3%–100.0%] · 14.6% of answerable declined | $0.0008 | 12.6s | 2026-12-08 · 9352676 · v1 |
+| Reranker fp32, top 20 -> 5 (retrieval only) | 0.395 [0.299–0.492] | 0.294 [0.218–0.371] | 0.323 [0.251–0.397] |  |  |  |  |  | 2026-12-09 · 0fb5727 · v1 |
+| Reranker int8, top 20 -> 5 (retrieval only) | 0.417 [0.320–0.515] | 0.307 [0.230–0.388] | 0.330 [0.257–0.406] |  |  |  |  |  | 2026-12-09 · 0fb5727 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -288,7 +290,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 ## Phase 5 — Reranking, expansion, refusal (doc step 4)
 *Goal: every retrieval failure can be explained.*
 
-- [ ] **5.1 Cross-encoder reranker**
+- [x] **5.1 Cross-encoder reranker**
   - Top-20 → top-5; ONNX in production.
   - *Done when:* the row shows recall vs added latency.
 - [ ] **5.2 Multi-query**

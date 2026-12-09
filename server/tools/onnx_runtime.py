@@ -2,8 +2,8 @@
 
 This is the production inference path: it imports no torch and no
 transformers, which is the whole reason it fits on a small Render instance.
-Models come from tools/onnx_export.py. It moves into ingestion/ and
-vectorstore/ when the embedder (Phase 2) and reranker (Phase 5) adopt it.
+Models come from tools/onnx_export.py. The reranker runs on it
+(vectorstore/reranker.py, 5.1); the embedder does at 9.4.
 """
 
 from __future__ import annotations

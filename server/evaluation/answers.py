@@ -103,6 +103,9 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
     if config.EMBED_MODEL != config.MINILM:
         # Only for another model than MiniLM, so the answer sets before 4.6 keep their fingerprints.
         settings["embed_model"] = config.EMBED_MODEL
+    if config.RERANKER:
+        # Only when on, so the answer sets from before 5.1 keep their fingerprints.
+        settings["reranker"] = {"model": config.RERANKER, "candidates": config.RERANK_CANDIDATES}
     if config.DECLINE_OUTSIDE_INDEX:
         # Only when on, so the answer sets from before R3 keep their fingerprints.
         settings["decline_outside_index"] = True

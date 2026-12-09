@@ -186,6 +186,26 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 
 ## Decisions within the roadmap
 
+### 5.1 — Cross-encoder reranker (2026-12-09; done, a tie: off until the 5.1–5.3 full run)
+- **Version check (Phase 5 opens with one):** onnxruntime 1.32.0, sentence-transformers 6.3.0 and onnx 1.23.2 are the latest. tokenizers is pinned at 0.23.2 with 0.23.3 out, a patch release: left. `cross-encoder/ms-marco-MiniLM-L6-v2` last changed on the Hub 2026-08-09 (`233902d`), before the 0.7 export (2026-11-24), so the export is current.
+- **Built:** `vectorstore/reranker.py` runs the ONNX export with onnxruntime + tokenizers alone, as on Render. `retrieve` searches `config.RERANK_CANDIDATES` (20) and the reranker keeps the best k. The cosine each hit carries is unchanged; only the order moves. `config.RERANKER` names the export (`reranker`, `reranker-int8`) or None; it is in the answer fingerprint when on. `RERANKER_THREADS = 2`, as on Render. Tests: `tests/test_reranker.py` (5.1).
+- **Measured on search alone** (R15; `python -m evaluation.retrieval_only rerank|rerank-int8 --answers bc85d5976596`): the same queries and filters the temperature-0 answers searched with, top 20 → 5 and → 10, against search alone. Rows 26–27, `results/reranker_retrieval.json`, `reranker_int8_retrieval.json`. Search alone's top 5 equalled the answers' passages on all 89 cases.
+
+| | Recall@5 | Recall@10 | MRR | nDCG@10 | Added per question (p50 / p95) | Per pair |
+|---|---|---|---|---|---|---|
+| Search alone | 0.373 | 0.551 | 0.314 | 0.340 | — | — |
+| fp32 reranker | 0.395 (+0.022 [−0.055, +0.099]) | 0.529 | 0.294 | 0.323 | 3.63s / 5.50s | 178 ms |
+| **int8 reranker** | **0.417 (+0.045 [−0.031, +0.124])** | 0.524 | 0.307 | 0.330 | **1.31s / 2.83s** | 87 ms |
+
+- **Every interval includes zero: a tie.** The reranker reorders 99–100% of top 5s, but gains and losses roughly cancel.
+  - **Gains:** text lookups (recall@5 0.60 → 0.75 with int8), definitions (0.18 → 0.30), follow-ups (0.42 → 0.50), summaries (0.25 → 0.31).
+  - **Losses:** table lookups (0.31 → 0.25) and cross-period (0.33 → 0.30; recall@10 0.50 → 0.37). MS MARCO is web prose; pipe-delimited table rows and figures are not what it learned to rank.
+  - Recall@10 falls (−0.022 / −0.027) because the reranker ranks within the top 20 and pushes some of search's own top 10 out. Only the top 5 reaches the answer model, so recall@5 is the number that counts.
+- **int8 over fp32:** at least as good on every metric and half the time; 0.7 already planned int8 for Render's memory. If the reranker is used, it is int8.
+- **Timing** is this desktop on 2 threads; Render's free instance gets a fraction of a CPU, so expect several times more there (9.4 scales it by the per-pair figure). Against today's p50 of 6.8 s a question, int8 adds about a fifth.
+- **Decision (Claude, 2026-12-09; for the owner to confirm):** `config.RERANKER` stays None. +0.045 on recall@5 is not a win the golden set can show, and it costs 1.3 s or more a question. int8 stays the candidate: to save runs (owner, 2026-12-09: fewer runs), it is not given a full row of its own; whether it goes into the one full run after 5.2–5.3 is the owner's call.
+- **Neon dropped long sessions twice** during these runs (at question 70, then again). `retrieval_only` now reconnects on a lost connection and saves each question as it finishes (`data/retrieval_only/`), so a run cut short resumes where it stopped.
+
 ### 4.6 — Embedding comparison (2026-12-07 to 12-08; done, bge-small adopted)
 - **Where:** `server/evaluation/embeddings.py` (`python -m evaluation.embeddings --answers 61a247df783e`).
 - **How it was measured:** retrieval only, no model calls, like 4.4. The same 31,381 recursive text chunks are searched in memory with 4.4's `Index` (pool, blend, floor, keyword rescue, CompactBM25), with each cached answer's query and 4.3 filter. Only the vectors differ. The MiniLM row repeats 4.4's recursive row case for case (checked in `tests/test_embeddings.py`).
