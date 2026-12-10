@@ -214,7 +214,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **Decision (Claude, 2026-12-09; for the owner to confirm):** `config.RERANKER` stays None. +0.045 on recall@5 is not a win the golden set can show, and it costs 1.3 s or more a question. int8 stays the candidate: to save runs (owner, 2026-12-09: fewer runs), it is not given a full row of its own; whether it goes into the one full run after 5.2–5.3 is the owner's call.
 - **Neon dropped long sessions twice** during these runs (at question 70, then again). `retrieval_only` now reconnects on a lost connection and saves each question as it finishes (`data/retrieval_only/`), so a run cut short resumes where it stopped.
 
-### Build C — mxbai orders the top 20, all 20 to the answer model (2026-12-11; the owner's build, measured)
+### Build C — mxbai orders the top 20, all 20 to the answer model (2026-12-11; the owner's build, measured and kept)
 **Decision (owner, 2026-12-11):** "go with build C, but with top 20 ... yes build it with all 20, and do the run and lets see." `config`: `RERANKER = "reranker-mxbai"` (mxbai-rerank-xsmall-v1, fp32 ONNX, 284 MB, max |onnx − torch| 3.8e-6), `RERANK_HEADER = True`, `RERANK_CANDIDATES = TOP_K = 20` (`31c316a`). The export now loads every model in float32 (mxbai's repo ships float16, which failed the 1e-3 check at 1.95e-3).
 - **mxbai in ONNX on 2 threads** (saved top 20, nothing else running): recall@5 0.466, MRR 0.396, exactly its PyTorch figures; **7.4 s a question** offline (p95 9.3 s), not the 2 s PyTorch took on every core.
 - **Full run** (row 29, `results/build_c.json`, answers `5225e2190219`), paired against the top-20 run without a reranker (row 28):
@@ -238,7 +238,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **The order is better; the answers are not.** Every ranking measure and context precision clear zero; correctness, figures and multi-hop are a tie. With all 20 passages in front of it, gpt-oss-120b finds the evidence wherever it sits, so best-first order adds little. The one answer-side change is a single case: the "$200,000 pay" share-count answer is now declined.
 - **Time:** the search stage (embedding, Neon, rerank) went from p50 2.6 s to 5.5 s, so the reranker adds **~3 s** a question in the pipeline (less than the 7.4 s offline). The totals look equal only because Bedrock answered faster during this run (answer stage p50 4.2 s against 6.5 s); expect C to run ~3 s slower than the same build without a reranker.
 - **Where mxbai would pay:** cutting the passages (e.g. the best 10 for cost and latency), when the order decides what the model sees. At 20 it is an ordering cost with no measured answer gain.
-- **Which build the app keeps (C as committed, or top 20 without a reranker) is the owner's call.**
+- **Kept (owner, 2026-12-11): "Keep build C".** The app runs build C as committed in `31c316a`; top 20 without a reranker (row 28) stays the measured alternative, one setting away (`RERANKER = None`).
 - Two grades failed on a Bedrock connection error; the run retried itself (`evaluate` exits non-zero on any judge error) and filled them from cache plus three judge calls.
 
 ### The answer model given the top 20 (2026-12-10; measured, not yet adopted)
