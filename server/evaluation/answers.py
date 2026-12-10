@@ -105,7 +105,8 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         settings["embed_model"] = config.EMBED_MODEL
     if config.RERANKER:
         # Only when on, so the answer sets from before 5.1 keep their fingerprints.
-        settings["reranker"] = {"model": config.RERANKER, "candidates": config.RERANK_CANDIDATES}
+        settings["reranker"] = {"model": config.RERANKER, "candidates": config.RERANK_CANDIDATES,
+                                "header": config.RERANK_HEADER}
     if config.DECLINE_OUTSIDE_INDEX:
         # Only when on, so the answer sets from before R3 keep their fingerprints.
         settings["decline_outside_index"] = True

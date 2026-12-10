@@ -27,14 +27,18 @@ EMBED_DIM = 384  # output size of both models above
 # never seen by the search, so those words can never be found.
 CHUNK_WORDS = 160
 CHUNK_OVERLAP_WORDS = 40   # overlap so a sentence split across chunks isn't lost
-TOP_K = 5                  # how many chunks to hand the model
+TOP_K = 20                 # how many chunks to hand the model (5 until the owner's build, 2026-12-11)
 
 # The cross-encoder reranker (ROADMAP 5.1, vectorstore/reranker.py): search
 # returns RERANK_CANDIDATES chunks and the reranker keeps the best TOP_K. The
 # name is the ONNX export under data/models/; None searches without it.
-RERANKER: str | None = None
+# The owner's build (2026-12-11, NEO "Build C"): mxbai-rerank-xsmall-v1 (fp32 ONNX)
+# reads each passage with its filing's header line. With TOP_K = RERANK_CANDIDATES
+# it puts the 20 the model is given in order, best first, rather than cutting them.
+RERANKER: str | None = "reranker-mxbai"
 RERANK_CANDIDATES = 20
-RERANKER_THREADS = 2       # as on Render's shared CPUs (0.7)
+RERANK_HEADER = True
+RERANKER_THREADS = 2       # as on a 2-vCPU instance (D12)
 
 # Cosine similarity below this counts as "not actually related". Without a
 # floor the store always returns its k closest chunks even when nothing in

@@ -6,10 +6,13 @@ and scores the pair, which is slower but sees how the two words line up. So
 search casts the wider net (`config.RERANK_CANDIDATES`) and the reranker picks
 what the answer model is shown.
 
-The model is `cross-encoder/ms-marco-MiniLM-L6-v2`, exported to ONNX by
-`python -m tools.onnx_export reranker` (fp32 in `data/models/reranker`, int8 in
-`data/models/reranker-int8`), and run with onnxruntime + tokenizers alone, as
-on Render (0.7). `config.RERANKER` names the export; None turns reranking off.
+`config.RERANKER` names an ONNX export under data/models/ (`python -m
+tools.onnx_export <name>`), run with onnxruntime + tokenizers alone, as in
+production (0.7, D12); None turns reranking off. The build uses
+`mixedbread-ai/mxbai-rerank-xsmall-v1` (`reranker-mxbai`, the owner's choice,
+2026-12-11); the first 5.1 run used `ms-marco-MiniLM-L6-v2` (`reranker`,
+`reranker-int8`). With `config.RERANK_HEADER` each passage is read after a line
+naming its filing (`header`).
 
 The score each hit carries stays the search's cosine similarity: the reranker
 changes the order only, as the keyword half of hybrid search does.
@@ -50,7 +53,9 @@ def model(name: str):
 
         directory = config.DATA_DIR / "models" / name
         if not (directory / "model.onnx").exists():
-            raise FileNotFoundError(f"no reranker export in {directory}: run `python -m tools.onnx_export reranker`")
+            source = name.removesuffix("-int8")
+            raise FileNotFoundError(f"no reranker export in {directory}: run `python -m tools.onnx_export {source}`"
+                                    " (from server/)")
         _models[name] = OnnxModel(directory, threads=config.RERANKER_THREADS)
     return _models[name]
 
@@ -65,11 +70,26 @@ def scores(question: str, passages: list[str], name: str | None = None) -> np.nd
     return np.asarray(logits, dtype=np.float32).reshape(len(passages), -1)[:, 0]
 
 
+def header(ticker: str, form: str, fiscal_year: int, fiscal_period: str, section: str, text: str) -> str:
+    """The passage as the reranker reads it: one line naming the filing, then the text.
+    A passage alone does not say which company or year it is from; with this line every
+    reranker measured did better (+0.02 to +0.06 recall@5, NEO 5.1)."""
+    period = "full year" if fiscal_period == "FY" else fiscal_period
+    where = f" | {section}" if section else ""
+    return f"{ticker} {form}, fiscal {fiscal_year} {period}{where}\n{text}"
+
+
+def passage(chunk) -> str:
+    if not config.RERANK_HEADER:
+        return chunk.text
+    return header(chunk.ticker, chunk.form, chunk.fiscal_year, chunk.fiscal_period, chunk.section, chunk.text)
+
+
 def rerank(question: str, hits: list[tuple], k: int, name: str | None = None) -> list[tuple]:
     """`hits` ((chunk, cosine) pairs, best first) re-ordered by the cross-encoder, cut to `k`.
     A stable sort, so equal scores keep the search's order."""
     if len(hits) <= 1:
         return hits[:k]
-    logits = scores(question, [chunk.text for chunk, _ in hits], name)
+    logits = scores(question, [passage(chunk) for chunk, _ in hits], name)
     order = np.argsort(-logits, kind="stable")
     return [hits[i] for i in order[:k]]

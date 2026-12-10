@@ -46,6 +46,8 @@ SPECS = {
     "embedder": Spec("embedder", config.EMBED_MODEL, "embedder", _EMBED.max_tokens, _EMBED.pooling),
     "reranker": Spec("reranker", "cross-encoder/ms-marco-MiniLM-L6-v2", "cross", 512),
     # The reranker that won the 5.1 comparison (NEO): read at 512 tokens, as it was measured.
+    # The owner's build (NEO, Build C): mxbai-rerank-xsmall-v1, served in fp32 as it was measured.
+    "reranker-mxbai": Spec("reranker-mxbai", "mixedbread-ai/mxbai-rerank-xsmall-v1", "cross", 512),
     "reranker-gte": Spec("reranker-gte", "Alibaba-NLP/gte-reranker-modernbert-base", "cross", 512),
     "nli": Spec("nli", "cross-encoder/nli-deberta-v3-base", "cross", 512),
 }
@@ -57,7 +59,7 @@ def _export(spec: Spec, out: Path) -> None:
 
     tokenizer = AutoTokenizer.from_pretrained(spec.repo)
     loader = AutoModel if spec.kind == "embedder" else AutoModelForSequenceClassification
-    model = loader.from_pretrained(spec.repo).eval()
+    model = loader.from_pretrained(spec.repo, dtype=torch.float32).eval()   # some repos ship float16
 
     sample = tokenizer(["a sample sentence", "and another"], ["a pair", "of texts"]
                        if spec.kind == "cross" else None,
@@ -111,7 +113,7 @@ def _check(spec: Spec, out: Path) -> float:
 
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
     tokenizer = AutoTokenizer.from_pretrained(spec.repo)
-    model = AutoModelForSequenceClassification.from_pretrained(spec.repo).eval()
+    model = AutoModelForSequenceClassification.from_pretrained(spec.repo, dtype=torch.float32).eval()
     with torch.no_grad():
         reference = model(**tokenizer(pairs, texts, padding=True, truncation=True,
                                       return_tensors="pt")).logits.numpy()

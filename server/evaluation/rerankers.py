@@ -59,13 +59,15 @@ MODELS = {m.name: m for m in [
     # The winner as it would run in production (NEO, D12): ONNX, fp32 and int8, on RERANKER_THREADS.
     Model("gte-onnx", "reranker-gte", "149M", onnx=True),
     Model("gte-onnx-int8", "reranker-gte-int8", "149M", onnx=True),
+    Model("mxbai-onnx", "reranker-mxbai", "71M", onnx=True),        # the owner's build (Build C)
 ]}
 
 
 def header(c: dict) -> str:
-    period = "full year" if c["fiscal_period"] == "FY" else c["fiscal_period"]
-    section = f" | {c['section']}" if c["section"] else ""
-    return f"{c['ticker']} {c['form']}, fiscal {c['fiscal_year']} {period}{section}\n{c['text']}"
+    """The same line the pipeline's reranker reads (vectorstore.reranker.header)."""
+    from vectorstore import reranker
+
+    return reranker.header(c["ticker"], c["form"], c["fiscal_year"], c["fiscal_period"], c["section"], c["text"])
 
 
 # --- Candidates: the top 20 of search alone, once ---------------------------------------

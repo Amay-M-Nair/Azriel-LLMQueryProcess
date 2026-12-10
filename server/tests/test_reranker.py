@@ -92,7 +92,7 @@ def test_retrieve_without_a_reranker_or_with_rerank_off_is_search_alone(fake, mo
 
 def test_a_missing_export_says_how_to_make_it(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
-    with pytest.raises(FileNotFoundError, match="onnx_export reranker"):
+    with pytest.raises(FileNotFoundError, match="onnx_export not-exported"):
         reranker.model("not-exported")
 
 
@@ -118,3 +118,21 @@ def test_the_comparison_header_names_the_filing_and_the_order_follows_the_scores
     chunks = [{"n": 0}, {"n": 1}, {"n": 2}]
     assert [x["n"] for x in rerankers.ranked(chunks, [0.1, 0.9, 0.5])] == [1, 2, 0]
     assert rerankers.ranked(chunks, None) == chunks
+
+
+def test_the_reranker_reads_each_passage_after_its_filings_header(fake, monkeypatch):
+    monkeypatch.setattr(config, "RERANK_HEADER", True)
+    c = Chunk(text="Net sales rose.", source="s", page=1, chunk_id="c0", ticker="AAPL", form="10-K",
+              fiscal_year=2026, fiscal_period="FY", section="MD&A")
+    reranker.rerank("q", [(c, 0.9), (chunk(1, "other"), 0.8)], k=2)
+    assert fake.pairs[0][1] == "AAPL 10-K, fiscal 2026 full year | MD&A\nNet sales rose."
+    monkeypatch.setattr(config, "RERANK_HEADER", False)
+    fake.pairs.clear()
+    reranker.rerank("q", [(c, 0.9), (chunk(1, "other"), 0.8)], k=2)
+    assert fake.pairs[0][1] == "Net sales rose."
+
+
+def test_the_build_reranks_the_twenty_it_hands_the_model():
+    """The owner's build (2026-12-11): mxbai + header, all 20 to the answer model."""
+    assert config.RERANKER == "reranker-mxbai" and config.RERANK_HEADER
+    assert config.TOP_K == config.RERANK_CANDIDATES == 20
