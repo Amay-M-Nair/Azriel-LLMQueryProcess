@@ -75,6 +75,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Reranker fp32, top 20 -> 5 (retrieval only) | 0.395 [0.299–0.492] | 0.294 [0.218–0.371] | 0.323 [0.251–0.397] |  |  |  |  |  | 2026-12-09 · 0fb5727 · v1 |
 | Reranker int8, top 20 -> 5 (retrieval only) | 0.417 [0.320–0.515] | 0.307 [0.230–0.388] | 0.330 [0.257–0.406] |  |  |  |  |  | 2026-12-09 · 0fb5727 · v1 |
 | Answer sees top 20 | 0.373 [0.279–0.471] | 0.314 [0.235–0.397] | 0.340 [0.267–0.417] | 0.950 [0.910–0.981] |  | 91.7% [75.0%–100.0%] · 6.7% of answerable declined | $0.0014 | 28.9s | 2026-12-10 · 2e8f264 · v1 |
+| Build C: mxbai reranker + top 20 | 0.454 [0.355–0.554] | 0.390 [0.301–0.479] | 0.402 [0.320–0.486] | 0.942 [0.897–0.980] |  | 100.0% [100.0%–100.0%] · 6.7% of answerable declined | $0.0014 | 17.3s | 2026-12-10 · 31c316a · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
