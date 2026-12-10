@@ -1,7 +1,7 @@
 {
   "what": "rerankers on the same top 20 (5.1)",
   "date": "2026-12-10",
-  "commit": "2e8f26441b842c2ff0b54d8c15639d8aa817addf",
+  "commit": "98fba1c1e435c23b1e34482d6d1ecd2b66281b3f",
   "uncommitted_changes": true,
   "answers": "bc85d5976596",
   "candidates": 20,
@@ -25,6 +25,11 @@
       "repo": "BAAI/bge-reranker-v2-m3",
       "params": "568M",
       "runtime": "sentence-transformers, CPU"
+    },
+    "gte-onnx-int8": {
+      "repo": "reranker-gte-int8",
+      "params": "149M",
+      "runtime": "onnxruntime"
     }
   },
   "table": {
@@ -585,6 +590,130 @@
           ]
         }
       }
+    },
+    "gte-onnx-int8/plain": {
+      "recall_at_5": {
+        "value": 0.4900749063670411,
+        "ci": [
+          0.3902621722846442,
+          0.5891432584269662
+        ],
+        "n": 89,
+        "vs_search": {
+          "difference": 0.11741573033707864,
+          "ci": [
+            0.025842696629213482,
+            0.21123595505617979
+          ]
+        }
+      },
+      "recall_at_10": {
+        "value": 0.6084269662921348,
+        "ci": [
+          0.5117977528089888,
+          0.7056179775280899
+        ],
+        "n": 89,
+        "vs_search": {
+          "difference": 0.05711610486891385,
+          "ci": [
+            -0.0028089887640449437,
+            0.12265917602996251
+          ]
+        }
+      },
+      "mrr": {
+        "value": 0.376791716398458,
+        "ci": [
+          0.2949780236929113,
+          0.4598642322097378
+        ],
+        "n": 89,
+        "vs_search": {
+          "difference": 0.056449210993163405,
+          "ci": [
+            -0.01923612142795882,
+            0.13145716574128669
+          ]
+        }
+      },
+      "ndcg_at_10": {
+        "value": 0.3965727700356441,
+        "ci": [
+          0.3204472697166068,
+          0.47288817840474634
+        ],
+        "n": 89,
+        "vs_search": {
+          "difference": 0.05655596504068762,
+          "ci": [
+            -0.0033641693724609473,
+            0.11945066436716172
+          ]
+        }
+      }
+    },
+    "gte-onnx-int8/header": {
+      "recall_at_5": {
+        "value": 0.550749063670412,
+        "ci": [
+          0.45449438202247194,
+          0.646633895131086
+        ],
+        "n": 89,
+        "vs_search": {
+          "difference": 0.17808988764044945,
+          "ci": [
+            0.08764044943820225,
+            0.2702247191011236
+          ]
+        }
+      },
+      "recall_at_10": {
+        "value": 0.6162921348314606,
+        "ci": [
+          0.5190964419475657,
+          0.7134831460674157
+        ],
+        "n": 89,
+        "vs_search": {
+          "difference": 0.0649812734082397,
+          "ci": [
+            0.011235955056179775,
+            0.12677902621722847
+          ]
+        }
+      },
+      "mrr": {
+        "value": 0.42528507697047024,
+        "ci": [
+          0.34081590382152177,
+          0.5130214292573843
+        ],
+        "n": 89,
+        "vs_search": {
+          "difference": 0.10494257156517565,
+          "ci": [
+            0.02580657716191424,
+            0.18259946028121835
+          ]
+        }
+      },
+      "ndcg_at_10": {
+        "value": 0.431932689808285,
+        "ci": [
+          0.3524512213200597,
+          0.5124306144561074
+        ],
+        "n": 89,
+        "vs_search": {
+          "difference": 0.09191588481332853,
+          "ci": [
+            0.02779701026817538,
+            0.1576169117436348
+          ]
+        }
+      }
     }
   },
   "timing": {
@@ -619,6 +748,14 @@
     "bge-v2-m3/header": {
       "p50_seconds": 49.258840299997246,
       "p95_seconds": 1168.2145830599911
+    },
+    "gte-onnx-int8/plain": {
+      "p50_seconds": 18.892138099996373,
+      "p95_seconds": 23.930793320003428
+    },
+    "gte-onnx-int8/header": {
+      "p50_seconds": 20.33267390000401,
+      "p95_seconds": 26.637108559999607
     }
   },
   "by_type": {
@@ -1016,6 +1153,94 @@
         "recall_at_10": 0.85,
         "reciprocal_rank": 0.7833333333333333,
         "ndcg_at_10": 0.799356847033974
+      }
+    },
+    "gte-onnx-int8/plain": {
+      "cross_period": {
+        "n": 15,
+        "recall_at_5": 0.43333333333333335,
+        "recall_at_10": 0.5666666666666667,
+        "reciprocal_rank": 0.35500000000000004,
+        "ndcg_at_10": 0.38160048834763416
+      },
+      "definition": {
+        "n": 10,
+        "recall_at_5": 0.27999999999999997,
+        "recall_at_10": 0.4,
+        "reciprocal_rank": 0.10928571428571428,
+        "ndcg_at_10": 0.16331378548577896
+      },
+      "follow_up": {
+        "n": 12,
+        "recall_at_5": 0.5833333333333334,
+        "recall_at_10": 0.5833333333333334,
+        "reciprocal_rank": 0.4300213675213675,
+        "ndcg_at_10": 0.44958315634533735
+      },
+      "summary": {
+        "n": 10,
+        "recall_at_5": 0.44833333333333336,
+        "recall_at_10": 0.48166666666666674,
+        "reciprocal_rank": 0.4583333333333333,
+        "ndcg_at_10": 0.2655325884961367
+      },
+      "table_lookup": {
+        "n": 22,
+        "recall_at_5": 0.356060606060606,
+        "recall_at_10": 0.5833333333333334,
+        "reciprocal_rank": 0.2591991341991342,
+        "ndcg_at_10": 0.31498538382770563
+      },
+      "text_lookup": {
+        "n": 20,
+        "recall_at_5": 0.75,
+        "recall_at_10": 0.85,
+        "reciprocal_rank": 0.583531746031746,
+        "ndcg_at_10": 0.6478914573892541
+      }
+    },
+    "gte-onnx-int8/header": {
+      "cross_period": {
+        "n": 15,
+        "recall_at_5": 0.36666666666666664,
+        "recall_at_10": 0.5333333333333333,
+        "reciprocal_rank": 0.3117948717948718,
+        "ndcg_at_10": 0.3349435418810983
+      },
+      "definition": {
+        "n": 10,
+        "recall_at_5": 0.27999999999999997,
+        "recall_at_10": 0.4,
+        "reciprocal_rank": 0.18611111111111112,
+        "ndcg_at_10": 0.2185021231445409
+      },
+      "follow_up": {
+        "n": 12,
+        "recall_at_5": 0.6666666666666666,
+        "recall_at_10": 0.6666666666666666,
+        "reciprocal_rank": 0.47500000000000003,
+        "ndcg_at_10": 0.5029637601343332
+      },
+      "summary": {
+        "n": 10,
+        "recall_at_5": 0.38833333333333336,
+        "recall_at_10": 0.5016666666666667,
+        "reciprocal_rank": 0.47000000000000003,
+        "ndcg_at_10": 0.2647662171496261
+      },
+      "table_lookup": {
+        "n": 22,
+        "recall_at_5": 0.537878787878788,
+        "recall_at_10": 0.5833333333333334,
+        "reciprocal_rank": 0.3922274695001967,
+        "ndcg_at_10": 0.4126104366819089
+      },
+      "text_lookup": {
+        "n": 20,
+        "recall_at_5": 0.85,
+        "recall_at_10": 0.85,
+        "reciprocal_rank": 0.6141666666666665,
+        "ndcg_at_10": 0.6736089066582611
       }
     }
   },
@@ -5842,6 +6067,1078 @@
         "recall_at_10": 1.0,
         "reciprocal_rank": 1.0,
         "ndcg_at_10": 0.4703652827859579
+      }
+    },
+    "gte-onnx-int8/plain": {
+      "aapl-net-sales-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.3333333333333333
+      },
+      "aapl-net-income-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.3562071871080222
+      },
+      "aapl-iphone-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-net-sales-q1-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "aapl-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-buybacks-9m-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "aapl-services-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-q4-net-sales-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.5,
+        "reciprocal_rank": 0.1,
+        "ndcg_at_10": 0.17723928678404774
+      },
+      "aapl-iphone-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-buybacks-followup-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-wearables-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-fiscal-year-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-sales-drivers-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.5087403079104241
+      },
+      "msft-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-net-income-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-revenue-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-us-revenue-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "msft-openai-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "msft-cloud-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6509209298071326
+      },
+      "msft-cloud-quarters-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6509209298071326
+      },
+      "msft-q4-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-net-income-followup-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-azure-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.2640681225725909
+      },
+      "msft-cloud-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-intelligent-cloud-summary-fy2026": {
+        "recall_at_5": 0.75,
+        "recall_at_10": 0.75,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.16812753627111746
+      },
+      "jpm-net-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.3333333333333333
+      },
+      "jpm-segment-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-cet1-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.05,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-q3-2025": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.6131471927654584
+      },
+      "jpm-employees-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "jpm-net-income-fy2025-text": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-revenue-followup-fy2024": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-expense-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-overhead-ratio-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-rotce-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-results-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.125,
+        "ndcg_at_10": 0.31546487678572877
+      },
+      "jpm-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.5,
+        "reciprocal_rank": 0.1,
+        "ndcg_at_10": 0.17723928678404774
+      },
+      "jnj-sales-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-darzalex-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "jnj-net-earnings-q3-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "jnj-employees-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-us-sales-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "jnj-stelara-decline-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-q4-sales-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.8772153153380493
+      },
+      "jnj-q3-sales-yoy-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "jnj-net-earnings-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-oncology-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.07692307692307693,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-fiscal-year-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-segments-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-stelara-share-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "wmt-net-income-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.08333333333333333,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-associates-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-sams-club-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-international-share-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-revenue-growth-fy2026": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.6131471927654584
+      },
+      "wmt-comp-sales-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-international-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-comparable-sales-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "wmt-segments-summary-fy2026": {
+        "recall_at_5": 0.6,
+        "recall_at_10": 0.6,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.6843515475204855
+      },
+      "wmt-q4-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.3562071871080222
+      },
+      "cvx-employees-fy2025": {
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.3333333333333333,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.20210734650054757
+      },
+      "cvx-production-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-production-outlook-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-dividend-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "cvx-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-revenue-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "cvx-opec-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-oil-equivalent-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.3333333333333333
+      },
+      "cvx-mboed-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-year-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-revenue-q3-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "wmt-china-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.3562071871080222
+      },
+      "wmt-us-ecommerce-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-comp-sales-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jnj-nine-month-sales-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.3333333333333333
+      },
+      "wmt-grocery-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-q3-summary-2025": {
+        "recall_at_5": 0.8,
+        "recall_at_10": 0.8,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.3391602052736161
+      },
+      "aapl-q3-summary-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.5531464700081437
+      },
+      "jnj-q3-segments-summary-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-q3-summary-2026": {
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.6666666666666666,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.40179981797758046
+      },
+      "aapl-services-definition": {
+        "recall_at_5": 0.8,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.23819820987960558
+      }
+    },
+    "gte-onnx-int8/header": {
+      "aapl-net-sales-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "aapl-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-iphone-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-net-sales-q1-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-buybacks-9m-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-services-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "aapl-q4-net-sales-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.07692307692307693,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-iphone-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-buybacks-followup-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-wearables-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-fiscal-year-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-sales-drivers-fy2026": {
+        "recall_at_5": 0.6,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.45221360703148816
+      },
+      "msft-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-net-income-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-revenue-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-us-revenue-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "msft-openai-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "msft-cloud-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.9197207891481876
+      },
+      "msft-cloud-quarters-fy2026": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "msft-q4-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-net-income-followup-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-azure-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "msft-cloud-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-intelligent-cloud-summary-fy2026": {
+        "recall_at_5": 0.75,
+        "recall_at_10": 0.75,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.24630238874073
+      },
+      "jpm-net-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.07142857142857142,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-segment-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-cet1-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.09090909090909091,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-q3-2025": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.6131471927654584
+      },
+      "jpm-employees-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-net-income-fy2025-text": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "jpm-revenue-followup-fy2024": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-expense-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-overhead-ratio-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-rotce-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-results-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.1,
+        "ndcg_at_10": 0.2890648263178879
+      },
+      "jpm-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.5,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.21840743681816419
+      },
+      "jnj-sales-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-darzalex-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "jnj-net-earnings-q3-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.1,
+        "ndcg_at_10": 0.2890648263178879
+      },
+      "jnj-employees-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-us-sales-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jnj-stelara-decline-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-q4-sales-fy2025": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.7903864795495061
+      },
+      "jnj-q3-sales-yoy-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "jnj-net-earnings-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-oncology-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "jnj-fiscal-year-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-segments-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-stelara-share-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-net-income-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "wmt-associates-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-sams-club-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-international-share-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-revenue-growth-fy2026": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.3065735963827292
+      },
+      "wmt-comp-sales-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "wmt-international-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-comparable-sales-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-segments-summary-fy2026": {
+        "recall_at_5": 0.6,
+        "recall_at_10": 0.8,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.8013122149737618
+      },
+      "wmt-q4-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-net-income-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "cvx-employees-fy2025": {
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.3333333333333333,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.2960819109658652
+      },
+      "cvx-production-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "cvx-production-outlook-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-dividend-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "cvx-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-revenue-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-opec-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-oil-equivalent-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "cvx-mboed-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-year-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-revenue-q3-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "wmt-china-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-us-ecommerce-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-comp-sales-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "jnj-nine-month-sales-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "wmt-grocery-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-q3-summary-2025": {
+        "recall_at_5": 0.8,
+        "recall_at_10": 0.8,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.3391602052736161
+      },
+      "aapl-q3-summary-2026": {
+        "recall_at_5": 0.8,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.4599715079731103
+      },
+      "jnj-q3-segments-summary-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-q3-summary-2026": {
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.6666666666666666,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.34870224750355494
+      },
+      "aapl-services-definition": {
+        "recall_at_5": 0.8,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.2530614822099702
       }
     }
   }

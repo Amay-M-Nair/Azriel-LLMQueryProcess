@@ -45,6 +45,8 @@ SPECS = {
     # The search model as the embedder builds it (bge-small from 4.6: CLS-pooled, 512 tokens).
     "embedder": Spec("embedder", config.EMBED_MODEL, "embedder", _EMBED.max_tokens, _EMBED.pooling),
     "reranker": Spec("reranker", "cross-encoder/ms-marco-MiniLM-L6-v2", "cross", 512),
+    # The reranker that won the 5.1 comparison (NEO): read at 512 tokens, as it was measured.
+    "reranker-gte": Spec("reranker-gte", "Alibaba-NLP/gte-reranker-modernbert-base", "cross", 512),
     "nli": Spec("nli", "cross-encoder/nli-deberta-v3-base", "cross", 512),
 }
 

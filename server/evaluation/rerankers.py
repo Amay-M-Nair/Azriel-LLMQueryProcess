@@ -56,6 +56,9 @@ MODELS = {m.name: m for m in [
     Model("mxbai-xsmall", "mixedbread-ai/mxbai-rerank-xsmall-v1", "71M"),
     Model("gte-modernbert", "Alibaba-NLP/gte-reranker-modernbert-base", "149M"),
     Model("bge-v2-m3", "BAAI/bge-reranker-v2-m3", "568M"),
+    # The winner as it would run in production (NEO, D12): ONNX, fp32 and int8, on RERANKER_THREADS.
+    Model("gte-onnx", "reranker-gte", "149M", onnx=True),
+    Model("gte-onnx-int8", "reranker-gte-int8", "149M", onnx=True),
 ]}
 
 
@@ -187,7 +190,16 @@ def main(argv: list[str] | None = None) -> int:
     zero = dict.fromkeys(NAMES, 0.0)
     per = {"search": {c.id: retrieval(c, cands[c.id]["chunks"]) if c.id in cands else zero for c in cases}}
     timing = {}
+    # Score the models asked for; report every model whose scores are all saved, so a
+    # run for one model does not drop the others from the table.
     for name in args.models:
+        scores_for(MODELS[name], cands)
+    def saved(n: str) -> int:
+        path = WORK_DIR / f"{n}_{ANSWERS}.jsonl"
+        return len(path.read_text(encoding="utf-8").splitlines()) if path.exists() else 0
+
+    reported = [n for n in MODELS if saved(n) >= len(cands)]
+    for name in reported:
         model = MODELS[name]
         got = scores_for(model, cands)
         for variant in VARIANTS:
@@ -214,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
         "uncommitted_changes": dirty, "answers": ANSWERS, "candidates": config.RERANK_CANDIDATES,
         "models": {n: {"repo": MODELS[n].repo, "params": MODELS[n].params,
                        "runtime": "onnxruntime" if MODELS[n].onnx else "sentence-transformers, CPU"}
-                   for n in args.models},
+                   for n in reported},
         "table": table, "timing": timing,
         "by_type": {key: by_type(cases, scores, NAMES) for key, scores in per.items()},
         "per_case": per,

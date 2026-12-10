@@ -182,6 +182,14 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
   - **Cost:** Groq about 101 gpt-oss-120b answers (6 per-minute waits, none regenerated). Bedrock 456 judge calls, about $0.50.
 - **Tests:** 9 new in `tests/test_intent_routing.py`: the company rule (names, tickers, whole words only, indexed companies only), the follow-up rule, what the model is shown, search-anyway, clarify only when empty, and the stage temperatures.
 
+### D12. Hosting moves to Google Cloud with at least 2 GB, not Render free
+- **Status:** decided by the owner on 2026-12-10: "yes 2GB is fine, I will use google cloud deployment for that".
+- **ROADMAP.md says:** "React + FastAPI on Render" (Stack); 0.7 targets "Render free (512 MB)"; 9.4 is a `render.yaml` deployment, with a Render cron job or GitHub Actions for the 2.7 refresh.
+- **Why:** the reranker that wins 5.1 (gte-reranker-modernbert-base with the header, recall@5 +0.176, MRR +0.141) is ~150 MB even in int8, and bge-small already uses ~480 MB of Render free's 512 MB (0.7, 4.6). 2 GB holds both with room for Phases 7–8.
+- **What changes:** 9.4 deploys to Google Cloud (the service and the memory size are settled at 9.4: Cloud Run with 2 GiB is the obvious fit for one FastAPI container), not `render.yaml`. 0.7's memory budget becomes 2 GB, so the reranker no longer has to be the smallest that fits. 9.4's refresh schedule becomes Cloud Scheduler or GitHub Actions, checked then.
+- **What stays the same:** the ONNX-only serving path (onnxruntime + tokenizers, no torch) and 0.7's rule that a model's export is checked against the original before it is kept; 9.4's *done when*.
+- **Before 9.4:** time the chosen reranker on the instance's CPU (Cloud Run's vCPUs, not this desktop), and re-measure memory (R12).
+
 ---
 
 ## Decisions within the roadmap
@@ -245,6 +253,10 @@ After the honest review (owner, 2026-12-09: "test the rerankers and metrics"). `
 - **gte over bge-v2-m3:** the same recall@5, MRR within 0.011, at a quarter of the size.
 - **Timing here is not usable for a decision.** sentence-transformers on CPU in float32, sharing the CPU with the top-20 run and its judge, and the PC slept for about six hours mid-run (bge's p95 of 1,168 s is that sleep). Per variant p50: MiniLM int8 2.3 s (on 2 threads, against 1.3 s alone in the first run), mxbai 2.0 s, gte 11 s, bge 47 s. The decision needs gte timed alone, exported to ONNX (fp32 and int8) as MiniLM was, on `RERANKER_THREADS`.
 - **Render:** gte is 149M parameters, about 600 MB in fp32 and ~150 MB in int8; with bge-small (~480 MB used with MiniLM's int8 reranker, 0.7 and 4.6) it does not fit the free 512 MB. mxbai-xsmall int8 (~70 MB) is borderline. So the choice is between a reranker that fits (mxbai-xsmall + header: +0.093 recall@5, +0.076 MRR) and one that wins (gte + header: +0.176, +0.141) on a 2 GB instance. **For the owner** (9.4's hosting).
+- **gte in ONNX, as production would run it (2026-12-11).** `python -m tools.onnx_export reranker-gte` (599 MB; max |onnx − torch| = 1.1e-6, so fp32 ONNX ranks exactly as the table above) and an int8 copy (`spike_memory.quantize`, 151 MB). Scored on the same top 20 with nothing else running, on `RERANKER_THREADS` = 2:
+  - **int8 + header: recall@5 0.551 (+0.178 [+0.088, +0.270]), MRR 0.425 (+0.105 [+0.026, +0.183])**, recall@10 0.616, nDCG@10 0.432. The recall gain is fp32's; MRR is 0.036 below fp32's 0.461 (int8 moves the right passage down a place now and then).
+  - **Time per question (20 passages): int8 p50 20.3 s, p95 26.6 s; fp32 16–28 s** on the two cases timed before it was stopped. int8 saves memory (151 MB against 599), not time: the cost is the arithmetic of a 149M-parameter, 22-layer model over 20 × ~300 tokens, about the same either way on this CPU.
+  - **So gte cannot run as-is on 2 vCPUs.** Levers, none measured yet: more vCPUs (time falls about in proportion: ~10 s on 4, ~5 s on 8); fewer candidates (10–15) or passages cut to ~256 tokens (both roughly proportional, likely some recall lost); a hosted reranker API (~0.3–1 s; needs the owner's account and key); or mxbai-xsmall + header (2.0 s, half the gain). **For the owner.**
 - **Bedrock's rerankers (Cohere Rerank 3.5, Amazon Rerank 1.0) were not tested:** the Bedrock API key's IAM user has an explicit deny on `bedrock:CallWithBearerToken` for bedrock-runtime (us-east-1 and us-west-2); `amazon.rerank-v1:0` is also not offered in us-east-1. Changing that policy is the owner's.
 - **Float32 for sentence-transformers:** mxbai-xsmall's repo ships float16 weights, which a CPU runs slowly; its first 10 cases were dropped and it was scored again in float32.
 
