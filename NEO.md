@@ -1217,6 +1217,41 @@ Only the failures that matter most: an answer that states a wrong figure as if i
 
 ---
 
+## Files removed from data/ (2026-12-11, owner: "if not needed for further development or use in running the system then delete it but ensure every information is noted in neo.md")
+`data/` is not in git, so this is the record of what went and what it held. Every run's numbers live in `server/evaluation/results/*.json` (in git) and in the sections above; the run logs only held progress lines, and what they held beyond that is written here.
+
+**Run logs (deleted), with the run each belonged to:**
+
+| Log | Run | Results file | Answer set | Outcome not recorded elsewhere |
+|---|---|---|---|---|
+| `embeddings_run.log` | 4.6 retrieval-only embeddings comparison (2026-12-07) | `embeddings_{minilm,bge,bge_query,minilm_int8}.json` | — | embedding the 31,381 snapshot chunks took 772 s; top-1 cosine MiniLM 0.72, bge-small 0.81, bge + query instruction 0.79, MiniLM int8 0.69 |
+| `reembed_run.log` | 4.6 Neon re-embed with bge-small (2026-12-08) | — | — | applied migration 005; 84 filings: AAPL 12 (fiscal 2024–2026), CVX 15, JNJ 15, JPM 15 (2023–2026), MSFT 13, WMT 14 (2024–2027); totals as in 4.6 above |
+| `bge_eval_run.log`, `bge_eval_run2.log` | 4.6 full row on Bedrock (2026-12-08) | `bge_small.json` | `359a1a3b923c` | the first attempt stopped after an API call returned 500 (internal server error); the second completed |
+| `full_tests_after_46.log` | full test suite after 4.6 (2026-12-08) | — | — | 606 passed, 1 failed, 8 errors, all in Neon tests (`test_embeddings`, `test_logging`, `test_parity`) and all from Neon closing the connection mid-run |
+| `rerun_neon_tests.log` | the Neon tests above, run again | — | — | 42 passed; ticked 2.6 and 4.6 |
+| `r6_temp_00.log`, `r6_temp_03.log`, `r6_temp_10.log` | R6, answer temperature 0 / 0.3 / 1.0 (2026-12-08) | `temp_00.json`, `temp_03.json`, `temp_10.json` | `bc85d5976596`, `439724de8cb5`, `6dfa4f2ff15f` | the 1.0 run's one judge error was a connection error (in R6 above) |
+| `r51_rerank.log`, `r51_rerank-int8.log` | 5.1 MiniLM reranker, retrieval only (2026-12-09) | `reranker_retrieval.json`, `reranker_int8_retrieval.json` | reads `bc85d5976596` | the first two attempts died on Neon (a dropped session at question 70, then a DNS failure) |
+| `top20.log` | the answer model given the top 20 (2026-12-10) | `top_20.json` | `06668ef42596` | a first attempt died on a Neon drop while re-searching; one more attempt failed at start on DNS |
+| `rerankers.log`, `rerankers_gte_onnx.log`, `rerankers_gte_int8.log`, `rerankers_mxbai_onnx.log` | the five-reranker comparison and the ONNX timings (2026-12-10 to 12-11) | `rerankers_compare.json` | reads `bc85d5976596` | gte fp32 ONNX was stopped after 2 cases (16–28 s each); the PC slept about six hours during bge-v2-m3 |
+| `export_mxbai.log` | `onnx_export reranker-mxbai` (2026-12-11) | — | — | 284 MB, max \|onnx − torch\| 3.8e-6 (in Build C above) |
+| `tests_build_c.log` | full test suite on Build C (2026-12-11) | — | — | 637 passed, 2 warnings, 13 min 28 s |
+| `build_c.log` | Build C full run (2026-12-11) | `build_c.json` | `5225e2190219` | attempt 1 stopped with the session after 9 answers, resumed from them; then exited non-zero on 2 judge connection errors and filled them on the next attempt |
+
+**Model exports (deleted; none is used by the build or planned for one).** Each can be made again with `python -m tools.onnx_export <name>` from `server/`, checked against PyTorch as it is written:
+- `reranker`, `reranker-int8`: ms-marco-MiniLM-L6-v2 fp32 (88 MB) and int8 (23 MB), the first 5.1 reranker. The int8 copy was made by `tools.spike_memory.quantize("reranker")`.
+- `reranker-gte`, `reranker-gte-int8`: gte-reranker-modernbert-base fp32 (575 MB) and int8 (148 MB; `spike_memory.quantize("reranker-gte")`). Not chosen: ~20 s a question on 2 threads.
+- `embedder-int8`: MiniLM int8 (23 MB), ruled out in 4.6.
+- `embedder`: still MiniLM (87 MB), stale since 4.6. 9.4 needs `python -m tools.onnx_export embedder` (bge-small, CLS-pooled) anyway.
+
+**Kept models:** `reranker-mxbai` (the build's reranker; production must make it with `onnx_export reranker-mxbai` or ship it in the image), `nli` and `nli-int8` (7.2's offline second opinion).
+
+**Comparison caches (deleted, finished comparisons):**
+- `chunking/{recursive,section,parent_child}-*.npy` (256 MB): 4.4's vectors for each chunking strategy. Results in `chunking_*.json`; `python -m evaluation.chunking` rebuilds them (about 13 minutes each to embed).
+- `embeddings/minilm-int8-*.npy` (46 MB): 4.6's int8 MiniLM vectors. Results in `embeddings_minilm_int8.json`.
+- `retrieval_only/` (empty) and the Python, pytest and ruff caches.
+
+**Kept data:** `filings`, `snapshot_chunks`, `keyword_cache`; `embeddings/bge-small-*.npy` (`db/ingest.py` reuses it, so a re-ingest does not embed 31,381 chunks again); `answer_cache` and `judge_cache` (every answer and grade, so a re-run costs nothing); `rerankers/` (the saved top 20 per question the comparison tool reuses); `groundedqa.log` (the app's own log); `refresh_log.jsonl` (2.7). `uploads/` (the old app's uploaded PDFs, the owner's own files) is left for the owner.
+
 ## Proposals (not agreed)
 
 - **P1. RAGAS only on key runs.** Run RAGAS on the baseline, on the best configuration of each phase, and on the final system: about 6–8 runs, not one per ablation. Retrieval metrics still run on every experiment, since they cost nothing. On Bedrock this is about $20–30 in all; RAGAS on every ablation (~20 runs) would be about $65.
