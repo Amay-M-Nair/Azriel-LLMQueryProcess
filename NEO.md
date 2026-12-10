@@ -206,6 +206,48 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **Decision (Claude, 2026-12-09; for the owner to confirm):** `config.RERANKER` stays None. +0.045 on recall@5 is not a win the golden set can show, and it costs 1.3 s or more a question. int8 stays the candidate: to save runs (owner, 2026-12-09: fewer runs), it is not given a full row of its own; whether it goes into the one full run after 5.2–5.3 is the owner's call.
 - **Neon dropped long sessions twice** during these runs (at question 70, then again). `retrieval_only` now reconnects on a lost connection and saves each question as it finishes (`data/retrieval_only/`), so a run cut short resumes where it stopped.
 
+### The answer model given the top 20 (2026-12-10; measured, not yet adopted)
+From the honest review (owner, 2026-12-09: "yes test top 20"). One full run, `evaluate --top-k 20 --answer-host bedrock`, otherwise the temperature-0 run (R6): the same search, but the answer model gets the top 20 passages instead of 5. Row 28, `results/top_20.json`, answers `06668ef42596`. Recall@5 is still scored on the first 5, so the retrieval columns are unchanged.
+
+| Paired against temperature 0 (n=89) | Top 5 | Top 20 | Difference [95%] |
+|---|---|---|---|
+| Answer correctness | 0.511 | **0.594** | **+0.084 [+0.036, +0.133]** |
+| Figure recall (n=79) | 0.396 | **0.558** | **+0.162 [+0.095, +0.237]** |
+| Multi-hop pass (n=15) | 6 | **9** | +0.200 [+0.000, +0.400] |
+| Context recall | 0.610 | **0.835** | **+0.224 [+0.144, +0.307]** |
+| Answer relevancy | 0.744 | 0.810 | +0.066 [−0.002, +0.136] |
+| Faithfulness | 0.978 | 0.950 | −0.029 [−0.072, +0.009] |
+| Context precision | 0.458 | 0.413 | **−0.045 [−0.077, −0.016]** |
+| Answerable wrongly declined | 13 | **6** | |
+| Unanswerable declined | 11/12 | 11/12 | the same miss (`jpm-ceo-pay-fy2025`) |
+| $/query | $0.00075 | $0.00143 | |
+| p50 / p95 | 6.8 s / 11.0 s | 11.8 s / 28.9 s | |
+
+- **The largest gain since the baseline:** correctness, figure recall and context recall all clear zero; wrong refusals halve. The evidence at ranks 6–20 (recall@20 0.644 against recall@5 0.373) now reaches the model.
+- **Faithfulness is a tie, not the 0.743 first reported.** The judge read only the first 5 passages (`config.JUDGE_CONTEXTS = 5`, "what the answer model saw"), so an answer citing passage 9 or 20 was graded unsupported (e.g. `jpm-overhead-ratio-definition`: correctness 1.0, faithfulness 0). Fixed: `judge.sample_for` now gives the judge every passage the answer was given and the setting is gone. Every earlier answer was given 5, so their samples and cached grades are unchanged. Test: `tests/test_judge.py`.
+- **Context precision falls** (more passages, more of them off the point), as expected.
+- **The cost is latency:** p95 2.6 times, and twice the price (still under $0.0015). With a reranker (below), fewer passages may keep most of the gain; that is the next measurement.
+- **Neon** dropped the session twice during this run's search re-check ("terminating connection due to administrator command"). `evaluate` now reconnects there (`searched_again`); the answers and grades are cached, so a cut run loses nothing.
+
+### 5.1 (continued) — Four rerankers on the same top 20, with and without a header (2026-12-10)
+After the honest review (owner, 2026-12-09: "test the rerankers and metrics"). `python -m evaluation.rerankers` searches each answerable case's top 20 once (the temperature-0 answers' queries and filters), then has every reranker re-order that same list twice: the passage as stored ("plain"), and with a one-line header naming company, form, fiscal period and section ("header", e.g. "AAPL 10-K, fiscal 2026 full year | MD&A"). No answer model, no judge. Saved as it goes (`data/rerankers/`); results in `results/rerankers_compare.json` (no Results row: eight variants would swamp the table).
+
+| Reranker | Params | Recall@5 vs search (0.373) | MRR vs search (0.320) | Recall@10 | nDCG@10 |
+|---|---|---|---|---|---|
+| ms-marco MiniLM-L6, int8 (ONNX) | 22M | plain 0.417 (+0.045 [−0.031, +0.124]); header 0.455 (**+0.082 [+0.006, +0.162]**) | plain −0.004; header +0.040 | 0.524 / 0.557 | 0.330 / 0.368 |
+| mxbai-rerank-xsmall-v1 | 71M | plain 0.445 (+0.072); header 0.466 (**+0.093 [+0.022, +0.169]**) | header **+0.076 [+0.008, +0.147]** | 0.586 / 0.592 | 0.365 / 0.407 |
+| **gte-reranker-modernbert-base** | 149M | plain 0.524 (**+0.151**); header **0.549 (+0.176 [+0.088, +0.266])** | header **0.461 (+0.141 [+0.070, +0.213])** | 0.633 / 0.633 | 0.439 / 0.461 |
+| bge-reranker-v2-m3 | 568M | plain 0.497 (+0.125); header 0.549 (+0.176 [+0.088, +0.269]) | header 0.472 (+0.152 [+0.082, +0.225]) | 0.622 / 0.633 | 0.432 / 0.466 |
+
+- **The first 5.1 result was the model, not reranking.** MiniLM-L6 (2021, web search) tied; a current reranker gains +0.15 to +0.18 recall@5 with intervals well clear of zero. The ceiling is recall@20, 0.644: gte with the header puts 0.549 of it in the top 5.
+- **The header helps every model** (+0.02 to +0.05 recall@5): a passage alone does not say which company or year it is from.
+- **By type, gte + header** (recall@5, search → reranked): text lookups 0.60 → 0.85, table lookups 0.31 → 0.54, follow-ups 0.42 → 0.67, summaries 0.25 → 0.47, cross-period 0.33 → 0.37, definitions 0.18 → 0.18. The table losses of MiniLM are gone.
+- **gte over bge-v2-m3:** the same recall@5, MRR within 0.011, at a quarter of the size.
+- **Timing here is not usable for a decision.** sentence-transformers on CPU in float32, sharing the CPU with the top-20 run and its judge, and the PC slept for about six hours mid-run (bge's p95 of 1,168 s is that sleep). Per variant p50: MiniLM int8 2.3 s (on 2 threads, against 1.3 s alone in the first run), mxbai 2.0 s, gte 11 s, bge 47 s. The decision needs gte timed alone, exported to ONNX (fp32 and int8) as MiniLM was, on `RERANKER_THREADS`.
+- **Render:** gte is 149M parameters, about 600 MB in fp32 and ~150 MB in int8; with bge-small (~480 MB used with MiniLM's int8 reranker, 0.7 and 4.6) it does not fit the free 512 MB. mxbai-xsmall int8 (~70 MB) is borderline. So the choice is between a reranker that fits (mxbai-xsmall + header: +0.093 recall@5, +0.076 MRR) and one that wins (gte + header: +0.176, +0.141) on a 2 GB instance. **For the owner** (9.4's hosting).
+- **Bedrock's rerankers (Cohere Rerank 3.5, Amazon Rerank 1.0) were not tested:** the Bedrock API key's IAM user has an explicit deny on `bedrock:CallWithBearerToken` for bedrock-runtime (us-east-1 and us-west-2); `amazon.rerank-v1:0` is also not offered in us-east-1. Changing that policy is the owner's.
+- **Float32 for sentence-transformers:** mxbai-xsmall's repo ships float16 weights, which a CPU runs slowly; its first 10 cases were dropped and it was scored again in float32.
+
 ### 4.6 — Embedding comparison (2026-12-07 to 12-08; done, bge-small adopted)
 - **Where:** `server/evaluation/embeddings.py` (`python -m evaluation.embeddings --answers 61a247df783e`).
 - **How it was measured:** retrieval only, no model calls, like 4.4. The same 31,381 recursive text chunks are searched in memory with 4.4's `Index` (pool, blend, floor, keyword rescue, CompactBM25), with each cached answer's query and 4.3 filter. Only the vectors differ. The MiniLM row repeats 4.4's recursive row case for case (checked in `tests/test_embeddings.py`).
@@ -1142,4 +1184,16 @@ Only the failures that matter most: an answer that states a wrong figure as if i
 - **P3. Check the judge early, not only in 7.5.** After the 1.8 run, the owner hand-labels about 25 grades (faithfulness and answer correctness). Agreement is reported as Cohen's kappa with a CI (`metrics.py` already has it), before the baseline numbers are used to decide anything. 7.5 keeps the full ~50-label calibration. Cost: the owner's time, $0.
 - **P4. An exact figure check beside answer correctness.** Free and deterministic: does the answer state the reference's figures (allowing rounding and millions written as billions), and does it state figures the reference does not? `golden check` already matches numbers this way. For financial questions this is a firmer signal than an LLM's statement matching, and it catches the case above, where the judge's leniency did not.
 - **P5. Remove the FAISS code.** *Agreed by the owner on 2026-11-29, for now rather than 4.1, and done: see D6.*
+- **P6. Answer figure questions from XBRL facts, and the text for the why** (Claude, 2026-12-09, from the honest review; for the owner's review).
+  - **The gap:** every figure is read from 160-word text chunks, and figures are where the pipeline fails: figure recall 0.396, multi-hop pass 6 of 15, and R4's worst cases (a share count reported as pay, a figure multiplied out and cited as read, net sales for revenue, U.S. for worldwide). SEC filings tag their figures as XBRL facts (`us-gaap:Revenues`, `us-gaap:NetIncomeLoss`, … with the period, units and segment), and financial QA systems built for this answer figures from those facts and use the text to explain them.
+  - **Already in hand:** the snapshot's filings are inline XBRL (`ingestion/document_loader.py` drops the hidden facts block today, as ROADMAP 1.3 says). The facts can be read from the files we hold, offline, with no new service; SEC's companyfacts API (`data.sec.gov/api/xbrl/companyfacts/`) is the same data as JSON.
+  - **Shape:** at ingest, store each filing's facts in a `facts` table (ticker, concept, label, period start/end, fiscal year/period, value, unit, segment axis/member, accession). At query time, the facts (4.3's ticker and periods) pick candidate facts; the answer is given the matching facts beside the passages, marked as exact figures. Q4 flow figures are the FY fact minus the nine-month fact, which is 6.1's subtraction with exact inputs.
+  - **What it would change:** figure recall, multi-hop pass, table lookups and the units errors (a share count has unit `shares`, not `USD`). It overlaps 6.1 (`calculator.py`'s inputs) and 7.3 (figures matched against "the extracted tables": the facts are better).
+  - **Cost and risk:** one new table and an ingest step; no new model, no change to bge-small or the build's search. Concept names vary by company (custom `aapl:` tags, segment members), so a label match is needed, not only standard concepts. Measured as the other changes: figure recall, multi-hop pass and correctness by type, paired against the temperature-0 run.
+  - **Where it would sit:** after Phase 5, before or as part of 6.1. It is a Departure if agreed (ROADMAP has no structured-figures step).
+- **P7. Bring the figure check forward, out of Phase 7** (Claude, 2026-12-09; for the owner's review).
+  - **The gap:** nothing checks a figure before it is shown. R4's case 1 ($200,000 "pay", a share count) and case 2 ($14.1 billion, multiplied and cited as read) both scored faithfulness 1.0 from the judge, so the judge will not catch them either. One such answer in front of a reader costs more trust than any search gain earns.
+  - **Shape (a slice of 7.3, deterministic and free):** after the answer, every figure in a claim must appear in one of the passages it cites (`evaluation/figures.py` already matches figures with rounding and units), or come from the calculator, or (with P6) from a fact. A figure that does not is either removed with its claim or the answer is marked partly unsupported; and a figure whose cited text gives it in shares, or as a percentage, cannot be stated as dollars.
+  - **What it would change:** the rate of confidently wrong figures, which no metric shows yet; report it as "claims with an unsupported figure" before and after (7.4's measure, early). It may raise refusals a little; R2 reports both refusal numbers, so that is visible.
+  - **Where it would sit:** right after Phase 5 (or with P6). 7.1–7.4 keep the general claim checking; this is only the numeric part, moved earlier. A Departure if agreed.
 - **P2. Somewhere to see online metrics.** The roadmap records traces (8.3 MLflow tracing), but nothing aggregates live metrics into a view, feedback signal or alert. Could join Phase 8 or 9.

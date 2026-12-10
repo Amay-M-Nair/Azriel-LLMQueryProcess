@@ -83,6 +83,31 @@ def deep_contexts(store, record: dict, k: int = DEEP_K) -> list[dict]:
             for c, _score in retrieve(store, record["search_query"], k=k, filters=narrowed)]
 
 
+RECONNECT_TRIES = 4
+
+
+def searched_again(store, search, case_id: str):
+    """`search()`, connecting to Neon again if it drops the session, as it does now
+    and then on a long run (5.1). The answers are cached, so nothing else is redone."""
+    import psycopg
+
+    from db import connection
+
+    for attempt in range(1, RECONNECT_TRIES + 1):
+        try:
+            return search()
+        except psycopg.OperationalError as error:
+            if attempt == RECONNECT_TRIES:
+                raise
+            print(f"  connection lost on {case_id} ({str(error).splitlines()[0]}); reconnecting", flush=True)
+            time.sleep(5 * attempt)
+            fresh = connection.connect()
+            fresh.autocommit = True
+            for holder in (store, store.keyword):
+                if holder is not None and hasattr(holder, "conn"):
+                    holder.conn = fresh
+
+
 def retrieval_scores(case: golden.GoldenCase, record: dict, deep: list[dict],
                      wide: list[dict] | None = None) -> dict[str, float]:
     """Recall@5 on what the answer model saw; recall@10, MRR and nDCG@10 on the top 10;
@@ -339,7 +364,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--answer-temperature", type=float,
                         help="the answer stage's temperature for this run (NEO, R6; 6.2); "
                              "the answer fingerprint records it")
+    parser.add_argument("--top-k", type=int,
+                        help="how many passages the answer model is given for this run (NEO, 5.x top 20); "
+                             "recall@5 is still scored on the first 5; the answer fingerprint records it")
     args = parser.parse_args(argv)
+    if args.top_k is not None:
+        config.TOP_K = args.top_k
     if args.answer_temperature is not None:
         config.GROQ_STAGE_TEMPERATURES = {**config.GROQ_STAGE_TEMPERATURES, "answer": args.answer_temperature}
     config.HYBRID_FUSION = args.fusion
@@ -376,8 +406,9 @@ def run(args, snapshot: dict, store) -> int:
         return 0
 
     print("scoring retrieval", flush=True)
-    retrieval = {c.id: retrieval_scores(c, records[c.id], deep_contexts(store, records[c.id]),
-                                        deep_contexts(store, records[c.id], k=WIDE_K))
+    retrieval = {c.id: searched_again(store, lambda: retrieval_scores(
+                     c, records[c.id], deep_contexts(store, records[c.id]),
+                     deep_contexts(store, records[c.id], k=WIDE_K)), c.id)
                  for c in judge.answerable(cases)}
 
     grades, judge_name, report = {}, None, None

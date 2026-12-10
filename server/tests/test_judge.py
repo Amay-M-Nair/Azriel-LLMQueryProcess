@@ -84,12 +84,13 @@ def test_a_follow_up_carries_its_conversation():
     assert judge.user_input_for(follow) == "User: Net sales in 2026?\nAssistant: $1,000 million.\nUser: And the year before?"
 
 
-def test_a_sample_takes_the_answer_the_top_contexts_and_the_golden_reference():
-    answer = {"response": "It was $1,000 million [1].",
-              "contexts": [{"text": f"chunk {i}"} for i in range(8)]}
+def test_a_sample_takes_the_answer_every_context_it_saw_and_the_golden_reference():
+    answer = {"response": "It was $1,000 million [9].",
+              "contexts": [{"text": f"chunk {i}"} for i in range(20)]}
     s = judge.sample_for(case(), answer)
-    assert s.response == "It was $1,000 million [1]."
-    assert s.contexts == tuple(f"chunk {i}" for i in range(config.JUDGE_CONTEXTS))
+    assert s.response == "It was $1,000 million [9]."
+    assert s.contexts == tuple(f"chunk {i}" for i in range(20)), "a citation of passage 9 can be checked"
+    assert judge.sample_for(case(), answer, contexts=5).contexts == tuple(f"chunk {i}" for i in range(5))
     assert s.reference == "$1,000 million."
 
 

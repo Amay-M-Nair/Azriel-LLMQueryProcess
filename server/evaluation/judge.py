@@ -105,7 +105,10 @@ def user_input_for(case: golden.GoldenCase) -> str:
     return f"{turns}\nUser: {case.question}"
 
 
-def sample_for(case: golden.GoldenCase, answer: dict, contexts: int = config.JUDGE_CONTEXTS) -> Sample:
+def sample_for(case: golden.GoldenCase, answer: dict, contexts: int | None = None) -> Sample:
+    """The judge reads every passage the answer model was given (all of the record's
+    `contexts`), unless `contexts` cuts it shorter. Until the top-20 run every answer
+    was given 5, so their samples, and the grades cached for them, are unchanged."""
     return Sample(
         case_id=case.id,
         user_input=user_input_for(case),

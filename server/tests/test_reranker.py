@@ -106,3 +106,15 @@ def test_the_rows_show_recall_against_the_added_latency(variant, out):
     assert result["questions"]["answerable"] == 89 and not result["drift"], "the same top 5 the answers saw"
     timing = result["reranker"]
     assert timing["pairs"] > 0 and timing["ms_per_pair"] > 0 and timing["p95_seconds"] >= timing["p50_seconds"] > 0
+
+
+def test_the_comparison_header_names_the_filing_and_the_order_follows_the_scores():
+    from evaluation import rerankers
+
+    c = {"text": "Net sales rose.", "ticker": "AAPL", "form": "10-K", "fiscal_year": 2026,
+         "fiscal_period": "FY", "section": "MD&A"}
+    assert rerankers.header(c) == "AAPL 10-K, fiscal 2026 full year | MD&A\nNet sales rose."
+    assert rerankers.header({**c, "fiscal_period": "Q3", "section": ""}).startswith("AAPL 10-K, fiscal 2026 Q3\n")
+    chunks = [{"n": 0}, {"n": 1}, {"n": 2}]
+    assert [x["n"] for x in rerankers.ranked(chunks, [0.1, 0.9, 0.5])] == [1, 2, 0]
+    assert rerankers.ranked(chunks, None) == chunks
