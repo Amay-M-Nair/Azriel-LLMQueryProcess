@@ -135,7 +135,8 @@ each a different way in:
 Rules:
 - Keep the company and every fiscal period the question names, in every query.
 - Never write a figure, a percentage or an amount the question does not give.
-- One line each, a search query rather than a sentence of explanation."""
+- One line each, in plain words: a search query rather than a sentence of
+  explanation, with no quotation marks and no search operators."""
 
 MULTI_QUERY_USER = """Question: {query}"""
 

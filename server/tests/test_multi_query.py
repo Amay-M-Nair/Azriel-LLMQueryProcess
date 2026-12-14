@@ -216,3 +216,12 @@ def test_the_row_compares_recall_at_20_against_build_c():
     assert result["questions"]["answerable"] == 89
     assert result["answers"] == "5225e2190219", "Build C's queries and filters"
     assert 0 <= result["union_recall"] <= 1 and result["timing"]["model_call"]["n"] >= 0
+
+
+def test_the_union_row_reranks_every_candidate():
+    path = RESULTS / "multi_query_union_retrieval.json"
+    if not path.exists():
+        pytest.skip("run  python -m evaluation.expansion multi-query")
+    result = json.loads(path.read_text(encoding="utf-8"))
+    assert "every chunk" in result["reranked"] and result["answers"] == "5225e2190219"
+    assert result["timing"]["rerank"]["pairs_p50"] >= config.RERANK_CANDIDATES

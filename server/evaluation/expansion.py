@@ -7,7 +7,9 @@ its cached answer searched with (Build C's answers by default), twice:
 - **before:** the build's search, the question alone, top 20 ordered by the reranker;
 - **after:** the question plus the expansion's queries, each searched within the
   same filings, fused with RRF (`ingestion.pipeline.fuse`), top 20 ordered by the
-  same reranker against the question itself.
+  same reranker against the question itself;
+- **union:** the same lists, but the reranker orders every chunk in any of them
+  and keeps its best 20 (no RRF cut before it reads them). Its own row.
 
 The answer model is given all 20 (Build C), so **recall@20 is the measure that
 can move an answer**: evidence the 20 did not hold before. Recall@5, MRR and
@@ -19,8 +21,8 @@ stage, `backend.multi_query`) and cached under data/expansion/, keyed by the
 prompt, schema and stage settings, so a rerun costs no model call. Searches are
 saved per case as they finish, so a run Neon cuts short resumes.
 
-Writes evaluation/results/multi_query_retrieval.json: a retrieval-only Results
-row with its paired differences, overall and by type, and the time added.
+Writes evaluation/results/multi_query_retrieval.json and multi_query_union_retrieval.json:
+retrieval-only Results rows with their paired differences, overall and by type, and the time added.
 """
 
 from __future__ import annotations
@@ -47,6 +49,8 @@ NAMES = ["recall_at_5", "recall_at_10", "recall_at_20", "reciprocal_rank", "ndcg
 VARIANTS = {  # name: (Results row, results file, order)
     "multi-query": ("Multi-query: 3 queries + RRF, mxbai top 20 (retrieval only)", "multi_query_retrieval", 30),
 }
+UNION = {"multi-query": ("Multi-query: 3 queries, mxbai over every candidate (retrieval only)",
+                         "multi_query_union_retrieval", 31)}
 BUILD_C_ANSWERS = "5225e2190219"
 EXPANSION_DIR = config.DATA_DIR / "expansion"
 
@@ -136,16 +140,20 @@ def compare_one(case, record: dict, extra: list[str], store) -> dict:
     spent = reranker.timing.seconds
     after = reranker.rerank(query, fuse(lists, k), config.TOP_K) if more else before
     after_rerank = reranker.timing.seconds - spent
+    spent = reranker.timing.seconds
+    every = fuse(lists, sum(len(h) for h in lists))           # every chunk once, in RRF order
+    union = reranker.rerank(query, every, config.TOP_K) if more else before
+    union_rerank = reranker.timing.seconds - spent
 
     seen = [(c["accession"], c["start_char"], c["end_char"]) for c in record["contexts"]]
     return {
-        "id": case.id, "before": scores(case, before), "after": scores(case, after),
+        "id": case.id, "before": scores(case, before), "after": scores(case, after), "union": scores(case, union),
         "union_recall": union_recall(case, lists), "union_size": len({c.chunk_id for h in lists for c, _ in h}),
         "new_in_20": len({c.chunk_id for c, _ in after} - {c.chunk_id for c, _ in before}),
         "drift": [(c.accession, c.start_char, c.end_char) for c, _ in before] != seen,
         "queries": len(extra),
         "seconds": {"search_question": own_seconds, "search_extra": extra_seconds,
-                    "rerank_before": before_rerank, "rerank_after": after_rerank},
+                    "rerank_before": before_rerank, "rerank_after": after_rerank, "rerank_union": union_rerank},
     }
 
 
@@ -205,7 +213,8 @@ def main(argv: list[str] | None = None) -> int:
             if record["route"] != "retrieval" or not record["contexts"]:
                 if case.id not in done:
                     done[case.id] = {"id": case.id, "before": dict.fromkeys(NAMES, 0.0),
-                                     "after": dict.fromkeys(NAMES, 0.0), "union_recall": 0.0, "queries": 0,
+                                     "after": dict.fromkeys(NAMES, 0.0), "union": dict.fromkeys(NAMES, 0.0),
+                                     "union_recall": 0.0, "queries": 0,
                                      "drift": False, "new_in_20": 0}
                 continue
             generated[case.id] = expansion_for(args.variant, case.id, record["search_query"], provider, expansion_dir)
@@ -219,53 +228,65 @@ def main(argv: list[str] | None = None) -> int:
     print(f"searched in {time.monotonic() - started:.0f}s", flush=True)
 
     ids = [c.id for c in cases]
-    per = {"before": {i: done[i]["before"] for i in ids}, "after": {i: done[i]["after"] for i in ids}}
-    out_metrics, paired = {}, {}
-    for name in NAMES:
-        key_ = "mrr" if name == "reciprocal_rank" else name
-        before, after = [per["before"][i][name] for i in ids], [per["after"][i][name] for i in ids]
-        out_metrics[key_] = with_ci(after)
-        diff, lo, hi = metrics.paired_difference(before, after)
-        paired[key_] = {"before": float(np.mean(before)), "after": float(np.mean(after)), "difference": diff,
-                        "ci": [lo, hi]}
     union = [done[i]["union_recall"] for i in ids]
     drift = [i for i in ids if done[i]["drift"]]
     failed = [i for i, g in generated.items() if g["reason"] != "written by the model"]
     head, dirty = commit()
     now = datetime.now(timezone.utc)
-    result = {
-        "configuration": label, "order": order,
-        "date": now.date().isoformat(), "timestamp": int(now.timestamp()), "commit": head,
-        "uncommitted_changes": dirty, "snapshot": f"v{snapshot['version']}", "answers": answer_dir.name,
-        "expansion": expansion_dir.name, "questions": {"answerable": len(ids)},
-        "metrics": out_metrics,
-        "by_type": {"before": by_type(cases, per["before"], NAMES), "after": by_type(cases, per["after"], NAMES)},
-        "compared_with": "Build C's search: the question alone, mxbai top 20, same queries and filters",
-        "paired": paired,
-        "union_recall": float(np.mean(union)),
-        "new_in_20": float(np.mean([done[i].get("new_in_20", 0) for i in ids])),
-        "expansion_failed": failed,
-        "drift": drift,
-        "timing": timing(done, generated),
-        "per_case": per,
-        "queries": {i: generated[i]["queries"] for i in generated},
-    }
-    (RESULTS_DIR / f"{out}.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n",
-                                             encoding="utf-8", newline="\n")
+    rerank_union = [done[i]["seconds"]["rerank_union"] for i in ids if done[i].get("queries")]
+    rerank_20 = [done[i]["seconds"]["rerank_after"] for i in ids if done[i].get("queries")]
+    for side, (label, out, order) in (("after", VARIANTS[args.variant]), ("union", UNION[args.variant])):
+        per = {"before": {i: done[i]["before"] for i in ids}, "after": {i: done[i][side] for i in ids}}
+        out_metrics, paired = {}, {}
+        for name in NAMES:
+            key_ = "mrr" if name == "reciprocal_rank" else name
+            before, after = [per["before"][i][name] for i in ids], [per["after"][i][name] for i in ids]
+            out_metrics[key_] = with_ci(after)
+            diff, lo, hi = metrics.paired_difference(before, after)
+            paired[key_] = {"before": float(np.mean(before)), "after": float(np.mean(after)), "difference": diff,
+                            "ci": [lo, hi]}
+        result = {
+            "configuration": label, "order": order,
+            "date": now.date().isoformat(), "timestamp": int(now.timestamp()), "commit": head,
+            "uncommitted_changes": dirty, "snapshot": f"v{snapshot['version']}", "answers": answer_dir.name,
+            "expansion": expansion_dir.name, "questions": {"answerable": len(ids)},
+            "metrics": out_metrics,
+            "by_type": {"before": by_type(cases, per["before"], NAMES), "after": by_type(cases, per["after"], NAMES)},
+            "compared_with": "Build C's search: the question alone, mxbai top 20, same queries and filters",
+            "reranked": ("the RRF top 20 of the fused lists" if side == "after"
+                         else "every chunk in any of the lists (the union), best 20 kept"),
+            "paired": paired,
+            "union_recall": float(np.mean(union)),
+            "new_in_20": float(np.mean([done[i].get("new_in_20", 0) for i in ids])),
+            "expansion_failed": failed,
+            "drift": drift,
+            "timing": {**timing(done, generated),
+                       "rerank": {"p50": float(np.percentile(rerank_union if side == "union" else rerank_20, 50))
+                                  if rerank_20 else 0.0,
+                                  "pairs_p50": float(np.percentile([done[i]["union_size"] for i in ids
+                                                                    if done[i].get("queries")], 50))
+                                  if side == "union" and rerank_20 else float(config.RERANK_CANDIDATES)}},
+            "per_case": per,
+            "queries": {i: generated[i]["queries"] for i in generated},
+        }
+        (RESULTS_DIR / f"{out}.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n",
+                                                 encoding="utf-8", newline="\n")
+        print(f"{label}:")
+        for name, p in paired.items():
+            print(f"  {name:13} {p['before']:.3f} -> {p['after']:.3f}  diff {p['difference']:+.3f} "
+                  f"[{p['ci'][0]:+.3f}, {p['ci'][1]:+.3f}]")
+        for t, row in result["by_type"]["after"].items():
+            base = result["by_type"]["before"][t]
+            print(f"  {t:14} recall@20 {base['recall_at_20']:.2f} -> {row['recall_at_20']:.2f}   "
+                  f"recall@5 {base['recall_at_5']:.2f} -> {row['recall_at_5']:.2f}")
+        t = result["timing"]
+        print(f"  rerank p50 {t['rerank']['p50']:.2f}s over {t['rerank']['pairs_p50']:.0f} passages")
     from tools import roadmap
 
     roadmap.main([])
     saved.unlink(missing_ok=True)
-    for name, p in paired.items():
-        print(f"  {name:13} {p['before']:.3f} -> {p['after']:.3f}  diff {p['difference']:+.3f} "
-              f"[{p['ci'][0]:+.3f}, {p['ci'][1]:+.3f}]")
-    print(f"  evidence anywhere in the lists (union): {result['union_recall']:.3f}; "
-          f"new chunks in the 20: {result['new_in_20']:.1f} a question")
-    for t, row in result["by_type"]["after"].items():
-        base = result["by_type"]["before"][t]
-        print(f"  {t:14} recall@20 {base['recall_at_20']:.2f} -> {row['recall_at_20']:.2f}   "
-              f"recall@5 {base['recall_at_5']:.2f} -> {row['recall_at_5']:.2f}")
-    t = result["timing"]
+    t = timing(done, generated)
+    print(f"  evidence anywhere in the lists (union): {np.mean(union):.3f}")
     print(f"  time added: model call p50 {t['model_call']['p50']:.2f}s, extra searches p50 "
           f"{t['extra_searches']['p50']:.2f}s; {t['tokens_per_question']:.0f} tokens a question")
     print(f"  drift from the cached answers' 20: {len(drift)} {drift[:5]}; expansion failed: {failed}")
