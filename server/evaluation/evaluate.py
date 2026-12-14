@@ -79,8 +79,10 @@ def deep_contexts(store, record: dict, k: int = DEEP_K) -> list[dict]:
     from db.store import Filters
 
     narrowed = Filters(accessions=tuple(record["filter"])) if record.get("filter") else None
+    # The same expansion the answer was searched with (5.2, 5.3), or the scores would be another search's.
+    more = {"queries": record.get("search_queries") or (), "passage": record.get("hypothetical")}
     return [{"accession": c.accession, "start_char": c.start_char, "end_char": c.end_char}
-            for c, _score in retrieve(store, record["search_query"], k=k, filters=narrowed)]
+            for c, _score in retrieve(store, record["search_query"], k=k, filters=narrowed, **more)]
 
 
 RECONNECT_TRIES = 4

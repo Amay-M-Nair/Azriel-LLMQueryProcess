@@ -167,3 +167,19 @@ def test_the_rows_compare_recall_at_20_against_build_c(out):
     result = json.loads(path.read_text(encoding="utf-8"))
     assert {"recall_at_5", "recall_at_20", "mrr"} <= set(result["paired"])
     assert result["questions"]["answerable"] == 89 and result["answers"] == "5225e2190219"
+
+
+def test_the_evaluations_second_search_uses_the_answers_own_passage(monkeypatch):
+    """recall@10, MRR and recall@20 come from a second search: it must be the answer's own."""
+    from evaluation import evaluate
+
+    seen = {}
+
+    def fake_retrieve(store, query, k=None, filters=None, queries=(), passage=None):
+        seen.update(query=query, k=k, queries=tuple(queries), passage=passage)
+        return []
+    monkeypatch.setattr(evaluate, "retrieve", fake_retrieve)
+    record = {"route": "retrieval", "contexts": [{}], "filter": None, "search_query": "q",
+              "search_queries": None, "hypothetical": "Total net sales were $X."}
+    evaluate.deep_contexts(store=None, record=record, k=20)
+    assert seen == {"query": "q", "k": 20, "queries": (), "passage": "Total net sales were $X."}
