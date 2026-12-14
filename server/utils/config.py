@@ -198,7 +198,11 @@ GROQ_MAX_WAIT = 30.0         # never block longer than this between tries
 # goes in the prompt there, as Bedrock does not enforce response_format.
 # Skipped when AWS_BEARER_TOKEN_BEDROCK is not set.
 BEDROCK_BASE_URL = "https://bedrock-mantle.us-east-1.api.aws/v1"
-BEDROCK_TWINS: dict[str, str] = {GROQ_MODEL: "openai.gpt-oss-120b"}
+# gpt-oss-20b has a twin too (owner, 2026-12-14): Groq's free day is now 100
+# requests on 20b, and every filing question spends one or two (facets, and
+# the classifier when no rule settles it), so past ~50-100 questions a day the
+# facets failed and the search lost its filters (NEO, 5.2).
+BEDROCK_TWINS: dict[str, str] = {GROQ_MODEL: "openai.gpt-oss-120b", GROQ_CHEAP_MODEL: "openai.gpt-oss-20b"}
 BEDROCK_TIMEOUT = 180.0          # seconds; a high-effort answer thinks for a while
 # A Groq rate limit asking for a wait no longer than this is waited out on Groq
 # (the per-minute limit); a longer one (the daily cap) goes to Bedrock at once.
@@ -206,11 +210,15 @@ BEDROCK_TIMEOUT = 180.0          # seconds; a high-effort answer thinks for a wh
 # so a run stays on Groq until the daily cap and only the rest goes to Bedrock.
 BEDROCK_AFTER_WAIT = 0.0
 GROQ_SHORT_WAITS = 3             # short waits on one call before it goes to Bedrock
-# None: Groq first, Bedrock as the fallback (above). "bedrock": a model with a
-# Bedrock twin is asked on Bedrock alone, so a comparison of two runs is not
-# blurred by which host wrote which answers (NEO, 4.5). Set by
+# None: Groq first, Bedrock as the fallback (above). "bedrock": the answer
+# model (GROQ_MODEL) is asked on Bedrock alone, so a comparison of two runs is
+# not blurred by which host wrote which answers (NEO, 4.5). Set by
 # `evaluation.evaluate --answer-host bedrock`; the answer fingerprint records it.
 ANSWER_HOST: str | None = None
+# The same for the cheap model's stages (GROQ_CHEAP_MODEL): "bedrock" asks them
+# on Bedrock alone. Evaluation only (`evaluation.expansion --host bedrock`);
+# recorded in the answer fingerprint when set.
+CHEAP_HOST: str | None = None
 
 OLLAMA_MODEL = "llama3.2:3b"     # fits comfortably in 4 GB of VRAM
 
@@ -228,6 +236,9 @@ PRICES: dict[str, dict[str, float]] = {
     # two Bedrock rates listed, so a fallback is never under-costed. Bedrock
     # reports no cached tokens, so cached input is priced as input.
     "openai.gpt-oss-120b": {"input": 0.18, "cached_input": 0.18, "output": 0.72},
+    # gpt-oss-20b's US rate as the same trackers list it (2026-12-14; not yet
+    # checked on AWS's pricing page).
+    "openai.gpt-oss-20b": {"input": 0.07, "cached_input": 0.07, "output": 0.30},
 }
 OLLAMA_HOST = "http://localhost:11434"
 OLLAMA_NUM_PREDICT = 2048

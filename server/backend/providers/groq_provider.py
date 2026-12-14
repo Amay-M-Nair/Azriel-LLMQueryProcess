@@ -139,11 +139,15 @@ class GroqProvider(Provider):
     def candidates(self) -> list[tuple[str, str]]:
         """(host, model) in the order tried, without duplicates: this model on
         Groq; the same model on Bedrock, when it has a twin and a Bedrock key is
-        set (NEO D10); then the Groq fallbacks."""
+        set (NEO D10); then the Groq fallbacks. `config.ANSWER_HOST` (the answer
+        model) and `config.CHEAP_HOST` (the cheap model) set to "bedrock" ask
+        that model on Bedrock alone."""
         twin = config.BEDROCK_TWINS.get(self.model)
-        if twin and config.ANSWER_HOST == BEDROCK:
+        setting = ("ANSWER_HOST" if self.model == config.GROQ_MODEL
+                   else "CHEAP_HOST" if self.model == config.GROQ_CHEAP_MODEL else None)
+        if twin and setting and getattr(config, setting) == BEDROCK:
             if not os.environ.get(BEDROCK_ENV_VAR):
-                raise ProviderError(f"ANSWER_HOST is Bedrock but {BEDROCK_ENV_VAR} is not set")
+                raise ProviderError(f"{setting} is Bedrock but {BEDROCK_ENV_VAR} is not set")
             return [(BEDROCK, twin)]
         found = [(GROQ, self.model)]
         if twin and os.environ.get(BEDROCK_ENV_VAR):

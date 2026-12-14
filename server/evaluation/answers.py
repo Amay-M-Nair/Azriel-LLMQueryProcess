@@ -118,6 +118,9 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
     if config.DECLINE_OUTSIDE_INDEX:
         # Only when on, so the answer sets from before R3 keep their fingerprints.
         settings["decline_outside_index"] = True
+    if config.CHEAP_HOST:
+        # Only when forced, as for the answer host below.
+        settings["cheap_host"] = config.CHEAP_HOST
     if config.ANSWER_HOST:
         # Only when forced, so the fingerprints of Groq-first answer sets stay as they were.
         settings["answer_host"] = config.ANSWER_HOST

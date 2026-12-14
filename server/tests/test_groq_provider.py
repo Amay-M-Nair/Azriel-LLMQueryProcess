@@ -272,13 +272,41 @@ def test_a_structured_reply_on_bedrock_asks_for_the_schema_in_the_prompt(bedrock
     assert (sent["temperature"], sent["reasoning_effort"]) == (0.0, groq_sent["reasoning_effort"])
 
 
-def test_only_120b_has_a_twin_and_only_with_a_key(monkeypatch):
+def test_both_models_have_a_twin_and_only_with_a_key(monkeypatch):
     monkeypatch.setattr(config, "GROQ_FALLBACK_MODELS", [CHEAP])
     monkeypatch.setenv(groq_provider.BEDROCK_ENV_VAR, "k")
+    cheap_twin = config.BEDROCK_TWINS[CHEAP]
+    assert cheap_twin == "openai.gpt-oss-20b"
     assert GroqProvider().candidates() == [("groq", STRONG), ("bedrock", TWIN), ("groq", CHEAP)]
-    assert ("bedrock", TWIN) not in GroqProvider().for_stage("classify").candidates()
+    assert GroqProvider().for_stage("classify").candidates() == [("groq", CHEAP), ("bedrock", cheap_twin)]
     monkeypatch.delenv(groq_provider.BEDROCK_ENV_VAR)
     assert GroqProvider().candidates() == [("groq", STRONG), ("groq", CHEAP)]
+    assert GroqProvider().for_stage("classify").candidates() == [("groq", CHEAP)]
+
+
+def test_a_rate_limited_20b_stage_goes_to_its_bedrock_twin(bedrock):
+    """Groq's free day is 100 requests on 20b: past it, facets and classify go to Bedrock."""
+    cheap_twin = config.BEDROCK_TWINS[CHEAP]
+    client = bedrock({CHEAP: [status_error(groq.RateLimitError, 429, retry_after=3600)]},
+                     {cheap_twin: [[chunk(content="from Bedrock"), chunk(usage=usage(prompt=40, completion=9))]]})
+    provider = GroqProvider().for_stage("facets")
+    assert "".join(provider.stream("sys", "q")) == "from Bedrock"
+    assert client.requests[0]["model"] == cheap_twin and client.requests[0]["reasoning_effort"] == "low"
+    assert provider.last_usage["host"] == "bedrock" and client.slept == []
+
+
+def test_each_host_setting_forces_only_its_own_model(monkeypatch):
+    monkeypatch.setenv(groq_provider.BEDROCK_ENV_VAR, "k")
+    monkeypatch.setattr(config, "ANSWER_HOST", "bedrock")
+    assert GroqProvider().candidates() == [("bedrock", TWIN)]
+    assert GroqProvider().for_stage("facets").candidates()[0] == ("groq", CHEAP), "--answer-host leaves 20b on Groq"
+    monkeypatch.setattr(config, "ANSWER_HOST", None)
+    monkeypatch.setattr(config, "CHEAP_HOST", "bedrock")
+    assert GroqProvider().for_stage("facets").candidates() == [("bedrock", config.BEDROCK_TWINS[CHEAP])]
+    assert GroqProvider().candidates()[0] == ("groq", STRONG)
+    monkeypatch.delenv(groq_provider.BEDROCK_ENV_VAR)
+    with pytest.raises(ProviderError, match="CHEAP_HOST is Bedrock"):
+        GroqProvider().for_stage("facets").candidates()
 
 
 def test_the_eval_waits_out_a_per_minute_limit_on_groq(bedrock, monkeypatch):

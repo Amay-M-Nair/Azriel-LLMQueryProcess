@@ -58,10 +58,7 @@ UNION = {"multi-query": ("Multi-query: 3 queries, mxbai over every candidate (re
                          "multi_query_union_retrieval", 31),
          "hyde": ("HyDE + question, mxbai over every candidate (retrieval only)", "hyde_union_retrieval", 33)}
 BUILD_C_ANSWERS = "5225e2190219"
-#: gpt-oss-20b on Bedrock: the same weights as Groq's, for when Groq's free day
-#: (100 requests on 20b since 2026-12) cannot cover a run. Evaluation only; the
-#: app's 20b stages have no Bedrock twin (config.BEDROCK_TWINS).
-BEDROCK_20B = "openai.gpt-oss-20b"
+
 EXPANSION_DIR = config.DATA_DIR / "expansion"
 
 
@@ -216,8 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     logs.setup()
     if args.host == "bedrock":
-        config.BEDROCK_TWINS = {**config.BEDROCK_TWINS, config.GROQ_CHEAP_MODEL: BEDROCK_20B}
-        config.ANSWER_HOST = "bedrock"
+        config.CHEAP_HOST = "bedrock"          # gpt-oss-20b's Bedrock twin, the same weights
     snapshot = snap.load()
     cases = judge.answerable(golden.load(golden.GOLDEN))
     answer_dir = config.ANSWER_CACHE_DIR / args.answers
