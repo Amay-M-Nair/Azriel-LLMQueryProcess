@@ -136,7 +136,10 @@ def refusals(cases: list[golden.GoldenCase], records: dict[str, dict]) -> dict:
     - `wrong_refusal_rate`: the answerable cases declined. Alone, the first number
       would read 100% for a pipeline that declines everything.
     Only a declined answer counts as a refusal; a clarify message does not.
+    `declines_worded` counts the declines whose text opens "The filing does not say" (5.4).
     """
+    from backend import refusal
+
     unanswerable = [c for c in cases if not c.spans]
     answerable = [c for c in cases if c.spans]
     declined = {c.id for c in cases if records[c.id].get("declined")}
@@ -147,6 +150,8 @@ def refusals(cases: list[golden.GoldenCase], records: dict[str, dict]) -> dict:
         "answerable_declined": sum(c.id in declined for c in answerable),
         "wrongly_declined": sorted(c.id for c in answerable if c.id in declined),
         "wrongly_answered": sorted(c.id for c in unanswerable if c.id not in declined),
+        "declines": len(declined),
+        "declines_worded": sum((records[i].get("response") or "").startswith(refusal.OPENING) for i in declined),
     }
 
 

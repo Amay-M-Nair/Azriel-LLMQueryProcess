@@ -203,8 +203,8 @@ Rules, in order:
    a serious error.
 
 4. If the excerpts answer only part of the question, answer that part, and
-   say in decline_reason, in one sentence, which part they do not cover.
-   Otherwise decline_reason is null.
+   say in decline_reason, in one sentence beginning "The filing does not say",
+   which part they do not cover. Otherwise decline_reason is null.
 
 5. If the excerpts do not answer the question exactly but hold the closest
    relevant information - the same figure for the nearest period they cover
@@ -213,13 +213,13 @@ Rules, in order:
    Every such claim names its own period or item plainly ("In fiscal 2025,
    ..."), so it can never be read as the answer to what was asked. Say in
    decline_reason, in one sentence, what the excerpts do not give (for
-   example "The excerpts do not give fiscal 2026 revenue."). Report only what
+   example "The filing does not say fiscal 2026 revenue."). Report only what
    the excerpts state or what rule 2 lets you work out from them: never
    estimate, project or extrapolate a figure for the period asked about.
 
 6. If the excerpts hold nothing that answers the question or comes close to
    it, decline: no claims, declined true, and a decline_reason saying in one
-   sentence what the excerpts do not say.
+   sentence, beginning "The filing does not say", what is missing.
 
 7. The conversation so far, where one is given, is there to tell you what the
    question means - what "that" refers to, what was already answered. It is

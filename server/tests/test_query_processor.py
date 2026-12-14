@@ -175,14 +175,23 @@ def test_heuristic_route_counts_one_call_only(store):
 
 # --- When retrieval finds nothing -----------------------------------------
 
-def test_empty_retrieval_answers_unaided_and_says_so(store):
-    provider = FakeProvider('{"intent":"document_query","requires_retrieval":true}',
-                            "I do not have that.")
-    plan = process(
-        "what is the airspeed velocity of an unladen swallow?",
-        store=store, provider=provider,
-    )
-    if not plan.sources:
+def test_empty_retrieval_of_a_filing_question_declines_without_an_answer_call(store, monkeypatch):
+    """5.4: the filing does not say; it is not answered from the model's memory."""
+    from backend import refusal
+
+    monkeypatch.setattr("backend.query_processor.retrieve", lambda *a, **k: [])
+    provider = FakeProvider('{"intent":"document_query","requires_retrieval":true}', FACETS)
+    plan = process("what is the airspeed velocity of an unladen swallow?", store=store, provider=provider)
+    assert plan.trace.route.name == router.RETRIEVAL
+    assert plan.trace.answer.declined and answer_now(plan) == refusal.NOTHING_FOUND
+    assert provider.calls == 2, "classify and facets; no answer call"
+
+
+def test_empty_retrieval_of_a_greeting_is_still_answered_directly(store, monkeypatch):
+    monkeypatch.setattr("backend.query_processor.retrieve", lambda *a, **k: [])
+    provider = FakeProvider('{"intent":"unknown","requires_retrieval":false}', FACETS, answer_reply("Hello."))
+    plan = process("hello there", store=store, provider=provider)
+    if plan.trace.route.downgraded_from:
         assert plan.trace.route.name == router.DIRECT
         assert any("nothing in the documents" in n for n in plan.trace.notes)
 
@@ -361,7 +370,7 @@ def test_a_decline_is_an_answer(store):
                            "decline_reason": "The excerpts do not give a refund window for gift cards."})
     plan = process("what is the refund window for gift cards?", store=store,
                    provider=FakeProvider(INTENT, FACETS, declined))
-    assert answer_now(plan) == "The excerpts do not give a refund window for gift cards."
+    assert answer_now(plan) == "The filing does not say a refund window for gift cards."  # 5.4's wording
     assert plan.trace.answer.declined
 
 

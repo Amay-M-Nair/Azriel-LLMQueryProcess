@@ -15,6 +15,7 @@ Nothing here decides *which* path a question takes - that is the router's
 job - and nothing here touches Streamlit.
 """
 
+from backend import refusal
 from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady, get_provider
 from ingestion.chunker import Chunk
 from schemas import Answer
@@ -76,10 +77,12 @@ def answer(
     Raises InvalidReply if no reply validated, even when asked again.
     """
     provider = (provider or get_provider()).for_stage("answer")
-    return provider.complete_validated(
+    reply = provider.complete_validated(
         prompts.rag_system(length), build_prompt(question, retrieved, history),
         Answer, sources=len(retrieved),
     )
+    # Every gap or decline opens "The filing does not say" (5.4), whatever the model wrote.
+    return reply.model_copy(update={"decline_reason": refusal.worded(reply.decline_reason)})
 
 
 def direct_answer(

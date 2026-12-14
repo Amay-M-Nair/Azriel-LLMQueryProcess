@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from backend import refusal
 from db.store import Filters
 from schemas import QueryFacets
 
@@ -86,7 +87,7 @@ def outside_index(facets: QueryFacets | None, store) -> str | None:
     tickers = sorted({p.ticker for p in facets.periods})
     held = ", ".join(f"{t} for fiscal {min(years[t])}-{max(years[t])}" for t in tickers)
     asked = ", ".join(sorted({f"{p.ticker} fiscal {p.fiscal_year}" for p in facets.periods}))
-    return f"The filings do not say: the index holds {held}, and none of them reports {asked}."
+    return f"{refusal.OPENING}: the index holds {held}, and none of them reports {asked}."
 
 
 def filters_for(facets: QueryFacets | None, store) -> FacetFilter:

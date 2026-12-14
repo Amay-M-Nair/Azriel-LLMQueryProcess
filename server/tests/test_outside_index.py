@@ -1,16 +1,18 @@
 """Declining a year no stored filing can report, before any search (NEO, R3).
 
-Part of ROADMAP 5.4's refusal path, but not marked 5.4: the subphase is not
-done until refusal accuracy is reported and the wording is settled.
+Part of ROADMAP 5.4's refusal path.
 """
 
 import json
 
-from backend import filters
+import pytest
+
+from backend import filters, refusal
 from backend.query_processor import answer_now, process
 from tests.test_filters import FILINGS, Store, asked
 from utils import config
 
+pytestmark = pytest.mark.roadmap("5.4")
 # AAPL holds fiscal 2025-2026 in FILINGS: its comparatives reach 2023, its outlook 2027.
 
 
@@ -62,10 +64,11 @@ def test_the_pipeline_declines_without_searching_or_answering(monkeypatch):
     provider = Queue(old)
     plan = process("What were Apple's net sales in fiscal 2019?", store=Index(), provider=provider)
     text = answer_now(plan)
-    assert text.startswith("The filings do not say") and searched == []
+    assert text.startswith(refusal.OPENING + ":") and searched == []
     assert plan.trace.answer.declined and plan.trace.retrieved == []
     assert len(provider.prompts) == 1, "the facets call only: no answer call"
 
     monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
     plan = process("What were Apple's net sales in fiscal 2019?", store=Index(), provider=Queue(old, "{}"))
-    assert plan.trace.answer is None, "off, the question goes on to the search"
+    assert len(searched) == 1, "off, the question goes on to the search"
+    assert answer_now(plan) == refusal.NOTHING_FOUND, "which found nothing here: declined (5.4)"

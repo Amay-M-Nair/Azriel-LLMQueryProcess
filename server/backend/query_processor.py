@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Protocol
 
-from backend import calculator, facets, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, router
+from backend import calculator, facets, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, refusal, router
 from backend.facets import Facets
 from backend.filters import FacetFilter
 from backend.intent_classifier import Intent
@@ -252,9 +252,16 @@ def process(
             trace.retrieved = retrieve(store, trace.search_query, k=config.TOP_K, filters=trace.filter.filters,
                                        **more)
 
+        if not trace.retrieved and trace.intent.name in (intent_classifier.DOCUMENT_QUERY,
+                                                          intent_classifier.SUMMARIZATION):
+            # A filing question the search found nothing for: the filing does not
+            # say, and no model is asked to answer it from memory (5.4).
+            trace.answer = Answer(claims=[], declined=True, decline_reason=refusal.NOTHING_FOUND)
+            trace.notes.append("nothing in the filings matched; declined without an answer call")
+            return Plan(trace, answer=trace.answer.text())
         if not trace.retrieved:
-            # Nothing matched. Rather than stopping, answer unaided and say so
-            # - the honest boundary is more useful than a dead end.
+            # Not a filing question (a greeting, gibberish: D5 searches those too) and
+            # nothing matched: answered as a direct question, and the trace says so.
             trace.notes.append("nothing in the documents matched; answering unaided")
             trace.route = router.Route(
                 router.DIRECT, trace.intent, "no matching excerpts",
