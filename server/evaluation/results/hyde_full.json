@@ -1,0 +1,1993 @@
+{
+  "configuration": "HyDE + question, mxbai over every candidate (5.3)",
+  "order": 34,
+  "date": "2026-12-14",
+  "timestamp": 1797276315,
+  "commit": "0025e9d9472923c422869807ca518e02c846aeec",
+  "uncommitted_changes": false,
+  "snapshot": "v1",
+  "answers": "d4e0a16f1422",
+  "judge": "ragas-0.4.4/deepseek.v3.2/sentence-transformers/all-MiniLM-L6-v2",
+  "questions": {
+    "all": 101,
+    "answerable": 89,
+    "judged": 89
+  },
+  "judge_errors": [],
+  "metrics": {
+    "recall_at_5": {
+      "value": 0.5219101123595506,
+      "ci": [
+        0.4232209737827715,
+        0.6224719101123596
+      ],
+      "n": 89
+    },
+    "recall_at_10": {
+      "value": 0.6882022471910112,
+      "ci": [
+        0.5958754681647941,
+        0.7777200374531834
+      ],
+      "n": 89
+    },
+    "mrr": {
+      "value": 0.44748082753700724,
+      "ci": [
+        0.3591390226502586,
+        0.5377122347066168
+      ],
+      "n": 89
+    },
+    "ndcg_at_10": {
+      "value": 0.4759810443400723,
+      "ci": [
+        0.3937548899939463,
+        0.5582512780431882
+      ],
+      "n": 89
+    },
+    "recall_at_20": {
+      "value": 0.7707865168539325,
+      "ci": [
+        0.6865168539325843,
+        0.851310861423221
+      ],
+      "n": 89
+    },
+    "faithfulness": {
+      "value": 0.9719101123595506,
+      "ci": [
+        0.9410112359550562,
+        0.9943820224719101
+      ],
+      "n": 89
+    },
+    "answer_relevancy": {
+      "value": 0.8606060158608453,
+      "ci": [
+        0.8185502281835424,
+        0.8966214968546882
+      ],
+      "n": 89
+    },
+    "context_precision": {
+      "value": 0.5522903819183288,
+      "ci": [
+        0.4836777282606147,
+        0.6223564412597572
+      ],
+      "n": 89
+    },
+    "context_recall": {
+      "value": 0.9251738897806314,
+      "ci": [
+        0.8715355805243445,
+        0.9723649010165865
+      ],
+      "n": 89
+    },
+    "answer_correctness": {
+      "value": 0.6159492223725013,
+      "ci": [
+        0.5680881130705027,
+        0.6642724245496273
+      ],
+      "n": 89
+    },
+    "refusal_accuracy": {
+      "value": 0.9166666666666666,
+      "ci": [
+        0.75,
+        1.0
+      ],
+      "n": 12
+    },
+    "wrong_refusal_rate": {
+      "value": 0.02247191011235955,
+      "ci": [
+        0.0,
+        0.056179775280898875
+      ],
+      "n": 89
+    },
+    "figure_recall": {
+      "value": 0.5666272546019382,
+      "ci": [
+        0.493248191681736,
+        0.6361369801084991
+      ],
+      "n": 79
+    },
+    "multi_hop_pass": {
+      "value": 0.5333333333333333,
+      "ci": [
+        0.26666666666666666,
+        0.8
+      ],
+      "n": 15
+    },
+    "cost_per_query": 0.0015003064356435643,
+    "p50_seconds": 18.328000000008615,
+    "p95_seconds": 26.53100000001723
+  },
+  "cost": {
+    "questions": 101,
+    "cost_per_query": 0.0015003064356435643,
+    "cost_total": 0.15153095,
+    "cost_unknown": 0,
+    "tokens_per_query": {
+      "prompt_tokens": 6916.148514851485,
+      "cached_tokens": 83.32673267326733,
+      "completion_tokens": 700.4950495049505,
+      "reasoning_tokens": 1.7821782178217822
+    },
+    "structured": {
+      "invalid_replies": 0,
+      "unrecovered": 0,
+      "questions_with_invalid": 0,
+      "calls": 221,
+      "invalid_rate": 0.0,
+      "invalid_by_stage": {},
+      "declined": 13
+    },
+    "p50_seconds": 18.328000000008615,
+    "p95_seconds": 26.53100000001723,
+    "prices_checked": "2026-11-27"
+  },
+  "structured": {
+    "invalid_replies": 0,
+    "unrecovered": 0,
+    "questions_with_invalid": 0,
+    "calls": 221,
+    "invalid_rate": 0.0,
+    "invalid_by_stage": {},
+    "declined": 13
+  },
+  "facets": {
+    "read": 101,
+    "not_read": 0,
+    "company": 0.9504950495049505,
+    "exact": 0.7623762376237624,
+    "consistent": 0.9306930693069307,
+    "misses": [
+      {
+        "case_id": "aapl-wearables-definition",
+        "asked": [
+          [
+            "AAPL",
+            null,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "AAPL",
+            2026,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "aapl-fiscal-year-definition",
+        "asked": [
+          [
+            "AAPL",
+            null,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "AAPL",
+            2026,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "aapl-sales-drivers-fy2026",
+        "asked": [
+          [
+            "AAPL",
+            2026,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "AAPL",
+            2026,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "aapl-revenue-forecast-fy2027",
+        "asked": [
+          [
+            "AAPL",
+            2027,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "AAPL",
+            2027,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "msft-cloud-definition",
+        "asked": [
+          [
+            "MSFT",
+            null,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "MSFT",
+            2026,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "jpm-overhead-ratio-definition",
+        "asked": [
+          [
+            "JPM",
+            null,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "JPM",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "jpm-rotce-definition",
+        "asked": [
+          [
+            "JPM",
+            null,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "JPM",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "jpm-ceo-pay-fy2025",
+        "asked": [
+          [
+            "JPM",
+            2025,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "JPM",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "jpm-net-income-change-fy2025",
+        "asked": [
+          [
+            "JPM",
+            2024,
+            null
+          ],
+          [
+            "JPM",
+            2025,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "JPM",
+            2024,
+            "FY"
+          ],
+          [
+            "JPM",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "jnj-sales-fy2025",
+        "asked": [
+          [
+            "JNJ",
+            2025,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "JNJ",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "jnj-employees-fy2025",
+        "asked": [
+          [
+            "JNJ",
+            2025,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "JNJ",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "jnj-us-sales-fy2025",
+        "asked": [
+          [
+            "JNJ",
+            2025,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "JNJ",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "jnj-fiscal-year-definition",
+        "asked": [
+          [
+            "JNJ",
+            null,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "JNJ",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "jnj-ceo-pay-fy2025",
+        "asked": [
+          [
+            "JPM",
+            2025,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "JNJ",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "wmt-associates-fy2026",
+        "asked": [
+          [
+            "WMT",
+            null,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "WMT",
+            2026,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "wmt-comparable-sales-definition",
+        "asked": [],
+        "gold": [
+          [
+            "WMT",
+            2026,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "cvx-employees-fy2025",
+        "asked": [
+          [
+            "CVX",
+            2025,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "CVX",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "cvx-production-outlook-2026",
+        "asked": [
+          [
+            "CVX",
+            2026,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "CVX",
+            2025,
+            "FY"
+          ],
+          [
+            "CVX",
+            2026,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "cvx-revenue-followup-fy2025",
+        "asked": [
+          [
+            "CVX",
+            2024,
+            "FY"
+          ],
+          [
+            "CVX",
+            2025,
+            "FY"
+          ]
+        ],
+        "gold": [
+          [
+            "CVX",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "cvx-oil-equivalent-definition",
+        "asked": [],
+        "gold": [
+          [
+            "CVX",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "cvx-mboed-definition",
+        "asked": [],
+        "gold": [
+          [
+            "CVX",
+            2025,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "aapl-services-definition",
+        "asked": [],
+        "gold": [
+          [
+            "AAPL",
+            2026,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "cvx-capex-2027",
+        "asked": [
+          [
+            "CVX",
+            2027,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "CVX",
+            2027,
+            "FY"
+          ]
+        ]
+      },
+      {
+        "case_id": "jnj-carvykti-patients-fy2025",
+        "asked": [
+          [
+            "JNJ",
+            2025,
+            null
+          ]
+        ],
+        "gold": [
+          [
+            "JNJ",
+            2025,
+            "FY"
+          ]
+        ]
+      }
+    ]
+  },
+  "routes": {
+    "retrieval": 101
+  },
+  "refusals": {
+    "unanswerable": 12,
+    "unanswerable_declined": 11,
+    "answerable": 89,
+    "answerable_declined": 2,
+    "wrongly_declined": [
+      "aapl-q4-net-sales-fy2026",
+      "wmt-q4-revenue-fy2026"
+    ],
+    "wrongly_answered": [
+      "cvx-net-income-forecast-2026"
+    ]
+  },
+  "answer_models": {
+    "openai.gpt-oss-120b": 100
+  },
+  "answer_hosts": {
+    "bedrock": 100
+  },
+  "by_type": {
+    "cross_period": {
+      "n": 15,
+      "recall_at_5": 0.3333333333333333,
+      "recall_at_10": 0.4666666666666667,
+      "reciprocal_rank": 0.24507936507936506,
+      "ndcg_at_10": 0.2943689714361149,
+      "recall_at_20": 0.6333333333333333,
+      "figure_recall": 0.3844444444444444,
+      "declined": 0.13333333333333333,
+      "faithfulness": 0.8833333333333333,
+      "answer_relevancy": 0.7721794620650836,
+      "context_precision": 0.22222638638535924,
+      "context_recall": 0.8666666666666667,
+      "answer_correctness": 0.5587830687830688
+    },
+    "definition": {
+      "n": 10,
+      "recall_at_5": 0.4,
+      "recall_at_10": 0.8,
+      "reciprocal_rank": 0.4496825396825397,
+      "ndcg_at_10": 0.4741990043764859,
+      "recall_at_20": 0.8,
+      "figure_recall": 1.0,
+      "declined": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9043929631854459,
+      "context_precision": 0.8735554672719388,
+      "context_recall": 1.0,
+      "answer_correctness": 0.8277272727272728
+    },
+    "follow_up": {
+      "n": 12,
+      "recall_at_5": 0.6666666666666666,
+      "recall_at_10": 0.75,
+      "reciprocal_rank": 0.46064814814814814,
+      "ndcg_at_10": 0.5098799467476597,
+      "recall_at_20": 0.75,
+      "figure_recall": 0.6666666666666666,
+      "declined": 0.0,
+      "faithfulness": 0.9583333333333334,
+      "answer_relevancy": 0.761395857356895,
+      "context_precision": 0.5095169250682593,
+      "context_recall": 0.9166666666666666,
+      "answer_correctness": 0.647420634920635
+    },
+    "summary": {
+      "n": 10,
+      "recall_at_5": 0.3616666666666667,
+      "recall_at_10": 0.4416666666666667,
+      "reciprocal_rank": 0.26833333333333337,
+      "ndcg_at_10": 0.21405927216559467,
+      "recall_at_20": 0.5266666666666666,
+      "figure_recall": 0.6766941391941392,
+      "declined": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7014345909664363,
+      "context_precision": 0.17788602113619356,
+      "context_recall": 0.8007142857142858,
+      "answer_correctness": 0.5177128698800526
+    },
+    "table_lookup": {
+      "n": 22,
+      "recall_at_5": 0.40151515151515144,
+      "recall_at_10": 0.6287878787878788,
+      "reciprocal_rank": 0.358459595959596,
+      "ndcg_at_10": 0.3900780340845962,
+      "recall_at_20": 0.8106060606060607,
+      "figure_recall": 0.5075757575757576,
+      "declined": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9846250026294516,
+      "context_precision": 0.6143306236420801,
+      "context_recall": 0.9242424242424242,
+      "answer_correctness": 0.5404761904761904
+    },
+    "text_lookup": {
+      "n": 20,
+      "recall_at_5": 0.85,
+      "recall_at_10": 0.95,
+      "reciprocal_rank": 0.7777777777777778,
+      "ndcg_at_10": 0.8181959749235439,
+      "recall_at_20": 0.95,
+      "figure_recall": 0.5708333333333333,
+      "declined": 0.0,
+      "faithfulness": 0.9875,
+      "answer_relevancy": 0.9077233796494738,
+      "context_precision": 0.7838278244962334,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6661904761904761
+    }
+  },
+  "per_case": {
+    "aapl-net-sales-fy2026": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.1111111111111111,
+      "ndcg_at_10": 0.3010299956639812,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "context_precision": 0.6440836940744928,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "aapl-net-income-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0000000000000004,
+      "context_precision": 0.8333333332916666,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "aapl-iphone-q3-2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.5,
+      "ndcg_at_10": 0.6309297535714575,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "context_precision": 0.5317460317283068,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.3333333333333333,
+      "declined": false
+    },
+    "aapl-net-sales-q1-2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.1,
+      "ndcg_at_10": 0.2890648263178879,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999999,
+      "context_precision": 0.4497053871978921,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.3333333333333333,
+      "declined": false
+    },
+    "aapl-employees-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9495769300896607,
+      "context_precision": 0.9999999999,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "aapl-buybacks-9m-2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8987085112161606,
+      "context_precision": 0.9999999999,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "aapl-services-growth-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.5,
+      "ndcg_at_10": 0.6309297535714575,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.971992425126082,
+      "context_precision": 0.4254901960677941,
+      "context_recall": 1.0,
+      "answer_correctness": 0.8,
+      "figure_recall": 0.5,
+      "multi_hop_pass": 1.0,
+      "declined": false
+    },
+    "aapl-q4-net-sales-fy2026": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.5,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "context_precision": 0.21502474133336333,
+      "context_recall": 1.0,
+      "answer_correctness": 0.33333333333333337,
+      "figure_recall": 0.0,
+      "multi_hop_pass": 0.0,
+      "declined": true
+    },
+    "aapl-iphone-followup-fy2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8128704755374927,
+      "context_precision": 0.6111111110805556,
+      "context_recall": 1.0,
+      "answer_correctness": 0.8571428571428571,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "aapl-buybacks-followup-q3-2026": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.7829748535520167,
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "answer_correctness": 0.4,
+      "figure_recall": 0.0,
+      "declined": false
+    },
+    "aapl-wearables-definition": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9220032196873225,
+      "context_precision": 0.9999999999666667,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6,
+      "figure_recall": null,
+      "declined": false
+    },
+    "aapl-fiscal-year-definition": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.1111111111111111,
+      "ndcg_at_10": 0.3010299956639812,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "context_precision": 0.9999999999950001,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "aapl-sales-drivers-fy2026": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.6,
+      "reciprocal_rank": 0.1,
+      "ndcg_at_10": 0.09803928583135704,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8782397920182811,
+      "context_precision": 0.0812499999959375,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": null,
+      "declined": false
+    },
+    "aapl-vision-pro-units-fy2026": {
+      "declined": true
+    },
+    "aapl-revenue-forecast-fy2027": {
+      "declined": true
+    },
+    "msft-revenue-fy2026": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0000000000000004,
+      "context_precision": 0.6482142857013213,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.6666666666666666,
+      "declined": false
+    },
+    "msft-net-income-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.3333333333333333,
+      "ndcg_at_10": 0.5,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "context_precision": 0.36666666664833336,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "msft-revenue-q3-2026": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9609266491760945,
+      "context_precision": 0.42249999999154997,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "msft-us-revenue-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.974044133437777,
+      "context_precision": 0.6666666666333333,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "msft-employees-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9590579653224369,
+      "context_precision": 0.9999999999,
+      "context_recall": 1.0,
+      "answer_correctness": 0.8,
+      "figure_recall": 0.6666666666666666,
+      "declined": false
+    },
+    "msft-azure-growth-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9633644233839578,
+      "context_precision": 0.99999999995,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "msft-openai-net-income-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 0.75,
+      "answer_relevancy": 0.9637104380047719,
+      "context_precision": 0.8571810134202986,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.3333333333333333,
+      "declined": false
+    },
+    "msft-cloud-growth-fy2026": {
+      "recall_at_5": 0.5,
+      "recall_at_10": 0.5,
+      "reciprocal_rank": 0.3333333333333333,
+      "ndcg_at_10": 0.3065735963827292,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9579003372499187,
+      "context_precision": 0.2499999999875,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": 1.0,
+      "multi_hop_pass": 1.0,
+      "declined": false
+    },
+    "msft-cloud-quarters-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9482480088376795,
+      "context_precision": 0.0,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666665,
+      "figure_recall": 0.6,
+      "multi_hop_pass": 1.0,
+      "declined": false
+    },
+    "msft-q4-revenue-fy2026": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.9720061496546002,
+      "context_precision": 0.12878787878143938,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5714285714285715,
+      "figure_recall": 0.3333333333333333,
+      "multi_hop_pass": 1.0,
+      "declined": false
+    },
+    "msft-net-income-followup-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.3333333333333333,
+      "ndcg_at_10": 0.5,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8068127964470375,
+      "context_precision": 0.36666666664833336,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "msft-azure-followup-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.5,
+      "ndcg_at_10": 0.38685280723454163,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7839599394173579,
+      "context_precision": 0.3374999999915625,
+      "context_recall": 1.0,
+      "answer_correctness": 0.19999999999999998,
+      "figure_recall": 0.0,
+      "declined": false
+    },
+    "msft-cloud-definition": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "context_precision": 0.920294404005138,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "msft-intelligent-cloud-summary-fy2026": {
+      "recall_at_5": 0.75,
+      "recall_at_10": 0.75,
+      "reciprocal_rank": 0.25,
+      "ndcg_at_10": 0.16812753627111746,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7880407648708874,
+      "context_precision": 0.20972222221697917,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.8571428571428571,
+      "declined": false
+    },
+    "msft-brazil-revenue-fy2026": {
+      "declined": true
+    },
+    "jpm-net-revenue-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.1,
+      "ndcg_at_10": 0.2890648263178879,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999998,
+      "context_precision": 0.5232900432795775,
+      "context_recall": 1.0,
+      "answer_correctness": 0.4,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "jpm-segment-revenue-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.843298988064644,
+      "context_precision": 0.2145363408449791,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "jpm-cet1-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "context_precision": 0.44027777776310184,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "jpm-net-income-q3-2025": {
+      "recall_at_5": 0.5,
+      "recall_at_10": 0.5,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 0.6131471927654584,
+      "recall_at_20": 0.5,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "context_precision": 0.7916666666402777,
+      "context_recall": 1.0,
+      "answer_correctness": 0.4,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "jpm-employees-fy2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.93140334110718,
+      "context_precision": 0.9999999999,
+      "context_recall": 1.0,
+      "answer_correctness": 0.8,
+      "figure_recall": 0.6666666666666666,
+      "declined": false
+    },
+    "jpm-net-income-fy2025-text": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.1111111111111111,
+      "ndcg_at_10": 0.3010299956639812,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.6546646603247905,
+      "context_precision": 0.23611111109930555,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5714285714285715,
+      "figure_recall": 0.4,
+      "declined": false
+    },
+    "jpm-revenue-followup-fy2024": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8360456083918779,
+      "context_precision": 0.2047831253662411,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "jpm-expense-followup-fy2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.5844129634529487,
+      "context_precision": 0.9266666666481332,
+      "context_recall": 1.0,
+      "answer_correctness": 0.9,
+      "figure_recall": null,
+      "declined": false
+    },
+    "jpm-overhead-ratio-definition": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9925089984091835,
+      "context_precision": 0.9999999999857143,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": null,
+      "declined": false
+    },
+    "jpm-rotce-definition": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.14285714285714285,
+      "ndcg_at_10": 0.3333333333333333,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.551055095703264,
+      "context_precision": 0.8450823739760862,
+      "context_recall": 1.0,
+      "answer_correctness": 0.4,
+      "figure_recall": null,
+      "declined": false
+    },
+    "jpm-ceo-pay-fy2025": {
+      "declined": true
+    },
+    "jpm-net-income-fy2026": {
+      "declined": true
+    },
+    "jpm-results-summary-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.784281258370489,
+      "context_precision": 0.23611111109930555,
+      "context_recall": 0.8571428571428571,
+      "answer_correctness": 0.7719298245614035,
+      "figure_recall": 0.9230769230769231,
+      "declined": false
+    },
+    "jpm-net-income-change-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.5886739896057956,
+      "context_precision": 0.1577246283076061,
+      "context_recall": 1.0,
+      "answer_correctness": 0.4,
+      "figure_recall": 0.0,
+      "multi_hop_pass": 0.0,
+      "declined": false
+    },
+    "jpm-q4-net-income-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.5,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9892635116641492,
+      "context_precision": 0.083333333325,
+      "context_recall": 1.0,
+      "answer_correctness": 0.28571428571428575,
+      "figure_recall": 0.0,
+      "multi_hop_pass": 0.0,
+      "declined": false
+    },
+    "jnj-sales-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0000000000000002,
+      "context_precision": 0.49999999998333333,
+      "context_recall": 1.0,
+      "answer_correctness": 0.4,
+      "figure_recall": 0.6666666666666666,
+      "declined": false
+    },
+    "jnj-darzalex-fy2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.25,
+      "ndcg_at_10": 0.43067655807339306,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999996,
+      "context_precision": 0.249999999975,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.3333333333333333,
+      "declined": false
+    },
+    "jnj-net-earnings-q3-2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.16666666666666666,
+      "ndcg_at_10": 0.3562071871080222,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999999,
+      "context_precision": 0.7222222221981481,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.3333333333333333,
+      "declined": false
+    },
+    "jnj-employees-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9865169395300851,
+      "context_precision": 0.8541666666453125,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 0.0,
+      "declined": false
+    },
+    "jnj-us-sales-fy2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7949669755810873,
+      "context_precision": 0.9999999999,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.3333333333333333,
+      "declined": false
+    },
+    "jnj-stelara-decline-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9184530443850732,
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "answer_correctness": 0.25,
+      "figure_recall": 0.0,
+      "multi_hop_pass": 0.0,
+      "declined": false
+    },
+    "jnj-q4-sales-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.14285714285714285,
+      "ndcg_at_10": 0.38162168437253385,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7268087136797293,
+      "context_precision": 0.14285714284285714,
+      "context_recall": 1.0,
+      "answer_correctness": 0.28571428571428575,
+      "figure_recall": 0.0,
+      "multi_hop_pass": 0.0,
+      "declined": false
+    },
+    "jnj-q3-sales-yoy-2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.2,
+      "ndcg_at_10": 0.38685280723454163,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7124303345613469,
+      "context_precision": 0.4499999999775,
+      "context_recall": 1.0,
+      "answer_correctness": 0.888888888888889,
+      "figure_recall": 0.75,
+      "multi_hop_pass": 0.0,
+      "declined": false
+    },
+    "jnj-net-earnings-followup-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8100900133049779,
+      "context_precision": 0.13942307691610578,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "jnj-oncology-followup-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.1111111111111111,
+      "ndcg_at_10": 0.3010299956639812,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.6504407991745963,
+      "context_precision": 0.1502746765854569,
+      "context_recall": 1.0,
+      "answer_correctness": 0.761904761904762,
+      "figure_recall": null,
+      "declined": false
+    },
+    "jnj-fiscal-year-definition": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999998,
+      "context_precision": 0.6555555555337037,
+      "context_recall": 1.0,
+      "answer_correctness": 0.7499999999999999,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "jnj-segments-summary-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.683626373946318,
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "answer_correctness": 0.0,
+      "figure_recall": 0.0,
+      "declined": false
+    },
+    "jnj-ceo-pay-fy2025": {
+      "declined": true
+    },
+    "jnj-stelara-share-fy2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8657174046109412,
+      "context_precision": 0.9999999999666667,
+      "context_recall": 1.0,
+      "answer_correctness": 0.8571428571428571,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "wmt-revenue-fy2026": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.961108215444129,
+      "context_precision": 0.9999999999,
+      "context_recall": 0.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 0.6666666666666666,
+      "declined": false
+    },
+    "wmt-net-income-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "context_precision": 0.8099999999838,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "wmt-net-income-q3-2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.2,
+      "ndcg_at_10": 0.38685280723454163,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9236669869158306,
+      "context_precision": 0.6999999999766667,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "wmt-associates-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9350096493389416,
+      "context_precision": 0.7499999999625,
+      "context_recall": 1.0,
+      "answer_correctness": 0.8,
+      "figure_recall": 0.6666666666666666,
+      "declined": false
+    },
+    "wmt-sams-club-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9980959476053152,
+      "context_precision": 0.9999999999,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5714285714285715,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "wmt-international-share-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.5,
+      "ndcg_at_10": 0.6309297535714575,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8887387485812164,
+      "context_precision": 0.7291666666423611,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "wmt-revenue-growth-fy2026": {
+      "recall_at_5": 0.5,
+      "recall_at_10": 0.5,
+      "reciprocal_rank": 0.3333333333333333,
+      "ndcg_at_10": 0.3065735963827292,
+      "recall_at_20": 0.5,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9987531853298299,
+      "context_precision": 0.3333333333,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 1.0,
+      "multi_hop_pass": 1.0,
+      "declined": false
+    },
+    "wmt-comp-sales-followup-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.25,
+      "ndcg_at_10": 0.43067655807339306,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7264416603033007,
+      "context_precision": 0.7944444444285556,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "wmt-international-followup-fy2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8193704840629115,
+      "context_precision": 0.7499999999625,
+      "context_recall": 1.0,
+      "answer_correctness": 0.4,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "wmt-comparable-sales-definition": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.14285714285714285,
+      "ndcg_at_10": 0.3333333333333333,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999998,
+      "context_precision": 0.9475822131987239,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "wmt-segments-summary-fy2026": {
+      "recall_at_5": 0.4,
+      "recall_at_10": 0.6,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 0.58341868454383,
+      "recall_at_20": 0.8,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7463726361888728,
+      "context_precision": 0.06666666666,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5714285714285715,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "wmt-ad-profit-fy2026": {
+      "declined": true
+    },
+    "wmt-q4-revenue-fy2026": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "context_precision": 0.0,
+      "context_recall": 0.0,
+      "answer_correctness": 0.33333333333333337,
+      "figure_recall": 0.0,
+      "multi_hop_pass": 0.0,
+      "declined": true
+    },
+    "cvx-net-income-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999996,
+      "context_precision": 0.7225868267454647,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "cvx-employees-fy2025": {
+      "recall_at_5": 0.3333333333333333,
+      "recall_at_10": 0.3333333333333333,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 0.46927872602275644,
+      "recall_at_20": 0.3333333333333333,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999998,
+      "context_precision": 0.9999999999,
+      "context_recall": 0.3333333333333333,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.3333333333333333,
+      "declined": false
+    },
+    "cvx-production-fy2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.5,
+      "ndcg_at_10": 0.6309297535714575,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9659907848627566,
+      "context_precision": 0.39880952379955353,
+      "context_recall": 1.0,
+      "answer_correctness": 0.8571428571428571,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "cvx-production-outlook-2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8611073143721841,
+      "context_precision": 0.99999999995,
+      "context_recall": 1.0,
+      "answer_correctness": 0.4,
+      "figure_recall": 0.6666666666666666,
+      "declined": false
+    },
+    "cvx-dividend-fy2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8788553562070953,
+      "context_precision": 0.7499999999625,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666665,
+      "figure_recall": 0.6,
+      "declined": false
+    },
+    "cvx-net-income-change-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "context_precision": 0.38017787523732843,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.25,
+      "multi_hop_pass": 1.0,
+      "declined": false
+    },
+    "cvx-q4-net-income-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.16666666666666666,
+      "ndcg_at_10": 0.40298313359773236,
+      "recall_at_20": 1.0,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.9714720894728043,
+      "context_precision": 0.16666666665,
+      "context_recall": 1.0,
+      "answer_correctness": 0.4,
+      "figure_recall": 0.3333333333333333,
+      "multi_hop_pass": 1.0,
+      "declined": false
+    },
+    "cvx-revenue-followup-fy2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.3333333333333333,
+      "ndcg_at_10": 0.5,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7111797558815384,
+      "context_precision": 0.8333333332916666,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": null,
+      "declined": false
+    },
+    "cvx-opec-followup-fy2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8121509387566822,
+      "context_precision": 0.9999999999,
+      "context_recall": 1.0,
+      "answer_correctness": 0.25,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "cvx-oil-equivalent-definition": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.1,
+      "ndcg_at_10": 0.2890648263178879,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.915899737442473,
+      "context_precision": 0.713065085709623,
+      "context_recall": 1.0,
+      "answer_correctness": 0.8,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "cvx-mboed-definition": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7222983952260973,
+      "context_precision": 0.929936578824753,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": null,
+      "declined": false
+    },
+    "cvx-year-summary-fy2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.6148087598142564,
+      "context_precision": 0.0,
+      "context_recall": 0.6,
+      "answer_correctness": 0.10810810810810811,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "cvx-net-income-forecast-2026": {
+      "declined": false
+    },
+    "cvx-revenue-q3-2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.125,
+      "ndcg_at_10": 0.31546487678572877,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "context_precision": 0.2777777777685185,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "wmt-china-q3-2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9987050848094602,
+      "context_precision": 0.9999999999,
+      "context_recall": 1.0,
+      "answer_correctness": 0.8571428571428571,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "wmt-us-ecommerce-q3-2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.3333333333333333,
+      "ndcg_at_10": 0.5,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8645197681212733,
+      "context_precision": 0.3333333333,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "wmt-comp-sales-q3-2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9675631833451641,
+      "context_precision": 0.7254901960542482,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 0.5,
+      "declined": false
+    },
+    "msft-azure-q3-2026": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.1111111111111111,
+      "ndcg_at_10": 0.3010299956639812,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8268992513844604,
+      "context_precision": 0.45138888887760414,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.3333333333333333,
+      "declined": false
+    },
+    "jnj-nine-month-sales-2025": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999999,
+      "context_precision": 0.5909090908943181,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5,
+      "figure_recall": 0.25,
+      "declined": false
+    },
+    "wmt-grocery-q3-2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 1.0,
+      "recall_at_20": 1.0,
+      "faithfulness": 0.75,
+      "answer_relevancy": 0.8266901414092445,
+      "context_precision": 0.59999999997,
+      "context_recall": 1.0,
+      "answer_correctness": 1.0,
+      "figure_recall": 1.0,
+      "multi_hop_pass": 1.0,
+      "declined": false
+    },
+    "jpm-q3-summary-2025": {
+      "recall_at_5": 0.8,
+      "recall_at_10": 0.8,
+      "reciprocal_rank": 0.5,
+      "ndcg_at_10": 0.36005461457723403,
+      "recall_at_20": 0.8,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7985555684846635,
+      "context_precision": 0.3859649122710526,
+      "context_recall": 0.8,
+      "answer_correctness": 0.5263157894736842,
+      "figure_recall": 0.8333333333333334,
+      "declined": false
+    },
+    "aapl-q3-summary-2026": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 0.5,
+      "ndcg_at_10": 0.5147714448836774,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.6533356076059892,
+      "context_precision": 0.3213675213568092,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5882352941176471,
+      "figure_recall": null,
+      "declined": false
+    },
+    "jnj-q3-segments-summary-2025": {
+      "recall_at_5": 0.0,
+      "recall_at_10": 0.0,
+      "reciprocal_rank": 0.0,
+      "ndcg_at_10": 0.0,
+      "recall_at_20": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.5529026365833954,
+      "context_precision": 0.0,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6666666666666666,
+      "figure_recall": 1.0,
+      "declined": false
+    },
+    "wmt-q3-summary-2026": {
+      "recall_at_5": 0.6666666666666666,
+      "recall_at_10": 0.6666666666666666,
+      "reciprocal_rank": 0.3333333333333333,
+      "ndcg_at_10": 0.41618115554873086,
+      "recall_at_20": 0.6666666666666666,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.5141825117812099,
+      "context_precision": 0.47777777776185176,
+      "context_recall": 0.75,
+      "answer_correctness": 0.4444444444444444,
+      "figure_recall": 0.8,
+      "declined": false
+    },
+    "aapl-services-definition": {
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "reciprocal_rank": 1.0,
+      "ndcg_at_10": 0.48522855511632257,
+      "recall_at_20": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9401641853861181,
+      "context_precision": 0.7240384615239808,
+      "context_recall": 1.0,
+      "answer_correctness": 0.7272727272727272,
+      "figure_recall": null,
+      "declined": false
+    },
+    "aapl-smartphone-share-fy2026": {
+      "declined": true
+    },
+    "msft-xbox-units-fy2026": {
+      "declined": true
+    },
+    "cvx-capex-2027": {
+      "declined": true
+    },
+    "jnj-carvykti-patients-fy2025": {
+      "declined": true
+    }
+  }
+}

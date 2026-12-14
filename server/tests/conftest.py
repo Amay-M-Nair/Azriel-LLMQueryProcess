@@ -12,6 +12,17 @@ from contextlib import contextmanager
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _without_hyde(request, monkeypatch):
+    """HyDE is on in the build (5.3) and costs one more model call a filing
+    question. Tests of the other stages queue their fake replies without it, so
+    it is off unless a test is marked `hyde_on` (those test HyDE itself)."""
+    if "hyde_on" not in request.keywords:
+        from utils import config
+
+        monkeypatch.setattr(config, "HYDE", False)
+
+
 @pytest.fixture(scope="session")
 def neon_admin():
     """One connection for creating and dropping schemas, shared: each new

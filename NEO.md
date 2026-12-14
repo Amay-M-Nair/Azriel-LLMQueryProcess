@@ -205,6 +205,36 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 
 ## Decisions within the roadmap
 
+### 5.3 — HyDE's full run, and HyDE on (2026-12-15; the owner's build)
+**Decision (owner, 2026-12-15): "Yes, turn HyDE on".** `config.HYDE = True`, `config.EXPANSION_POOL = "union"`: gpt-oss-20b writes the passage, it is searched beside the question, and mxbai reads every candidate of both searches and keeps 20. Multi-query stays off (`MULTI_QUERY = False`, a tie). Unit tests of the other stages run with HyDE off (`tests/conftest.py`, marker `hyde_on` for those that test it), since it adds a model call their fake replies do not expect.
+
+**The full run** (`evaluate --hyde --answer-host bedrock`, row 34, `results/hyde_full.json`, answers `d4e0a16f1422`), paired with Build C (row 29) on the 89 answerable cases:
+
+| n=89 | Build C | HyDE + question | Difference [95%] |
+|---|---|---|---|
+| Recall@20 | 0.644 | **0.771** | **+0.126 [+0.062, +0.197]** |
+| Recall@5 | 0.454 | **0.522** | **+0.067 [+0.011, +0.135]** |
+| MRR | 0.390 | **0.447** | **+0.058 [+0.016, +0.108]** |
+| nDCG@10 | 0.402 | **0.476** | **+0.074 [+0.029, +0.126]** |
+| Context recall | 0.831 | **0.925** | **+0.095 [+0.043, +0.154]** |
+| Context precision | 0.535 | 0.552 | +0.017 [−0.021, +0.062] |
+| **Answer correctness** | 0.598 | 0.616 | +0.018 [−0.021, +0.058] |
+| Figure recall (n=79) | 0.558 | 0.567 | +0.009 [−0.052, +0.067] |
+| Multi-hop pass (n=15) | 9 | 8 | |
+| Answer relevancy | 0.822 | **0.861** | **+0.039 [+0.002, +0.085]** |
+| Faithfulness | 0.942 | 0.972 | +0.029 [−0.005, +0.070] |
+| Answerable wrongly declined | 6 | **2** | `aapl-q4-net-sales-fy2026` and `wmt-q4-revenue-fy2026` remain (Q4: 6.1) |
+| Unanswerable declined | 12/12 | 11/12 | `cvx-net-income-forecast-2026` (below) |
+| $/query | $0.00142 | $0.00150 | |
+| p50 / p95 | 11.2 s / 17.3 s | **18.3 s / 26.5 s** | |
+
+- **Search is clearly better; answers tie except refusals.** Every retrieval measure and context recall clear zero, and wrong refusals fall from 6 to 2. Four answerable questions that were declined are now answered: `cvx-mboed-definition`, `cvx-production-outlook-2026`, `jnj-fiscal-year-definition` and `jpm-q4-net-income-fy2025`. Correctness and figures are a tie, the same pattern as Build C: with 20 passages, gpt-oss-120b already found most answers.
+- **The new "unanswerable answered" is a partial answer, not a wrong one.** "What will Chevron's net income be in 2026?" gets "In fiscal 2025, net income attributable to Chevron Corporation was $12,299 million. [5] The excerpts do not provide Chevron's net income for 2026." It is true and cited, and it says what is missing, but it counts as not declined. 5.4's wording should settle such answers.
+- **Time:** stage p50s against Build C are HyDE 3.0 s (new), search 8.8 s against 5.5 s (one more search, mxbai over ~25 passages), answer 3.7 s against 4.2 s, and facets 2.3 s against 1.0 s. The facets figure is not HyDE's cost: 97 of 101 facets calls went to Bedrock (D13) because Groq's 20b day was used up. **HyDE's own cost is about +6 s a question.**
+- **Noise:** 12 of 101 questions searched a different set of filings than Build C (facets on Bedrock rather than Groq, D13's caveat). It is the same model at temperature 0, so this is host noise in both directions, not HyDE.
+- **Hosts:** answers 100 on Bedrock (forced); HyDE 98 on Bedrock and 2 on Groq; facets 97 and 4; rewrite 12 and 0; classify 7 and 1. Invalid replies: 0 of 221 calls. Judge: 852 calls, no errors.
+- **The second search was fixed before this row was written** (`0025e9d`). Recall@10, MRR and recall@20 come from a second search, which until then ignored the expansion, and would have scored Build C's search under HyDE's name. It now reads the answer record's `hypothetical` and `search_queries`. The first attempt was stopped at 80 of 101 answers; the restart reused them.
+
 ### 5.2 Multi-query and 5.3 HyDE (2026-12-14; measured on search alone; HyDE wins, multi-query ties)
 **Built** (both off in the app until decided):
 - **5.2** `backend/multi_query.py`: gpt-oss-20b (stage `expand`, effort low, temperature 0) writes `config.MULTI_QUERY_COUNT` = 3 search queries (`schemas.SearchQueries`). One is in the filing's words, one names the statement or section, one takes another angle. Each keeps the question's company and periods and states no figures (`prompts.MULTI_QUERY_SYSTEM`).
@@ -235,7 +265,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
   - **Run 2:** stopped at 50 of 89, because Groq's 20b day (100 requests) was used up and almost no queries were written (D13).
   - **Run 3 and HyDE:** every query and passage was written on Bedrock's gpt-oss-20b (the same weights), with no failures. They are cached in `data/expansion/`, so a rerun costs no model call.
   - The four rows name commit `d1d49e9` (D13): it landed while run 3 was running, which had started on `8ff1567`. D13 changes no search, and the queries and passages were forced to Bedrock either way.
-- **Decision (Claude, 2026-12-14; for the owner):**
+- **Decision (Claude, 2026-12-14; settled by the owner on 2026-12-15, above: HyDE on):**
   - Multi-query stays off: a tie, and three searches a question.
   - HyDE + question (union) goes to the one full run R15 allows: `evaluate --hyde --answer-host bedrock`, paired with Build C, to see whether the extra evidence becomes better answers.
   - It is turned on in the app only if the answers gain, and only with the owner's yes.

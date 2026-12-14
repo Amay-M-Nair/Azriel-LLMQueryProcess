@@ -50,13 +50,14 @@ MULTI_QUERY_COUNT = 3
 # HyDE (ROADMAP 5.3, backend/hyde.py): the cheap model writes the passage a
 # filing would answer the question with, figures left as placeholders; it is
 # embedded and searched (its keyword half reads the question) beside the
-# question's own search. Off until measured.
-HYDE = False
+# question's own search. On since the owner's yes (2026-12-15, NEO 5.3): recall@20
+# +0.126, wrong refusals 6 -> 2, answers a tie, ~7 s more a question.
+HYDE = True
 
 # What the reranker reads when the search runs more than once (5.2, 5.3):
 # "rrf" the RRF top RERANK_CANDIDATES of the fused lists; "union" every chunk
-# in any of them, from which it keeps the best TOP_K.
-EXPANSION_POOL = "rrf"
+# in any of them, from which it keeps the best TOP_K. "union" with HyDE (5.3).
+EXPANSION_POOL = "union"
 
 # Cosine similarity below this counts as "not actually related". Without a
 # floor the store always returns its k closest chunks even when nothing in

@@ -153,8 +153,39 @@ def test_the_union_pool_lets_the_reranker_read_every_candidate(embed, monkeypatc
     assert pipeline.retrieve(Store(lists), "revenue?", k=2, passage="p")[0][0].chunk_id == "c3"
 
 
-def test_hyde_is_off_until_measured():
-    assert config.HYDE is False and config.EXPANSION_POOL == "rrf"
+@pytest.mark.hyde_on
+def test_the_build_searches_with_hyde_beside_the_question():
+    """The owner's yes (2026-12-15): HyDE + question, the reranker over every candidate."""
+    assert config.HYDE is True and config.EXPANSION_POOL == "union" and config.MULTI_QUERY is False
+
+
+@pytest.mark.hyde_on
+def test_the_pipeline_searches_with_the_passage_beside_the_question(monkeypatch):
+    from backend.query_processor import answer_now, process
+
+    monkeypatch.setattr(config, "RERANKER", None)
+    monkeypatch.setattr(config, "FACET_FILTERS", False)
+    monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
+    monkeypatch.setattr("ingestion.embedder.embed", lambda batch: np.array(
+        [[1.0 if i == 0 else 2.0, 0, 0, 0] for i in range(len(batch))]))
+
+    class Tiny(Store):
+        sources = ["AAPL 10-K FY2026"]
+        total_words = 100
+
+    question = "What was Apple's revenue?"
+    store = Tiny({(question, 1.0): [(chunk(0, "Revenue was up."), 0.9)],
+                  (question, 2.0): [(chunk(1, "Total net sales were $416 billion."), 0.8)]})
+    answer = json.dumps({"claims": [{"text": "Total net sales were $416 billion.", "citations": [1]}],
+                         "declined": False, "decline_reason": None})
+    provider = Queue('{"periods":[],"metric":null}', json.dumps({"passage": "Total net sales were $416.2 billion."}),
+                     answer)
+    plan = process(question, store=store, provider=provider)
+    assert plan.trace.hypothetical.passage == "Total net sales were $X billion."
+    assert [v[0] for _, v in store.asked] == [1.0, 2.0], "the question's search, then the passage's"
+    assert {c.chunk_id for c, _ in plan.sources} == {"c0", "c1"}
+    assert "hyde" in plan.trace.timings and plan.trace.api_calls == 3, "facets, HyDE, the answer"
+    assert answer_now(plan).startswith("Total net sales")
 
 
 # --- The rows --------------------------------------------------------------------------

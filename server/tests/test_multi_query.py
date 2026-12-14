@@ -173,7 +173,7 @@ def test_the_prompt_forbids_figures_and_keeps_company_and_period():
 
 
 def test_multi_query_is_off_until_measured_and_in_the_fingerprint_when_on():
-    assert config.MULTI_QUERY is False
+    assert config.MULTI_QUERY is False   # a tie (NEO 5.2)
     from pathlib import Path
     source = Path(config.PROJECT_ROOT / "evaluation" / "answers.py").read_text(encoding="utf-8")
     assert 'settings["multi_query"] = config.MULTI_QUERY_COUNT' in source

@@ -80,6 +80,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Multi-query: 3 queries, mxbai over every candidate (retrieval only) | 0.477 [0.376–0.577] | 0.419 [0.329–0.507] | 0.434 [0.350–0.516] |  |  |  |  |  | 2026-12-14 · d1d49e9 · v1 |
 | HyDE alone, mxbai top 20 (retrieval only) | 0.535 [0.435–0.633] | 0.437 [0.350–0.525] | 0.448 [0.366–0.531] |  |  |  |  |  | 2026-12-14 · d1d49e9 · v1 |
 | HyDE + question, mxbai over every candidate (retrieval only) | 0.511 [0.411–0.610] | 0.443 [0.355–0.532] | 0.457 [0.374–0.541] |  |  |  |  |  | 2026-12-14 · d1d49e9 · v1 |
+| HyDE + question, mxbai over every candidate (5.3) | 0.522 [0.423–0.622] | 0.447 [0.359–0.538] | 0.476 [0.394–0.558] | 0.972 [0.941–0.994] |  | 91.7% [75.0%–100.0%] · 2.2% of answerable declined | $0.0015 | 26.5s | 2026-12-14 · 0025e9d · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
