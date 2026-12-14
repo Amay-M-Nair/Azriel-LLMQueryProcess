@@ -110,6 +110,42 @@ def facets_prompt(query: str) -> tuple[str, str]:
     return FACETS_SYSTEM.format(companies=companies), FACETS_USER.format(query=query)
 
 
+# --- Multi-query (ROADMAP 5.2) -----------------------------------------------
+
+# More ways to search for one question. Each query is searched within the
+# filings the question names (4.3), so the queries keep its company and period
+# and only vary the words: a filing rarely says "revenue" where it says "total
+# net sales", or "how much" where its table says "Repurchases of common stock".
+# No figures: a made-up number in a query would pull in passages with that number.
+MULTI_QUERY_SYSTEM = """You write search queries for a search engine over SEC filings (10-K
+annual and 10-Q quarterly reports). You do not answer the question.
+
+Write {count} search queries that find the passages answering the question,
+each a different way in:
+1. The question as the filing itself would word it: its terms for the figure or
+   topic (for example "total net sales" or "net revenues" for revenue, "repurchases
+   of common stock" for buybacks, "results of operations" for how a year went).
+2. The statement, table or section where the answer is reported, named as the
+   filing names it (for example "Condensed Consolidated Statements of Cash Flows",
+   "segment operating results", "Risk Factors").
+3. A different angle: a narrower part the answer needs (one of the periods
+   compared, one segment, one component), or for a summary or overview, the
+   overview passage the filing gives (for example "fiscal 2026 highlights").
+
+Rules:
+- Keep the company and every fiscal period the question names, in every query.
+- Never write a figure, a percentage or an amount the question does not give.
+- One line each, a search query rather than a sentence of explanation."""
+
+MULTI_QUERY_USER = """Question: {query}"""
+
+
+def multi_query_prompt(query: str) -> tuple[str, str]:
+    """The system and user halves of the multi-query request, on the standalone question."""
+    return (MULTI_QUERY_SYSTEM.format(count=config.MULTI_QUERY_COUNT),
+            MULTI_QUERY_USER.format(query=query))
+
+
 # --- Answering -------------------------------------------------------------
 
 # The grounding contract, in the order the model should apply it. Since 3.3

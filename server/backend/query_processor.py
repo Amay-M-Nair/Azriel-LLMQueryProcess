@@ -15,10 +15,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Protocol
 
-from backend import calculator, facets, filters, intent_classifier, pricing, query_rewriter, rag, router
+from backend import calculator, facets, filters, intent_classifier, multi_query, pricing, query_rewriter, rag, router
 from backend.facets import Facets
 from backend.filters import FacetFilter
 from backend.intent_classifier import Intent
+from backend.multi_query import Expansion
 from backend.llm import InvalidReply, Provider
 from backend.query_rewriter import Rewrite
 from backend.router import Route
@@ -59,6 +60,7 @@ class QueryTrace:
     rewrite: Rewrite | None = None
     facets: Facets | None = None                      # what the question asks about
     filter: FacetFilter | None = None                 # the filings searched because of it (4.3)
+    expansion: Expansion | None = None                # more search queries (5.2), when on
     retrieved: list[tuple[Chunk, float]] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)
     api_calls: int = 0
@@ -227,9 +229,18 @@ def process(
         trace.filter = (filters.filters_for(trace.facets.result, store) if config.FACET_FILTERS
                         else FacetFilter(None, "facet filters are off"))
 
+        if config.MULTI_QUERY:
+            # More ways to search for the question, fused with its own search (5.2).
+            with trace.timed("expand"):
+                trace.expansion = multi_query.expand(trace.search_query, provider=provider)
+            if trace.expansion.cost_a_call:
+                trace.api_calls += 1
+
         say(f"Searching {len(store)} passage{'' if len(store) == 1 else 's'}")
         with trace.timed("retrieve"):
-            trace.retrieved = retrieve(store, trace.search_query, k=config.TOP_K, filters=trace.filter.filters)
+            more = {"queries": trace.expansion.queries} if trace.expansion and trace.expansion.queries else {}
+            trace.retrieved = retrieve(store, trace.search_query, k=config.TOP_K, filters=trace.filter.filters,
+                                       **more)
 
         if not trace.retrieved:
             # Nothing matched. Rather than stopping, answer unaided and say so

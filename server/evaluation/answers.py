@@ -107,6 +107,9 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         # Only when on, so the answer sets from before 5.1 keep their fingerprints.
         settings["reranker"] = {"model": config.RERANKER, "candidates": config.RERANK_CANDIDATES,
                                 "header": config.RERANK_HEADER}
+    if config.MULTI_QUERY:
+        # Only when on, so the answer sets from before 5.2 keep their fingerprints.
+        settings["multi_query"] = config.MULTI_QUERY_COUNT
     if config.DECLINE_OUTSIDE_INDEX:
         # Only when on, so the answer sets from before R3 keep their fingerprints.
         settings["decline_outside_index"] = True
@@ -155,6 +158,7 @@ def answer(case: golden.GoldenCase, store: PgVectorStore, cache_dir: Path, provi
         "filter_reason": trace.filter.reason if trace.filter else None,
         "route": trace.route.name if trace.route else None,
         "search_query": trace.search_query,
+        "search_queries": trace.expansion.queries if trace.expansion else None,
         "timings": trace.timings,
         "seconds": trace.total_seconds,
         "api_calls": trace.api_calls,

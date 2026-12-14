@@ -1,10 +1,11 @@
 """What every model reply must look like (ROADMAP 3.1).
 
-Four replies, four schemas:
+Five replies, five schemas:
 - `IntentResult`   the classifier's: which intent, and whether to search.
 - `RewriteResult`  the rewriter's: the follow-up as a question that stands alone.
 - `QueryFacets`    the companies, periods and figure a filing question asks about
                    (NEO, after 3.3; for 4.3's filters).
+- `SearchQueries`  more ways to search for a filing question (ROADMAP 5.2).
 - `Answer`         the answer's: claims, each naming the excerpts it rests on,
                    or a decline that says what the filings do not cover.
 
@@ -147,6 +148,34 @@ class QueryFacets(Reply):
         return {(p.ticker, p.fiscal_year, p.fiscal_period) for p in self.periods}
 
 
+class SearchQueries(Reply):
+    """More search queries for one filing question (ROADMAP 5.2, multi-query).
+
+    Each is searched within the same filings as the question, and the lists
+    are fused with RRF. Validated as the rewrite is: each a single non-empty
+    line of bounded length, and no more than `config.MULTI_QUERY_COUNT`.
+    """
+
+    queries: list[str] = Field(description="The search queries, one line each.")
+
+    @field_validator("queries")
+    @classmethod
+    def lines(cls, value: list[str]) -> list[str]:
+        value = [q.strip() for q in value]
+        if not value:
+            raise ValueError("give at least one search query")
+        if len(value) > config.MULTI_QUERY_COUNT:
+            raise ValueError(f"give at most {config.MULTI_QUERY_COUNT} search queries, not {len(value)}")
+        for q in value:
+            if not q:
+                raise ValueError("a search query is empty")
+            if "\n" in q:
+                raise ValueError("each search query must be a single line")
+            if len(q) > MAX_REWRITE_CHARS:
+                raise ValueError(f"a search query is longer than {MAX_REWRITE_CHARS} characters")
+        return value
+
+
 class Claim(Reply):
     """One statement in an answer, and the excerpts it rests on."""
 
@@ -234,7 +263,7 @@ class Answer(Reply):
         return [part if i == 0 else " " + part for i, part in enumerate(parts)]
 
 
-REPLIES: tuple[type[Reply], ...] = (IntentResult, RewriteResult, QueryFacets, Answer)
+REPLIES: tuple[type[Reply], ...] = (IntentResult, RewriteResult, QueryFacets, SearchQueries, Answer)
 
 
 def _strict(schema: dict[str, Any]) -> dict[str, Any]:

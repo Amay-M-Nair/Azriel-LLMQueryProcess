@@ -40,6 +40,13 @@ RERANK_CANDIDATES = 20
 RERANK_HEADER = True
 RERANKER_THREADS = 2       # as on a 2-vCPU instance (D12)
 
+# Multi-query (ROADMAP 5.2, backend/multi_query.py): the cheap model writes
+# MULTI_QUERY_COUNT more search queries for the question; each is searched
+# within the same filings and the lists are fused with RRF (RRF_K) before the
+# reranker orders them against the question itself. Off until measured.
+MULTI_QUERY = False
+MULTI_QUERY_COUNT = 3
+
 # Cosine similarity below this counts as "not actually related". Without a
 # floor the store always returns its k closest chunks even when nothing in
 # the index is relevant, which invites the model to answer from noise.
@@ -128,6 +135,7 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
     "classify":  (GROQ_CHEAP_MODEL, "low"),
     "rewrite":   (GROQ_CHEAP_MODEL, "low"),
     "facets":    (GROQ_CHEAP_MODEL, "low"),
+    "expand":    (GROQ_CHEAP_MODEL, "low"),
     "claims":    (GROQ_CHEAP_MODEL, "low"),
     "answer":    (GROQ_MODEL, "medium"),
     "decompose": (GROQ_MODEL, "high"),
@@ -139,7 +147,8 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
 # The answer runs at 0 as well since the owner's choice after 3.3 (NEO, D8):
 # at 1.0 the same question got different answers from run to run, which blurs
 # every comparison Phase 4 makes. 6.2 still measures 1.0 against lower.
-GROQ_STAGE_TEMPERATURES: dict[str, float] = {"classify": 0.0, "rewrite": 0.0, "facets": 0.0, "answer": 0.0}
+GROQ_STAGE_TEMPERATURES: dict[str, float] = {"classify": 0.0, "rewrite": 0.0, "facets": 0.0, "expand": 0.0,
+                                             "answer": 0.0}
 
 # The companies the live index follows: the refresh job (2.7) adds each one's
 # new 10-K and 10-Q filings. The pinned snapshot is the same six, fixed.
