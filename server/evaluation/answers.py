@@ -110,6 +110,11 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
     if config.MULTI_QUERY:
         # Only when on, so the answer sets from before 5.2 keep their fingerprints.
         settings["multi_query"] = config.MULTI_QUERY_COUNT
+    if config.HYDE:
+        # Only when on, so the answer sets from before 5.3 keep their fingerprints.
+        settings["hyde"] = True
+    if (config.MULTI_QUERY or config.HYDE) and config.EXPANSION_POOL != "rrf":
+        settings["expansion_pool"] = config.EXPANSION_POOL
     if config.DECLINE_OUTSIDE_INDEX:
         # Only when on, so the answer sets from before R3 keep their fingerprints.
         settings["decline_outside_index"] = True
@@ -159,6 +164,7 @@ def answer(case: golden.GoldenCase, store: PgVectorStore, cache_dir: Path, provi
         "route": trace.route.name if trace.route else None,
         "search_query": trace.search_query,
         "search_queries": trace.expansion.queries if trace.expansion else None,
+        "hypothetical": trace.hypothetical.passage if trace.hypothetical else None,
         "timings": trace.timings,
         "seconds": trace.total_seconds,
         "api_calls": trace.api_calls,

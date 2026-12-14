@@ -147,6 +147,33 @@ def multi_query_prompt(query: str) -> tuple[str, str]:
             MULTI_QUERY_USER.format(query=query))
 
 
+# --- HyDE (ROADMAP 5.3) ------------------------------------------------------
+
+# The passage a filing would answer the question with, to search by meaning
+# for passages like it (Gao et al., 2022). A made-up figure would pull the
+# search toward passages with that figure, so figures are placeholders; the
+# words around them (the line item, the period, the comparison) are what it is for.
+HYDE_SYSTEM = """You write the passage of an SEC filing (10-K annual or 10-Q quarterly
+report) that would answer a question, so a search engine can find the real
+passage like it. You do not answer the question yourself.
+
+Write one passage of 60 to 120 words, worded as the filing would word it: its
+section's style (results of operations, a financial statement note, a risk
+factor, a segment discussion), its terms for the figures ("total net sales",
+"net income attributable to", "repurchases of common stock"), and the company
+and fiscal periods the question names.
+
+Write every amount, percentage and count as X (for example "$X million",
+"X%", "X employees"). Never write a figure; years and period names stay."""
+
+HYDE_USER = """Question: {query}"""
+
+
+def hyde_prompt(query: str) -> tuple[str, str]:
+    """The system and user halves of the HyDE request, on the standalone question."""
+    return HYDE_SYSTEM, HYDE_USER.format(query=query)
+
+
 # --- Answering -------------------------------------------------------------
 
 # The grounding contract, in the order the model should apply it. Since 3.3

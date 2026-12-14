@@ -1,11 +1,12 @@
 """What every model reply must look like (ROADMAP 3.1).
 
-Five replies, five schemas:
+Six replies, six schemas:
 - `IntentResult`   the classifier's: which intent, and whether to search.
 - `RewriteResult`  the rewriter's: the follow-up as a question that stands alone.
 - `QueryFacets`    the companies, periods and figure a filing question asks about
                    (NEO, after 3.3; for 4.3's filters).
 - `SearchQueries`  more ways to search for a filing question (ROADMAP 5.2).
+- `HypotheticalPassage`  a passage that would answer it, to search with (ROADMAP 5.3).
 - `Answer`         the answer's: claims, each naming the excerpts it rests on,
                    or a decline that says what the filings do not cover.
 
@@ -176,6 +177,29 @@ class SearchQueries(Reply):
         return value
 
 
+#: Longest hypothetical passage accepted (5.3): about the size of a chunk (160 words).
+MAX_PASSAGE_CHARS = 1500
+
+
+class HypotheticalPassage(Reply):
+    """A passage written as a filing would answer the question (ROADMAP 5.3, HyDE).
+
+    Embedded and searched with, never shown and never cited. Its figures are
+    placeholders (the prompt asks; `backend.hyde.scrub` makes sure).
+    """
+
+    passage: str = Field(description="The passage, as the filing would word it, figures written as X.")
+
+    @field_validator("passage")
+    @classmethod
+    def sized(cls, value: str) -> str:
+        if not value:
+            raise ValueError("the passage is empty")
+        if len(value) > MAX_PASSAGE_CHARS:
+            raise ValueError(f"the passage is longer than {MAX_PASSAGE_CHARS} characters")
+        return value
+
+
 class Claim(Reply):
     """One statement in an answer, and the excerpts it rests on."""
 
@@ -263,7 +287,8 @@ class Answer(Reply):
         return [part if i == 0 else " " + part for i, part in enumerate(parts)]
 
 
-REPLIES: tuple[type[Reply], ...] = (IntentResult, RewriteResult, QueryFacets, SearchQueries, Answer)
+REPLIES: tuple[type[Reply], ...] = (IntentResult, RewriteResult, QueryFacets, SearchQueries, HypotheticalPassage,
+                                      Answer)
 
 
 def _strict(schema: dict[str, Any]) -> dict[str, Any]:

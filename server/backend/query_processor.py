@@ -15,10 +15,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Protocol
 
-from backend import calculator, facets, filters, intent_classifier, multi_query, pricing, query_rewriter, rag, router
+from backend import calculator, facets, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, router
 from backend.facets import Facets
 from backend.filters import FacetFilter
 from backend.intent_classifier import Intent
+from backend.hyde import Hypothetical
 from backend.multi_query import Expansion
 from backend.llm import InvalidReply, Provider
 from backend.query_rewriter import Rewrite
@@ -61,6 +62,7 @@ class QueryTrace:
     facets: Facets | None = None                      # what the question asks about
     filter: FacetFilter | None = None                 # the filings searched because of it (4.3)
     expansion: Expansion | None = None                # more search queries (5.2), when on
+    hypothetical: Hypothetical | None = None          # the passage HyDE searched with (5.3), when on
     retrieved: list[tuple[Chunk, float]] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)
     api_calls: int = 0
@@ -235,10 +237,18 @@ def process(
                 trace.expansion = multi_query.expand(trace.search_query, provider=provider)
             if trace.expansion.cost_a_call:
                 trace.api_calls += 1
+        if config.HYDE:
+            # A passage like the answer, to search by its meaning (5.3).
+            with trace.timed("hyde"):
+                trace.hypothetical = hyde.write(trace.search_query, provider=provider)
+            if trace.hypothetical.cost_a_call:
+                trace.api_calls += 1
 
         say(f"Searching {len(store)} passage{'' if len(store) == 1 else 's'}")
         with trace.timed("retrieve"):
             more = {"queries": trace.expansion.queries} if trace.expansion and trace.expansion.queries else {}
+            if trace.hypothetical and trace.hypothetical.passage:
+                more["passage"] = trace.hypothetical.passage
             trace.retrieved = retrieve(store, trace.search_query, k=config.TOP_K, filters=trace.filter.filters,
                                        **more)
 

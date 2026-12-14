@@ -47,6 +47,17 @@ RERANKER_THREADS = 2       # as on a 2-vCPU instance (D12)
 MULTI_QUERY = False
 MULTI_QUERY_COUNT = 3
 
+# HyDE (ROADMAP 5.3, backend/hyde.py): the cheap model writes the passage a
+# filing would answer the question with, figures left as placeholders; it is
+# embedded and searched (its keyword half reads the question) beside the
+# question's own search. Off until measured.
+HYDE = False
+
+# What the reranker reads when the search runs more than once (5.2, 5.3):
+# "rrf" the RRF top RERANK_CANDIDATES of the fused lists; "union" every chunk
+# in any of them, from which it keeps the best TOP_K.
+EXPANSION_POOL = "rrf"
+
 # Cosine similarity below this counts as "not actually related". Without a
 # floor the store always returns its k closest chunks even when nothing in
 # the index is relevant, which invites the model to answer from noise.
@@ -136,6 +147,7 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
     "rewrite":   (GROQ_CHEAP_MODEL, "low"),
     "facets":    (GROQ_CHEAP_MODEL, "low"),
     "expand":    (GROQ_CHEAP_MODEL, "low"),
+    "hyde":      (GROQ_CHEAP_MODEL, "low"),
     "claims":    (GROQ_CHEAP_MODEL, "low"),
     "answer":    (GROQ_MODEL, "medium"),
     "decompose": (GROQ_MODEL, "high"),
@@ -148,7 +160,7 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
 # at 1.0 the same question got different answers from run to run, which blurs
 # every comparison Phase 4 makes. 6.2 still measures 1.0 against lower.
 GROQ_STAGE_TEMPERATURES: dict[str, float] = {"classify": 0.0, "rewrite": 0.0, "facets": 0.0, "expand": 0.0,
-                                             "answer": 0.0}
+                                             "hyde": 0.0, "answer": 0.0}
 
 # The companies the live index follows: the refresh job (2.7) adds each one's
 # new 10-K and 10-Q filings. The pinned snapshot is the same six, fixed.

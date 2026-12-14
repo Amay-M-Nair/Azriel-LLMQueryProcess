@@ -1,6 +1,8 @@
 """Query expansion measured on search alone (ROADMAP 5.2 multi-query, 5.3 HyDE).
 
     python -m evaluation.expansion multi-query --answers 5225e2190219
+    python -m evaluation.expansion hyde
+    ... --host bedrock     (write them with gpt-oss-20b on Bedrock: Groq's free day is 100 20b requests)
 
 Every answerable golden case is searched again with the exact query and filter
 its cached answer searched with (Build C's answers by default), twice:
@@ -8,8 +10,10 @@ its cached answer searched with (Build C's answers by default), twice:
 - **after:** the question plus the expansion's queries, each searched within the
   same filings, fused with RRF (`ingestion.pipeline.fuse`), top 20 ordered by the
   same reranker against the question itself;
-- **union:** the same lists, but the reranker orders every chunk in any of them
-  and keeps its best 20 (no RRF cut before it reads them). Its own row.
+  for HyDE, **after** is HyDE alone: the hypothetical passage's search (its
+  vector, the question's words for the keyword half) in place of the question's;
+- **union:** the question's list and the expansion's, the reranker ordering every
+  chunk in any of them and keeping its best 20 (no RRF cut first). Its own row.
 
 The answer model is given all 20 (Build C), so **recall@20 is the measure that
 can move an answer**: evidence the 20 did not hold before. Recall@5, MRR and
@@ -21,7 +25,7 @@ stage, `backend.multi_query`) and cached under data/expansion/, keyed by the
 prompt, schema and stage settings, so a rerun costs no model call. Searches are
 saved per case as they finish, so a run Neon cuts short resumes.
 
-Writes evaluation/results/multi_query_retrieval.json and multi_query_union_retrieval.json:
+Writes evaluation/results/{multi_query,multi_query_union,hyde,hyde_union}_retrieval.json:
 retrieval-only Results rows with their paired differences, overall and by type, and the time added.
 """
 
@@ -48,42 +52,61 @@ from utils import config, logs, prompts
 NAMES = ["recall_at_5", "recall_at_10", "recall_at_20", "reciprocal_rank", "ndcg_at_10"]
 VARIANTS = {  # name: (Results row, results file, order)
     "multi-query": ("Multi-query: 3 queries + RRF, mxbai top 20 (retrieval only)", "multi_query_retrieval", 30),
+    "hyde": ("HyDE alone, mxbai top 20 (retrieval only)", "hyde_retrieval", 32),
 }
 UNION = {"multi-query": ("Multi-query: 3 queries, mxbai over every candidate (retrieval only)",
-                         "multi_query_union_retrieval", 31)}
+                         "multi_query_union_retrieval", 31),
+         "hyde": ("HyDE + question, mxbai over every candidate (retrieval only)", "hyde_union_retrieval", 33)}
 BUILD_C_ANSWERS = "5225e2190219"
+#: gpt-oss-20b on Bedrock: the same weights as Groq's, for when Groq's free day
+#: (100 requests on 20b since 2026-12) cannot cover a run. Evaluation only; the
+#: app's 20b stages have no Bedrock twin (config.BEDROCK_TWINS).
+BEDROCK_20B = "openai.gpt-oss-20b"
 EXPANSION_DIR = config.DATA_DIR / "expansion"
 
 
 # --- Writing the expansion, once per case ------------------------------------------------
 
-def settings_key(variant: str) -> str:
+def settings_key(variant: str, host: str = "groq") -> str:
     """What decides the expansion a case gets: its prompt, schema and stage settings."""
-    from schemas import SearchQueries
+    from backend import hyde
+    from schemas import HypotheticalPassage, SearchQueries
 
-    stage = "expand"
+    if variant == "hyde":
+        stage, prompt, schema, extra = ("hyde", prompts.hyde_prompt("{query}"), HypotheticalPassage,
+                                        hyde.FIGURE.pattern)
+    else:
+        stage, prompt, schema, extra = ("expand", prompts.multi_query_prompt("{query}"), SearchQueries,
+                                        config.MULTI_QUERY_COUNT)
     blob = json.dumps({
         "variant": variant,
-        "prompt": prompts.multi_query_prompt("{query}"),
-        "schema": SearchQueries.response_schema(),
+        "host": host,
+        "prompt": prompt,
+        "schema": schema.response_schema(),
         "stage": config.GROQ_STAGES[stage],
         "temperature": config.GROQ_STAGE_TEMPERATURES.get(stage, config.GROQ_TEMPERATURE),
-        "count": config.MULTI_QUERY_COUNT,
+        "count": extra,
     }, sort_keys=True)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
 
 
 def expansion_for(variant: str, case_id: str, query: str, provider, directory: Path) -> dict:
     """The cached expansion for one case, written by the model the first time."""
-    from backend import multi_query
+    from backend import hyde, multi_query
 
     path = directory / f"{case_id}.json"
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
     usage: list[dict] = []
     started = time.monotonic()
-    result = multi_query.expand(query, provider=provider.metered(usage.append))
-    entry = {"query": query, "queries": result.queries, "reason": result.reason,
+    metered = provider.metered(usage.append)
+    if variant == "hyde":
+        result = hyde.write(query, provider=metered)
+        texts = [result.passage] if result.passage else []
+    else:
+        result = multi_query.expand(query, provider=metered)
+        texts = result.queries
+    entry = {"query": query, "queries": texts, "reason": result.reason,
              "seconds": time.monotonic() - started, "usage": usage}
     if result.reason == "written by the model":   # a failed call is not cached: the next run asks again
         directory.mkdir(parents=True, exist_ok=True)
@@ -120,7 +143,7 @@ def progress_file(out: str, answers_name: str, key: str) -> Path:
     return config.DATA_DIR / "retrieval_only" / f"{out}_{answers_name}_{key}.jsonl"
 
 
-def compare_one(case, record: dict, extra: list[str], store) -> dict:
+def compare_one(case, record: dict, extra: list[str], store, variant: str = "multi-query") -> dict:
     """Before and after for one case: the searches, the reranks, their scores and times."""
     from vectorstore import reranker
 
@@ -130,7 +153,9 @@ def compare_one(case, record: dict, extra: list[str], store) -> dict:
     own = search_lists(store, [query], k, filters=narrowed)
     own_seconds = time.monotonic() - started
     started = time.monotonic()
-    more = search_lists(store, extra, k, filters=narrowed) if extra else []
+    # HyDE's passage is searched by meaning; its keyword half reads the question.
+    words = [query] * len(extra) if variant == "hyde" else None
+    more = search_lists(store, extra, k, filters=narrowed, keywords=words) if extra else []
     extra_seconds = time.monotonic() - started
     lists = own + more
 
@@ -138,7 +163,12 @@ def compare_one(case, record: dict, extra: list[str], store) -> dict:
     before = reranker.rerank(query, own[0], config.TOP_K)
     before_rerank = reranker.timing.seconds - spent
     spent = reranker.timing.seconds
-    after = reranker.rerank(query, fuse(lists, k), config.TOP_K) if more else before
+    if not more:
+        after = before
+    elif variant == "hyde":                                   # HyDE alone, in place of the question
+        after = reranker.rerank(query, more[0], config.TOP_K)
+    else:
+        after = reranker.rerank(query, fuse(lists, k), config.TOP_K)
     after_rerank = reranker.timing.seconds - spent
     spent = reranker.timing.seconds
     every = fuse(lists, sum(len(h) for h in lists))           # every chunk once, in RRF order
@@ -181,12 +211,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m evaluation.expansion", description=__doc__.split("\n\n")[0])
     parser.add_argument("variant", choices=VARIANTS)
     parser.add_argument("--answers", default=BUILD_C_ANSWERS, help="the cached answer set to read (default: Build C's)")
+    parser.add_argument("--host", choices=("groq", "bedrock"), default="groq",
+                        help="where gpt-oss-20b writes the expansion")
     args = parser.parse_args(argv)
     logs.setup()
+    if args.host == "bedrock":
+        config.BEDROCK_TWINS = {**config.BEDROCK_TWINS, config.GROQ_CHEAP_MODEL: BEDROCK_20B}
+        config.ANSWER_HOST = "bedrock"
     snapshot = snap.load()
     cases = judge.answerable(golden.load(golden.GOLDEN))
     answer_dir = config.ANSWER_CACHE_DIR / args.answers
-    key = settings_key(args.variant)
+    key = settings_key(args.variant, args.host)
     expansion_dir = EXPANSION_DIR / f"{args.variant}_{key}"
     label, out, order = VARIANTS[args.variant]
     provider = get_provider("groq")
@@ -221,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
             if case.id in done:
                 continue
             extra = generated[case.id]["queries"]
-            entry = searched_again(store, lambda: compare_one(case, record, extra, store), case.id)
+            entry = searched_again(store, lambda: compare_one(case, record, extra, store, args.variant), case.id)
             done[case.id] = entry
             with saved.open("a", encoding="utf-8") as file:
                 file.write(json.dumps(entry) + "\n")
@@ -249,12 +284,13 @@ def main(argv: list[str] | None = None) -> int:
             "configuration": label, "order": order,
             "date": now.date().isoformat(), "timestamp": int(now.timestamp()), "commit": head,
             "uncommitted_changes": dirty, "snapshot": f"v{snapshot['version']}", "answers": answer_dir.name,
-            "expansion": expansion_dir.name, "questions": {"answerable": len(ids)},
+            "expansion": expansion_dir.name, "expansion_host": args.host, "questions": {"answerable": len(ids)},
             "metrics": out_metrics,
             "by_type": {"before": by_type(cases, per["before"], NAMES), "after": by_type(cases, per["after"], NAMES)},
             "compared_with": "Build C's search: the question alone, mxbai top 20, same queries and filters",
-            "reranked": ("the RRF top 20 of the fused lists" if side == "after"
-                         else "every chunk in any of the lists (the union), best 20 kept"),
+            "reranked": ("every chunk in any of the lists (the union), best 20 kept" if side == "union"
+                         else "the hypothetical passage's own top 20" if args.variant == "hyde"
+                         else "the RRF top 20 of the fused lists"),
             "paired": paired,
             "union_recall": float(np.mean(union)),
             "new_in_20": float(np.mean([done[i].get("new_in_20", 0) for i in ids])),

@@ -21,6 +21,7 @@ def retrieve(
     filters=None,
     rerank: bool = True,
     queries: Sequence[str] = (),
+    passage: str | None = None,
 ) -> list[tuple[Chunk, float]]:
     """Pull the chunks worth showing the model.
 
@@ -39,6 +40,13 @@ def retrieve(
     `queries` (5.2, multi-query) are more ways to search for the question:
     each is searched like it, within the same filters, and the lists are fused
     with RRF (`fuse`). The reranker still reads the question itself.
+
+    `passage` (5.3, HyDE) is a hypothetical answering passage: searched by its
+    meaning, with the question's words for the keyword half, as one more list.
+
+    With more than one list, the reranker reads the RRF top
+    `RERANK_CANDIDATES` (`config.EXPANSION_POOL` "rrf") or every chunk in any
+    list ("union"), and keeps the best k.
     """
     k = config.TOP_K if k is None else k
 
@@ -47,26 +55,32 @@ def retrieve(
 
     reranking = rerank and config.RERANKER is not None
     wanted = max(k, config.RERANK_CANDIDATES) if reranking else k
-    lists = search_lists(store, [question, *queries], wanted, min_similarity, filters)
-    hits = fuse(lists, wanted) if len(lists) > 1 else lists[0]
-    return reranker.rerank(question, hits, k) if reranking else hits
+    texts = [question, *queries, *([passage] if passage else [])]
+    keywords = [question, *queries, *([question] if passage else [])]
+    lists = search_lists(store, texts, wanted, min_similarity, filters, keywords=keywords)
+    if len(lists) == 1:
+        hits = lists[0]
+    else:
+        union = reranking and config.EXPANSION_POOL == "union"
+        hits = fuse(lists, sum(map(len, lists)) if union else wanted)
+    return reranker.rerank(question, hits, k) if reranking else hits[:k]
 
 
 def search_lists(store, texts: Sequence[str], k: int, min_similarity: float | None = None,
-                 filters=None) -> list[list[tuple[Chunk, float]]]:
+                 filters=None, keywords: Sequence[str] | None = None) -> list[list[tuple[Chunk, float]]]:
     """One search per text, each its own top `k`, in the order given.
 
-    The texts are embedded together, in one call. Each search is hybrid on its
-    own text: the keyword half reads the same words the vector was made from.
+    The texts are embedded together, in one call. Each search is hybrid: the
+    keyword half reads `keywords[i]`, by default the text its vector was made from.
     """
     min_similarity = config.MIN_SIMILARITY if min_similarity is None else min_similarity
     vectors = embedder.embed(list(texts))
     out = []
-    for text, vector in zip(texts, vectors):
+    for words, vector in zip(keywords or texts, vectors):
         if filters is not None:              # 4.3: only the filings the question asks about
-            out.append(store.search(vector, k, query=text, min_similarity=min_similarity, filters=filters))
+            out.append(store.search(vector, k, query=words, min_similarity=min_similarity, filters=filters))
         else:
-            out.append(store.search(vector, k, query=text, min_similarity=min_similarity))
+            out.append(store.search(vector, k, query=words, min_similarity=min_similarity))
     return out
 
 
