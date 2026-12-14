@@ -1,0 +1,1754 @@
+{
+  "configuration": "HyDE + question, mxbai over every candidate (retrieval only)",
+  "order": 33,
+  "date": "2026-12-14",
+  "timestamp": 1797270418,
+  "commit": "d1d49e9161402dfc169a4b2f2af9944ecdf9629f",
+  "uncommitted_changes": true,
+  "snapshot": "v1",
+  "answers": "5225e2190219",
+  "expansion": "hyde_f6dbc2931cf8",
+  "expansion_host": "bedrock",
+  "questions": {
+    "answerable": 89
+  },
+  "metrics": {
+    "recall_at_5": {
+      "value": 0.5106741573033708,
+      "ci": [
+        0.4112312734082397,
+        0.6095505617977528
+      ],
+      "n": 89
+    },
+    "recall_at_10": {
+      "value": 0.6533707865168539,
+      "ci": [
+        0.5586095505617978,
+        0.7468164794007491
+      ],
+      "n": 89
+    },
+    "recall_at_20": {
+      "value": 0.7511235955056179,
+      "ci": [
+        0.6659129213483147,
+        0.8325842696629213
+      ],
+      "n": 89
+    },
+    "mrr": {
+      "value": 0.4425157707461079,
+      "ci": [
+        0.35527827431619563,
+        0.5324774207534039
+      ],
+      "n": 89
+    },
+    "ndcg_at_10": {
+      "value": 0.4567167376284335,
+      "ci": [
+        0.3739254521044718,
+        0.5408380910873197
+      ],
+      "n": 89
+    }
+  },
+  "by_type": {
+    "before": {
+      "cross_period": {
+        "n": 15,
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.4,
+        "recall_at_20": 0.5666666666666667,
+        "reciprocal_rank": 0.24873015873015875,
+        "ndcg_at_10": 0.2675034291962661
+      },
+      "definition": {
+        "n": 10,
+        "recall_at_5": 0.2,
+        "recall_at_10": 0.4,
+        "recall_at_20": 0.4,
+        "reciprocal_rank": 0.22678571428571428,
+        "ndcg_at_10": 0.21340267652353848
+      },
+      "follow_up": {
+        "n": 12,
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5833333333333334,
+        "recall_at_20": 0.6666666666666666,
+        "reciprocal_rank": 0.4103009259259259,
+        "ndcg_at_10": 0.4265466134143263
+      },
+      "summary": {
+        "n": 10,
+        "recall_at_5": 0.4616666666666667,
+        "recall_at_10": 0.48166666666666674,
+        "recall_at_20": 0.5016666666666667,
+        "reciprocal_rank": 0.29166666666666663,
+        "ndcg_at_10": 0.2066065188618691
+      },
+      "table_lookup": {
+        "n": 22,
+        "recall_at_5": 0.356060606060606,
+        "recall_at_10": 0.5833333333333334,
+        "recall_at_20": 0.6742424242424243,
+        "reciprocal_rank": 0.3514175849403122,
+        "ndcg_at_10": 0.3685507636513163
+      },
+      "text_lookup": {
+        "n": 20,
+        "recall_at_5": 0.75,
+        "recall_at_10": 0.85,
+        "recall_at_20": 0.85,
+        "reciprocal_rank": 0.6784722222222223,
+        "ndcg_at_10": 0.7189177189796313
+      }
+    },
+    "after": {
+      "cross_period": {
+        "n": 15,
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.43333333333333335,
+        "recall_at_20": 0.6,
+        "reciprocal_rank": 0.25767195767195766,
+        "ndcg_at_10": 0.2820639249841437
+      },
+      "definition": {
+        "n": 10,
+        "recall_at_5": 0.3,
+        "recall_at_10": 0.7,
+        "recall_at_20": 0.7,
+        "reciprocal_rank": 0.35079365079365077,
+        "ndcg_at_10": 0.37539552131109516
+      },
+      "follow_up": {
+        "n": 12,
+        "recall_at_5": 0.5833333333333334,
+        "recall_at_10": 0.6666666666666666,
+        "recall_at_20": 0.75,
+        "reciprocal_rank": 0.4375,
+        "ndcg_at_10": 0.468213280080993
+      },
+      "summary": {
+        "n": 10,
+        "recall_at_5": 0.4616666666666667,
+        "recall_at_10": 0.48166666666666674,
+        "recall_at_20": 0.5016666666666667,
+        "reciprocal_rank": 0.30833333333333335,
+        "ndcg_at_10": 0.2387744778071459
+      },
+      "table_lookup": {
+        "n": 22,
+        "recall_at_5": 0.40151515151515144,
+        "recall_at_10": 0.5833333333333334,
+        "recall_at_20": 0.8106060606060607,
+        "reciprocal_rank": 0.3691817652044925,
+        "ndcg_at_10": 0.3769387237974195
+      },
+      "text_lookup": {
+        "n": 20,
+        "recall_at_5": 0.85,
+        "recall_at_10": 0.95,
+        "recall_at_20": 0.95,
+        "reciprocal_rank": 0.7777777777777778,
+        "ndcg_at_10": 0.8181959749235439
+      }
+    }
+  },
+  "compared_with": "Build C's search: the question alone, mxbai top 20, same queries and filters",
+  "reranked": "every chunk in any of the lists (the union), best 20 kept",
+  "paired": {
+    "recall_at_5": {
+      "before": 0.45449438202247194,
+      "after": 0.5106741573033708,
+      "difference": 0.056179775280898875,
+      "ci": [
+        0.011235955056179775,
+        0.11235955056179775
+      ]
+    },
+    "recall_at_10": {
+      "before": 0.5803370786516854,
+      "after": 0.6533707865168539,
+      "difference": 0.07303370786516854,
+      "ci": [
+        0.011235955056179775,
+        0.1404494382022472
+      ]
+    },
+    "recall_at_20": {
+      "before": 0.64438202247191,
+      "after": 0.7511235955056179,
+      "difference": 0.10674157303370786,
+      "ci": [
+        0.05056179775280899,
+        0.17415730337078653
+      ]
+    },
+    "mrr": {
+      "before": 0.39482829904178224,
+      "after": 0.4425157707461079,
+      "difference": 0.04768747170432563,
+      "ci": [
+        0.013697463195356457,
+        0.0926059107870905
+      ]
+    },
+    "ndcg_at_10": {
+      "before": 0.4024457745246243,
+      "after": 0.4567167376284335,
+      "difference": 0.054270963103809244,
+      "ci": [
+        0.016577664290140785,
+        0.10277536909635146
+      ]
+    }
+  },
+  "union_recall": 0.7533707865168539,
+  "new_in_20": 6.292134831460674,
+  "expansion_failed": [],
+  "drift": [],
+  "timing": {
+    "model_call": {
+      "p50": 2.5309999999881256,
+      "p95": 3.2436000000045158,
+      "n": 89
+    },
+    "extra_searches": {
+      "p50": 1.0320000000065193,
+      "p95": 3.5469999999913817
+    },
+    "question_search": {
+      "p50": 1.5310000000172295,
+      "p95": 3.984000000014203
+    },
+    "tokens_per_question": 536.1348314606741,
+    "note": "searches from this desktop to Neon (us-east-2), ~0.4 s a round trip",
+    "rerank": {
+      "p50": 6.085186299984343,
+      "pairs_p50": 25.0
+    }
+  },
+  "per_case": {
+    "before": {
+      "aapl-net-sales-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.125,
+        "ndcg_at_10": 0.31546487678572877
+      },
+      "aapl-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-iphone-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-net-sales-q1-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1,
+        "ndcg_at_10": 0.2890648263178879
+      },
+      "aapl-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-buybacks-9m-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-services-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-q4-net-sales-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.07142857142857142,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-iphone-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-buybacks-followup-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-wearables-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-fiscal-year-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-sales-drivers-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.34519134224686937
+      },
+      "msft-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-net-income-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-revenue-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-us-revenue-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-openai-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-cloud-growth-fy2026": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.3065735963827292
+      },
+      "msft-cloud-quarters-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-q4-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-net-income-followup-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-azure-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "msft-cloud-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-intelligent-cloud-summary-fy2026": {
+        "recall_at_5": 0.75,
+        "recall_at_10": 0.75,
+        "recall_at_20": 0.75,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.16812753627111746
+      },
+      "jpm-net-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jpm-segment-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-cet1-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.0625,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-q3-2025": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.6131471927654584
+      },
+      "jpm-employees-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-net-income-fy2025-text": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jpm-revenue-followup-fy2024": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-expense-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-overhead-ratio-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-rotce-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-results-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.08333333333333333,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.06666666666666667,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-sales-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-darzalex-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "jnj-net-earnings-q3-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.3562071871080222
+      },
+      "jnj-employees-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-us-sales-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jnj-stelara-decline-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-q4-sales-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.38162168437253385
+      },
+      "jnj-q3-sales-yoy-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "jnj-net-earnings-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-oncology-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jnj-fiscal-year-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-segments-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-stelara-share-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-net-income-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "wmt-associates-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-sams-club-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-international-share-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "wmt-revenue-growth-fy2026": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.3065735963827292
+      },
+      "wmt-comp-sales-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "wmt-international-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-comparable-sales-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.3333333333333333
+      },
+      "wmt-segments-summary-fy2026": {
+        "recall_at_5": 0.4,
+        "recall_at_10": 0.6,
+        "recall_at_20": 0.8,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.58341868454383
+      },
+      "wmt-q4-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.09090909090909091,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-employees-fy2025": {
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.3333333333333333,
+        "recall_at_20": 0.3333333333333333,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.46927872602275644
+      },
+      "cvx-production-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "cvx-production-outlook-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-dividend-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-revenue-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.0625,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-opec-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-oil-equivalent-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.125,
+        "ndcg_at_10": 0.31546487678572877
+      },
+      "cvx-mboed-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-year-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-revenue-q3-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.125,
+        "ndcg_at_10": 0.31546487678572877
+      },
+      "wmt-china-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-us-ecommerce-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "wmt-comp-sales-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.125,
+        "ndcg_at_10": 0.31546487678572877
+      },
+      "jnj-nine-month-sales-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-grocery-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-q3-summary-2025": {
+        "recall_at_5": 0.8,
+        "recall_at_10": 0.8,
+        "recall_at_20": 0.8,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.16958010263680806
+      },
+      "aapl-q3-summary-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.38356636737133565
+      },
+      "jnj-q3-segments-summary-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-q3-summary-2026": {
+        "recall_at_5": 0.6666666666666666,
+        "recall_at_10": 0.6666666666666666,
+        "recall_at_20": 0.6666666666666666,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.41618115554873086
+      },
+      "aapl-services-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.48522855511632257
+      }
+    },
+    "after": {
+      "aapl-net-sales-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "aapl-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-iphone-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-net-sales-q1-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1,
+        "ndcg_at_10": 0.2890648263178879
+      },
+      "aapl-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-buybacks-9m-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-services-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-q4-net-sales-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.06666666666666667,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-iphone-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-buybacks-followup-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-wearables-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-fiscal-year-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "aapl-sales-drivers-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.34519134224686937
+      },
+      "msft-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "msft-revenue-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-us-revenue-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-openai-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-cloud-growth-fy2026": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.3065735963827292
+      },
+      "msft-cloud-quarters-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-q4-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-net-income-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "msft-azure-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "msft-cloud-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-intelligent-cloud-summary-fy2026": {
+        "recall_at_5": 0.75,
+        "recall_at_10": 0.75,
+        "recall_at_20": 0.75,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.16812753627111746
+      },
+      "jpm-net-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.09090909090909091,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-segment-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.05,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-cet1-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.0625,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-q3-2025": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.6131471927654584
+      },
+      "jpm-employees-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-net-income-fy2025-text": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jpm-revenue-followup-fy2024": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-expense-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-overhead-ratio-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-rotce-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.3333333333333333
+      },
+      "jpm-results-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.06666666666666667,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.05555555555555555,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-sales-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.05555555555555555,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-darzalex-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "jnj-net-earnings-q3-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.3562071871080222
+      },
+      "jnj-employees-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-us-sales-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jnj-stelara-decline-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-q4-sales-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.38162168437253385
+      },
+      "jnj-q3-sales-yoy-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "jnj-net-earnings-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-oncology-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jnj-fiscal-year-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-segments-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-stelara-share-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-net-income-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "wmt-associates-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-sams-club-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-international-share-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "wmt-revenue-growth-fy2026": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.3065735963827292
+      },
+      "wmt-comp-sales-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "wmt-international-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-comparable-sales-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.3333333333333333
+      },
+      "wmt-segments-summary-fy2026": {
+        "recall_at_5": 0.4,
+        "recall_at_10": 0.6,
+        "recall_at_20": 0.8,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.58341868454383
+      },
+      "wmt-q4-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.07692307692307693,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-employees-fy2025": {
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.3333333333333333,
+        "recall_at_20": 0.3333333333333333,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.46927872602275644
+      },
+      "cvx-production-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "cvx-production-outlook-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-dividend-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.5,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.21840743681816419
+      },
+      "cvx-revenue-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.05555555555555555,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-opec-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-oil-equivalent-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "cvx-mboed-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-year-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-revenue-q3-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.125,
+        "ndcg_at_10": 0.31546487678572877
+      },
+      "wmt-china-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-us-ecommerce-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "wmt-comp-sales-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jnj-nine-month-sales-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-grocery-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-q3-summary-2025": {
+        "recall_at_5": 0.8,
+        "recall_at_10": 0.8,
+        "recall_at_20": 0.8,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.36005461457723403
+      },
+      "aapl-q3-summary-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.5147714448836774
+      },
+      "jnj-q3-segments-summary-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-q3-summary-2026": {
+        "recall_at_5": 0.6666666666666666,
+        "recall_at_10": 0.6666666666666666,
+        "recall_at_20": 0.6666666666666666,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.41618115554873086
+      },
+      "aapl-services-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.48522855511632257
+      }
+    }
+  },
+  "queries": {
+    "aapl-net-sales-fy2026": [
+      "During fiscal X Apple Inc. reported total net sales of $X million, representing a X% increase compared with the prior year. The increase was primarily driven by higher sales of iPhone, Mac, and Services segments. Net income attributable to shareholders of Apple Inc. for the year was $X million, and the company completed repurchases of common stock totaling $X million during the period. The results of operations for fiscal 2026 are summarized in the accompanying financial statements and footnotes."
+    ],
+    "aapl-net-income-fy2026": [
+      "During fiscal X Apple Inc. reported net income attributable to shareholders of $X million, representing a X% increase compared with the prior year. The company’s total net sales for the year were $X million, and the earnings per share (basic) were $X. The increase in net income was primarily driven by higher product sales and improved operating efficiencies. The company also completed repurchases of common stock totaling $X million during the year, which contributed to the earnings per share calculation. All figures are presented in accordance with U.S. Generally Accepted Accounting Principles and are reported in the Consolidated Statements of Operations for the fiscal year ended September X 2026."
+    ],
+    "aapl-iphone-q3-2026": [
+      "During the third quarter of fiscal X Apple Inc. reported total net sales from iPhone products of $X million, representing a X% increase compared with the same period in fiscal 2025. The net sales were driven by strong demand for the iPhone X series and continued growth in the iPhone X Plus and iPhone X Pro models. The company’s operating income attributable to iPhone sales for the quarter was $X million, and the gross margin on iPhone net sales was X%. The results were presented in the company’s Form 10-Q for the quarter ended X."
+    ],
+    "aapl-net-sales-q1-2025": [
+      "During the first quarter of fiscal X Apple Inc. reported total net sales of $X million, representing a X% increase compared with the same period in fiscal 2024. Net income attributable to Apple Inc. for the quarter was $X million, and the company completed repurchases of common stock totaling $X million. The results of operations for the quarter are detailed in the accompanying financial statements and footnotes, including a discussion of revenue by product category and geographic segment."
+    ],
+    "aapl-employees-fy2026": [
+      "In the Consolidated Statements of Operations and the accompanying Notes, we disclose that as of the fiscal year ended December X X Apple Inc. had X full‑time equivalent employees. This figure is derived from the total number of employees reported in the Form X‑K, adjusted for part‑time and contract staff to reflect full‑time equivalents. The number of full‑time equivalent employees is presented in Note X to the Consolidated Financial Statements and is used in calculating per‑employee metrics such as revenue per employee and operating income per employee for the fiscal year ended December X 2026."
+    ],
+    "aapl-buybacks-9m-2026": [
+      "During the first nine months of fiscal X Apple Inc. repurchased common stock totaling $X million, representing a repurchase rate of X% of the total shares outstanding at the beginning of the period. The repurchases were conducted under the company’s share repurchase program and were financed through cash available for distribution to shareholders. The repurchase activity is disclosed in Note X to the Consolidated Statements of Operations and Note Y to the Consolidated Balance Sheets of the Company’s Form X‑Q for the period ended March X 2026."
+    ],
+    "aapl-services-growth-fy2026": [
+      "During the year ended December X X Apple Inc. reported total net sales from Services of $X million, representing a X% increase compared to $X million in Services net sales for the year ended December X 2025. The growth in Services net sales was driven primarily by increased demand for iCloud, Apple Music, and Apple TV+ subscriptions, as well as higher sales of AppleCare and other support services. The company’s Services segment contributed $X million to net income attributable to shareholders, up from $X million in the prior fiscal year."
+    ],
+    "aapl-q4-net-sales-fy2026": [
+      "During the fourth quarter of fiscal X Apple Inc. reported total net sales of $X million, representing a X% increase compared with the same period in fiscal 2025. The increase was primarily driven by higher sales of iPhone, Mac, and Services segments. Net income attributable to Apple’s shareholders for the quarter was $X million, and the company completed repurchases of common stock totaling $X million during the quarter. The results are presented in accordance with U.S. Generally Accepted Accounting Principles and are summarized in the Consolidated Statements of Operations for the year ended September X 2026."
+    ],
+    "aapl-iphone-followup-fy2025": [
+      "During the year ended September X X Apple Inc. reported total net sales from iPhone products of $X million, representing a X% increase compared with the $X million recorded for the year ended September X 2025. The growth was driven by higher unit volumes and a modest price increase in the premium segment. Net income attributable to shareholders from iPhone sales increased to $X million in 2026 from $X million in X reflecting improved gross margin and lower marketing expenses. The company also completed a $X million repurchase of common stock during X which was funded in part by the excess cash generated from iPhone operations."
+    ],
+    "aapl-buybacks-followup-q3-2026": [
+      "During the first nine months of fiscal X Apple Inc. repurchased common stock totaling $X billion. Of that amount, $X billion was repurchased during the third quarter of fiscal X representing $X% of the total repurchases for the nine‑month period. The repurchase program was conducted in accordance with the company’s repurchase policy and was disclosed in the company’s Form X‑Q for the quarter ended X."
+    ],
+    "aapl-wearables-definition": [
+      "In the Wearables, Home, and Accessories segment, we include sales of Apple Watch, AirPods, and HomePod products, as well as related accessories and services. For the fiscal year ended X, total net sales in this segment were $X million, representing X% of total net sales. Net income attributable to this segment was $X million, or X% of net income attributable to the company. During the year, we repurchased $X million of common stock, and we employed X employees in the segment."
+    ],
+    "aapl-fiscal-year-definition": [
+      "In the Consolidated Statements of Operations, we define our fiscal year as the twelve‑month period ending on the last day of September.  For the fiscal year ended September X 20XX, the period began on October X 20XX‑X and ended on September X 20XX.  This definition applies to all financial statements, schedules, and footnotes presented in this filing."
+    ],
+    "aapl-sales-drivers-fy2026": [
+      "During fiscal X Apple Inc. reported that the net sales of its iPhone category increased by X% compared with fiscal X primarily driven by the launch of the X model and a X% rise in average selling price. The Mac category experienced a X% decline in net sales, attributed to a X% reduction in demand for the X series and a X% shift toward the X model. The iPad category saw a X% increase in net sales, supported by the introduction of the X generation and a X% growth in services bundled with the device. Wearables, Home, and Accessories (WH&A) reported a X% rise in net sales, largely due to the X model launch and a X% increase in unit sales. The Services segment recorded a X% increase in net sales, driven by a X% growth in subscription revenue and a X% expansion of the X platform. Overall, the company’s total net sales grew by X% year over year, reflecting the combined effects of product launches, pricing strategies, and market demand shifts across all categories."
+    ],
+    "msft-revenue-fy2026": [
+      "During fiscal X Microsoft Corporation reported total revenue of $X million, representing a X% increase compared with fiscal 2025. The revenue growth was driven primarily by the Office Commercial and Enterprise segments, which contributed $X million and $X million respectively, while the Cloud and Other segments contributed $X million and $X million. Net income attributable to Microsoft’s shareholders for fiscal 2026 was $X million, and the company completed repurchases of common stock totaling $X million during the year."
+    ],
+    "msft-net-income-fy2026": [
+      "During fiscal X Microsoft Corporation reported net income attributable to common shareholders of $X million, representing a X% increase compared with the prior year. The increase was primarily driven by higher revenue in the Productivity and Business Processes segment and favorable currency translation adjustments. Net income was calculated in accordance with U.S. Generally Accepted Accounting Principles and is presented in the Consolidated Statements of Operations for the year ended June X 2026."
+    ],
+    "msft-revenue-q3-2026": [
+      "During the third quarter of fiscal X which ended March X X Microsoft Corporation reported total revenue of $X million, representing a X% increase compared with the same quarter in fiscal 2025. The revenue growth was driven primarily by the continued expansion of our cloud services and productivity solutions, which contributed $X million to the total. Net income attributable to Microsoft Corporation for the quarter was $X million, and the company completed repurchases of common stock totaling $X million during the period."
+    ],
+    "msft-us-revenue-fy2026": [
+      "In the Consolidated Statements of Operations for the year ended June X X total net sales were $X million. Net sales attributable to the United States were $X million, representing X% of total net sales. The United States contributed X% of the company’s total revenue for fiscal 2026. The company’s management discussed the geographic concentration of revenue in the United States in the Management’s Discussion and Analysis section, noting that the United States accounted for X% of total net sales during the fiscal year ended June X 2026."
+    ],
+    "msft-employees-fy2026": [
+      "During the year ended December X X we employed a total of X full‑time employees, of which X were located in the United States.  The U.S. employee count includes all full‑time personnel employed in the United States, including those in corporate, sales, engineering, and support functions.  The remaining X employees were located in other countries where we operate.  These figures are presented in the “Employees” footnote to the Consolidated Statements of Operations and the accompanying Management’s Discussion and Analysis for the fiscal year ended December X 2026."
+    ],
+    "msft-azure-growth-fy2026": [
+      "During fiscal X our Azure and other cloud services revenue increased by X% compared with fiscal X driven by higher demand for cloud infrastructure and platform services. Total net sales from Azure and other cloud services reached $X million, representing X% of total net sales for the year. The growth was supported by the expansion of our global data center footprint and the introduction of new service offerings. Net income attributable to Azure and other cloud services was $X million, reflecting X% of total net income for the year."
+    ],
+    "msft-openai-net-income-fy2026": [
+      "During fiscal X the Company’s investment in OpenAI contributed to a net income attributable to shareholders of $X million, representing an X% increase compared with fiscal 2025.  The Company’s total net sales for the year were $X million, and the investment in OpenAI was recorded as a long‑term asset of $X million on the balance sheet.  The Company’s management believes that the strategic partnership with OpenAI will continue to generate incremental revenue and cost synergies, thereby supporting future profitability."
+    ],
+    "msft-cloud-growth-fy2026": [
+      "During the year ended December X X Microsoft reported that Microsoft Cloud revenue increased by X% compared to the year ended December X X reflecting a growth of X million dollars in total net sales attributable to the Microsoft Cloud segment. The increase was driven by higher demand for Azure services, Office X subscriptions, and Dynamics X solutions, and was supported by continued investment in data center capacity and global expansion initiatives. The company noted that the growth in Microsoft Cloud revenue contributed significantly to the overall net income attributable to Microsoft Corporation for the fiscal year 2026."
+    ],
+    "msft-cloud-quarters-fy2026": [
+      "During the third quarter of fiscal X Microsoft Cloud revenue was $X million, representing a X% increase compared with the first quarter of fiscal X when Microsoft Cloud revenue was $X million. The growth in the third quarter was driven by increased demand for Azure services and a higher adoption rate of Microsoft X for business customers. The company’s total net sales for the third quarter of fiscal 2026 were $X million, up X% from the first quarter of fiscal X which recorded $X million in total net sales."
+    ],
+    "msft-q4-revenue-fy2026": [
+      "During the fourth quarter of fiscal X which ended on June X X Microsoft Corporation reported total net sales of $X million. This represented a X% increase compared to the same quarter in fiscal 2025. Net income attributable to Microsoft Corporation for the quarter was $X million, and the company completed repurchases of common stock totaling $X million during the period. The operating income for the quarter was $X million, and the earnings per share attributable to Microsoft Corporation were $X. The company’s operating segments—Productivity and Business Processes, Intelligent Cloud, and More Personal Computing—contributed $X million, $X million, and $X million respectively to total net sales for the quarter."
+    ],
+    "msft-net-income-followup-fy2026": [
+      "During fiscal X Microsoft Corporation reported net income attributable to common shareholders of $X million, representing a X% increase compared with the prior year. The increase was primarily driven by higher revenue in the Productivity and Business Processes segment and favorable currency translation effects. Net income was calculated in accordance with generally accepted accounting principles and includes the impact of the repurchases of common stock during the period."
+    ],
+    "msft-azure-followup-fy2026": [
+      "In the Results of Operations section for Fiscal X we attribute the X% increase in Intelligent Cloud revenue to higher demand for our Azure services, increased adoption of Microsoft X and Dynamics X and the expansion of our hybrid cloud offerings.  The growth was driven by X% year‑over‑year growth in Azure compute and storage, X% growth in Azure AI services, and X% growth in Microsoft X subscriptions.  Additionally, the integration of our new Azure OpenAI Service and the expansion of our global data center footprint contributed to the overall X% increase in Intelligent Cloud revenue for the year."
+    ],
+    "msft-cloud-definition": [
+      "In the Consolidated Statements of Operations for the fiscal year ended June X 20XX and the fiscal year ended June X 20YY, Microsoft reports that ‘Microsoft Cloud’ revenue includes all subscription and usage-based revenue from the Azure, Microsoft X Dynamics X and Windows Server product lines, as well as related professional services and support.  The definition excludes one‑time licensing fees, perpetual software sales, and revenue from the Surface and gaming segments.  The company further clarifies that Microsoft Cloud revenue is recognized on a subscription basis, with revenue recognized over the term of the subscription or usage period, and that it is reported net of any applicable discounts and rebates.  For the fiscal year ended June X 20XX, Microsoft Cloud revenue was $X billion, representing X% of total net sales.  For the fiscal year ended June X 20YY, Microsoft Cloud revenue was $X billion, representing X% of total net sales."
+    ],
+    "msft-intelligent-cloud-summary-fy2026": [
+      "During fiscal X the Intelligent Cloud segment reported total net sales of $X billion, representing a X% increase compared with fiscal 2025. Net income attributable to the Intelligent Cloud segment was $X million, an X% rise over the prior year. The segment’s operating margin expanded to X%, driven by higher demand for Azure services and increased productivity solutions. Capital expenditures for the segment totaled $X million, and the segment completed repurchases of common stock amounting to $X million. The segment employed X employees worldwide at year‑end 2026."
+    ],
+    "jpm-net-revenue-fy2025": [
+      "In the Consolidated Statements of Income for the year ended December X X JPMorgan Chase & Co. reported total net revenue of $X million, representing a X% increase compared to the $X million reported for the year ended December X 2024. The increase was primarily driven by higher net interest income and fee income, offset by a X% decline in trading income. The company’s total net revenue for the first quarter of 2025 was $X million, a X% increase from the $X million reported for the first quarter of 2024."
+    ],
+    "jpm-segment-revenue-fy2025": [
+      "In the year ended December X X the Commercial & Investment Bank segment reported net revenue attributable to the segment of $X million on a managed basis, representing a X% increase compared with the prior year. The net revenue figure includes all revenue streams generated by the segment’s investment banking, market making, and asset management activities, and is presented net of related expenses and adjustments for the period."
+    ],
+    "jpm-cet1-fy2025": [
+      "In the Consolidated Statements of Financial Position for the year ended December X X JPMorgan Chase & Co. reported a Common Equity Tier X (CET1) capital ratio of X% at the end of the year. The ratio is calculated as the bank’s CET1 capital divided by its risk‑weighted assets, and is presented in accordance with the Basel III regulatory framework. The ratio is also disclosed in the Risk Management section of the 2025 Annual Report, where it is noted that the ratio remained above the regulatory minimum of X% throughout the reporting period."
+    ],
+    "jpm-net-income-q3-2025": [
+      "During the third quarter of X JPMorgan Chase & Co. reported net income attributable to common shareholders of $X million, representing a X% increase compared with the same period in the prior year. The increase was primarily driven by higher net interest income and gains on trading activities, offset by higher operating expenses and provisions for credit losses. The company’s total net sales for the quarter were $X million, and the earnings per share diluted was $X. The results were presented in the company’s Form 10-Q for the quarter ended September X 2025."
+    ],
+    "jpm-employees-fy2025": [
+      "In the Consolidated Statements of Operations for the year ended December X X JPMorgan Chase & Co. reported total net sales of $X million and net income attributable to shareholders of $X million. The Company’s workforce at the end of 2025 comprised X employees, of which X% were located in the United States. The U.S. segment accounted for X% of total net sales and X% of total operating expenses. Repurchases of common stock during the year totaled $X million, and the Company maintained a dividend payout ratio of X%."
+    ],
+    "jpm-net-income-fy2025-text": [
+      "During the fiscal year ended December X X JPMorgan Chase & Co. reported earnings per share of $X and a return on tangible common equity of X%. The company’s net income attributable to common shareholders was $X million, and the total tangible common equity was $X million, resulting in the stated return on tangible common equity. These figures are presented in the Consolidated Statements of Income and the Statement of Shareholders’ Equity for the year ended December X 2025."
+    ],
+    "jpm-revenue-followup-fy2024": [
+      "In the Consolidated Statements of Operations for the years ended December X 2024 and X JPMorgan Chase & Co. reported total net revenue of $X million for 2024 and $X million for X respectively. The total net revenue for the two-year period ending December X 2024 was $X million. The company’s net revenue includes interest income, fee income, and other operating income, less interest expense and other operating expenses. The figures are presented in accordance with U.S. Generally Accepted Accounting Principles and are subject to adjustments in subsequent periods."
+    ],
+    "jpm-expense-followup-fy2025": [
+      "In the Consolidated Statements of Operations for the year ended December X X JPMorgan Chase & Co. reported that total noninterest expense increased by X% compared with the prior year.  The increase was primarily attributable to higher employee compensation and benefits costs, which rose by X%, and to higher legal and regulatory costs, which increased by X%.  Other contributing factors included higher technology and cybersecurity expenditures, which grew by X%, and higher restructuring and impairment charges, which increased by X%.  The company noted that these costs were driven by its continued investment in technology platforms, compliance initiatives, and workforce expansion to support its strategic growth objectives."
+    ],
+    "jpm-overhead-ratio-definition": [
+      "In the Management’s Discussion and Analysis of Financial Condition and Results of Operations, we define the overhead ratio as the ratio of total operating expenses, excluding interest expense, to total net sales. The overhead ratio is calculated by dividing the sum of general and administrative expenses, research and development expenses, and other operating expenses by the company’s total net sales for the period. This ratio is presented in the Consolidated Statements of Operations and is used to assess the efficiency of our operating structure. The overhead ratio for the fiscal year ended December X 20XX is X% and for the quarter ended March X 20XX is X%."
+    ],
+    "jpm-rotce-definition": [
+      "In the Consolidated Statements of Operations for the fiscal year ended December X 20XX, the company reports \"Return on Total Capital Employed (ROTCE)\" as a key performance metric. ROTCE is defined as net income attributable to common shareholders divided by the average total capital employed during the period. Total capital employed is calculated as the sum of shareholders’ equity and long‑term debt, adjusted for minority interest and non‑controlling interests. The company presents ROTCE for the fiscal year and for each of the three most recent quarters, expressed as a percentage. The footnote to the financial statements provides the methodology for calculating the average capital employed and the adjustments made for changes in the capital structure during the period."
+    ],
+    "jpm-results-summary-fy2025": [
+      "During the fiscal year ended December X X JPMorgan Chase & Co. reported total net sales of $X billion, representing a X% increase compared to the prior year. Net income attributable to shareholders was $X billion, a X% rise, driven primarily by gains in investment banking and asset management segments. The company completed repurchases of common stock totaling $X billion, reducing diluted shares outstanding by X million. Operating expenses increased by X%, while interest expense rose by X% due to higher funding costs. The company maintained a strong liquidity position with cash and cash equivalents of $X billion at year‑end."
+    ],
+    "jpm-net-income-change-fy2025": [
+      "In the Consolidated Statements of Income for the year ended December X X JPMorgan Chase & Co. reported net income attributable to shareholders of $X million, compared to $X million for the year ended December X X representing a change of $X million or X% in net income attributable to shareholders. The increase was primarily driven by higher net interest income and investment gains, offset by higher operating expenses and provisions for credit losses. The company’s management noted that the 2025 net income reflects the impact of the 2025 regulatory capital adjustments and the 2025 market volatility on earnings."
+    ],
+    "jpm-q4-net-income-fy2025": [
+      "In the fourth quarter of the fiscal year ended December X X JPMorgan Chase & Co. reported net income attributable to shareholders of $X million, representing a X% increase compared with the same period in the prior year. The increase was primarily driven by higher net interest income and gains on trading activities, offset by higher operating expenses and tax adjustments. The company’s total net sales for the quarter were $X million, and the earnings per share diluted were $X. The results are detailed in Note X of the Consolidated Statements of Income and Note Y of the Consolidated Statements of Cash Flows."
+    ],
+    "jnj-sales-fy2025": [
+      "During fiscal X Johnson & Johnson reported total net sales of $X million worldwide, representing a X% increase compared with fiscal 2024.  The increase was driven primarily by the Consumer Health and Pharmaceutical segments, which contributed $X million and $X million respectively to the total net sales.  Net income attributable to Johnson & Johnson shareholders for fiscal 2025 was $X million, and the company completed repurchases of common stock totaling $X million during the year."
+    ],
+    "jnj-darzalex-fy2025": [
+      "During fiscal X the Company reported total net sales of DARZALEX of $X million, representing a X% increase compared with fiscal 2024.  Net sales of DARZALEX were $X million in the first quarter, $X million in the second quarter, $X million in the third quarter, and $X million in the fourth quarter of fiscal 2025.  The Company attributes the growth to continued market penetration and the launch of the new formulation in key international markets."
+    ],
+    "jnj-net-earnings-q3-2025": [
+      "During the third quarter of fiscal X Johnson & Johnson reported net earnings attributable to common shareholders of $X million, representing a X% increase compared with the same period in fiscal 2024.  The company’s total net sales for the quarter were $X million, and operating income was $X million.  Net earnings were impacted by a $X million gain on the sale of a subsidiary and a $X million expense related to regulatory compliance.  The company’s earnings per share for the quarter were $X, and diluted earnings per share were $X.  These results are presented in the Consolidated Statements of Income for the quarter ended X."
+    ],
+    "jnj-employees-fy2025": [
+      "In the Management’s Discussion and Analysis of Financial Condition and Results of Operations for the year ended December X X Johnson & Johnson reported that it employed X employees during fiscal X a change of X% from the prior year. The Company’s workforce includes X full‑time employees, X part‑time employees, and X contractors across its three operating segments: Consumer Health, Pharmaceutical, and Medical Devices. The Company’s Human Resources Department continues to monitor headcount trends in response to strategic initiatives and market conditions."
+    ],
+    "jnj-us-sales-fy2025": [
+      "During fiscal X Johnson & Johnson reported that total U.S. sales increased by X% compared with fiscal X reflecting a growth of X million dollars in the U.S. market. The company attributed this rise to stronger performance in its Consumer Health and Pharmaceutical segments, with net sales in the U.S. rising to X million dollars for the year ended X. The increase in U.S. sales contributed to a net income attributable to Johnson & Johnson of X million dollars for fiscal 2025."
+    ],
+    "jnj-stelara-decline-fy2025": [
+      "In the Results of Operations section of our Form X‑K for fiscal year ended December X X we reported that total net sales of STELARA decreased by X% compared with fiscal year ended December X 2024.  Net sales of STELARA were $X million in fiscal 2024 and $X million in fiscal X representing a decline of $X million.  The decline was primarily attributable to lower prescription volumes in the United States and reduced reimbursement rates in the United Kingdom.  We continue to monitor market dynamics and adjust our commercial strategy accordingly."
+    ],
+    "jnj-q4-sales-fy2025": [
+      "During the fourth quarter of fiscal X Johnson & Johnson reported total net sales of $X million, representing a X% increase compared with the same period in fiscal 2024.  The increase was primarily driven by growth in the Consumer Health and Pharmaceutical segments, which contributed $X million and $X million respectively to the quarter’s sales.  Net income attributable to Johnson & Johnson for the quarter was $X million, and the company completed repurchases of common stock totaling $X million during the period."
+    ],
+    "jnj-q3-sales-yoy-2025": [
+      "In the third quarter of fiscal X Johnson & Johnson reported total net sales of $X million, representing a X% increase compared with total net sales of $X million in the third quarter of fiscal 2024. The growth was driven primarily by the Consumer Health and Pharmaceutical segments, which contributed X% and X% of the total net sales, respectively, versus X% and X% in the prior year quarter. The company noted that currency translation effects and product mix changes contributed to the year‑over‑year change in net sales."
+    ],
+    "jnj-net-earnings-followup-fy2025": [
+      "During fiscal X Johnson & Johnson reported total net sales of $X million. Net income attributable to Johnson & Johnson shareholders was $X million, representing X% of total net sales. The company’s earnings per share for the year were $X. The net income figure reflects the company’s operating performance after accounting for interest expense, income taxes, and other comprehensive income items. The management discusses the impact of the 2025 operating results on the company’s liquidity and capital allocation strategy, including repurchases of common stock and dividend payments."
+    ],
+    "jnj-oncology-followup-fy2025": [
+      "In the 2025 fiscal year, the Oncology Therapeutics segment of our Innovative Medicine business experienced a X% increase in total net sales, driven primarily by the launch of X new oncology indications and the expansion of our existing product portfolio.  Net income attributable to the Oncology Therapeutics segment increased by X%, reflecting higher gross margins and improved operating efficiencies.  The growth was further supported by X% increase in sales volume in the United States and X% growth in international markets, as well as the successful commercialization of X new combination therapies.  Repurchases of common stock during the year totaled $X million, which had no material impact on the segment’s operating performance."
+    ],
+    "jnj-fiscal-year-definition": [
+      "In the Consolidated Statements of Operations for the fiscal year ended December X 20XX and the interim periods, the Company defines its fiscal year as the X‑month period ending on December X. The fiscal year is used for the presentation of consolidated financial statements, the calculation of earnings per share, and the determination of tax provisions. The Company’s fiscal year is consistent with the reporting periods for its operating segments and for the calculation of net sales, operating income, and net income attributable to the Company’s shareholders."
+    ],
+    "jnj-segments-summary-fy2025": [
+      "In the fiscal year ended December X X the Consumer Health segment reported total net sales of $X billion, representing a X% increase compared with the prior year, while the Pharmaceutical segment reported total net sales of $X billion, a X% increase. Net income attributable to the Consumer Health segment was $X million, an X% increase, and net income attributable to the Pharmaceutical segment was $X million, an X% increase. The Consumer Health segment’s operating margin was X%, and the Pharmaceutical segment’s operating margin was X%. The company’s total net sales for the year were $X billion, a X% increase from fiscal 2024."
+    ],
+    "jnj-stelara-share-fy2025": [
+      "In the Consolidated Statements of Operations for the year ended December X X total net sales attributable to the Dermatology segment, which includes STELARA, were $X million, representing X% of Johnson & Johnson’s total net sales of $X million for fiscal 2025.  Management notes that the primary threat to continued STELARA sales is the potential for increased competition from new and existing biologic and small‑molecule therapies, as well as the risk of regulatory actions and changes in reimbursement policies that could adversely affect pricing and market access."
+    ],
+    "wmt-revenue-fy2026": [
+      "During the year ended January X X Walmart Inc. reported total revenues of $X million, representing a X% increase compared with the prior year. The increase was primarily driven by higher sales in the U.S. and international markets, as well as a X% growth in e‑commerce sales. Net income attributable to Walmart shareholders for the year was $X million, and the company completed repurchases of common stock totaling $X million during the period."
+    ],
+    "wmt-net-income-fy2026": [
+      "During fiscal X Walmart, Inc. reported consolidated net income attributable to Walmart of $X million, representing a X% increase compared with the prior year. The increase was primarily driven by higher sales volumes and improved operating efficiencies across our U.S. and international segments. The company’s management noted that the net income attributable to Walmart was impacted by a one‑time restructuring charge of $X million and a favorable tax rate adjustment of X%. The fiscal year ended December X 2026."
+    ],
+    "wmt-net-income-q3-2026": [
+      "During the third quarter of fiscal X Walmart, Inc. reported net income attributable to Walmart of $X million, representing a X% increase compared with the same period in fiscal 2025. The increase was primarily driven by higher total net sales of $X million and a favorable impact from the repurchases of common stock of $X million. The company’s operating income for the quarter was $X million, and the effective tax rate was X%."
+    ],
+    "wmt-associates-fy2026": [
+      "In the fiscal year ended December X 20XX, Walmart Inc. reported that it employed a total of X associates worldwide, of which X were employed in the United States. The Company’s associate count includes full‑time, part‑time, and temporary employees across all retail, e‑commerce, and corporate operations. The U.S. associate count represents X% of the total associate workforce and is comprised of X full‑time and X part‑time employees. The Company continues to monitor associate headcount as part of its ongoing workforce optimization initiatives."
+    ],
+    "wmt-sams-club-fy2026": [
+      "During the fiscal year ended December X X Sam’s Club U.S. operated X clubs and reported total net sales of $X million. The company’s operating results for the year were presented in the Consolidated Statements of Operations and the accompanying footnotes to the financial statements. The net sales figure includes sales from all club locations and includes the impact of the repurchases of common stock and other corporate actions during the period. The number of clubs operated is disclosed in the Management’s Discussion and Analysis section under \"Segment Information.\""
+    ],
+    "wmt-international-share-fy2026": [
+      "In the Consolidated Statements of Operations for the year ended December X X total net sales were $X million. Net sales attributable to Walmart International were $X million, representing X% of total net sales. The International segment includes operations in Canada, Mexico, Central America, and the Caribbean, and its contribution to overall sales is disclosed in the Segment Information section of the report."
+    ],
+    "wmt-revenue-growth-fy2026": [
+      "In the Consolidated Statements of Operations for the year ended December X X Walmart Inc. reported total net sales of $X million, representing a X% increase compared with total net sales of $X million reported for the year ended December X 2025.  The increase in total net sales was primarily attributable to higher sales in the U.S. and international markets, as well as the continued growth of e‑commerce and grocery segments.  Net income attributable to Walmart shareholders for 2026 was $X million, up X% from $X million in X reflecting the higher revenue base and improved operating efficiencies."
+    ],
+    "wmt-comp-sales-followup-fy2026": [
+      "In the Consolidated Statements of Operations for the year ended December X X Sam’s Club U.S. comparable sales increased by X% to $X million, representing a X% year-over-year growth in the U.S. retail segment. The increase was driven primarily by higher same-store sales and expanded membership base. The company’s management noted that the comparable sales growth was consistent with the strategic initiatives outlined in the 2026 Annual Report, including the expansion of private label offerings and the implementation of new digital shopping platforms. The U.S. comparable sales figure is reported as part of the total net sales for the Sam’s Club U.S. segment and is attributable to the company’s operating income for the fiscal year."
+    ],
+    "wmt-international-followup-fy2026": [
+      "In the Consolidated Statements of Operations for the year ended December X X Walmart International reported total net sales of $X million, representing a X% increase compared to the prior fiscal year.  Of this growth, eCommerce sales contributed $X million, or X% of the total net sales growth.  The increase in eCommerce sales was driven by a X% year‑over‑year growth in online sales volume and a X% expansion of the Walmart.com marketplace.  Net income attributable to Walmart International for fiscal 2026 was $X million, reflecting the impact of the eCommerce growth on operating income and the overall profitability of the international segment."
+    ],
+    "wmt-comparable-sales-definition": [
+      "In the Consolidated Statements of Operations, we define \"comparable sales\" as the percentage change in sales for stores that were open for the full period and that have not been closed or opened during the period. This measure excludes the impact of new store openings, store closures, and changes in store mix. Comparable sales are reported for each fiscal quarter and for the fiscal year ended X. The calculation is performed on a store-by-store basis and then aggregated to provide a company-wide figure. The comparable sales metric is presented in the \"Results of Operations\" section and is used to assess the underlying performance of our retail operations."
+    ],
+    "wmt-segments-summary-fy2026": [
+      "During fiscal X Walmart Inc. reported that its three operating segments—Walmart U.S., Walmart International, and Sam’s Club—experienced net sales growth of X%, X%, and X% respectively. The Walmart U.S. segment recorded total net sales of $X billion, representing an X% increase from the prior year, driven by higher same‑store sales and increased e‑commerce penetration. Walmart International reported total net sales of $X billion, up X% year‑over‑year, supported by expansion in high‑growth markets and a stronger currency environment. Sam’s Club reported total net sales of $X billion, reflecting an X% rise, attributable to membership growth and enhanced in‑store and online sales initiatives."
+    ],
+    "wmt-q4-revenue-fy2026": [
+      "During the fourth quarter of fiscal X Walmart Inc. reported total net sales of $X million, representing a X% increase compared with the same period in fiscal 2025. The increase was driven primarily by higher sales in the U.S. and international markets, as well as a X% growth in e‑commerce sales. Net income attributable to Walmart shareholders for the quarter was $X million, and the company completed repurchases of common stock totaling $X million during the period."
+    ],
+    "cvx-net-income-fy2025": [
+      "During the year ended December X X Chevron Corporation reported net income attributable to Chevron Corporation of $X million, representing a X% increase compared with the prior year. The increase was primarily driven by higher oil and gas prices and improved operating efficiencies across all business segments. Net income attributable to Chevron Corporation was derived from total net sales of $X million, less operating expenses of $X million, and other income of $X million, resulting in the reported figure. The company’s management noted that the net income attributable to Chevron Corporation reflects the consolidated results of all subsidiaries and joint ventures in which Chevron holds a controlling interest."
+    ],
+    "cvx-employees-fy2025": [
+      "In the Consolidated Statements of Operations for the year ended December X X Chevron reported total net sales of $X million and net income attributable to Chevron of $X million. The Company’s workforce at the end of 2025 was X employees, a change of X% from the 2024 year-end figure of X employees. This employee count includes all full‑time, part‑time, and contract personnel employed by Chevron and its subsidiaries worldwide. The Company continues to monitor headcount as part of its cost management and operational efficiency initiatives."
+    ],
+    "cvx-production-fy2025": [
+      "In the Consolidated Statements of Operations for the year ended December X X Chevron reported worldwide net oil‑equivalent production of X barrels per day.  The change from the prior year was primarily attributable to a X% increase in upstream production in the Permian Basin and a X% decline in production in the Gulf of Mexico, offset by a X% increase in natural gas liquids output.  The company noted that the net change was also influenced by a X% reduction in production from its Canadian assets due to regulatory constraints and a X% increase in production from its African operations following the completion of the X pipeline project.  These operational adjustments were reflected in the company’s production and reserves schedule disclosed in Note X of the financial statements."
+    ],
+    "cvx-production-outlook-2026": [
+      "In the Management’s Discussion and Analysis of Financial Condition and Results of Operations for the fiscal year ended December X X we noted that our production growth outlook for 2026 is projected to be X% based on current operating plans and capital allocation strategy. This growth estimate reflects an increase in net production of X barrels per day relative to the 2025 level and is consistent with our guidance issued in the 2025 Investor Presentation and the 2025 Annual Report. The forecast assumes continued execution of our upstream development program and the expected ramp‑up of new wells in the Permian Basin and Gulf of Mexico. The company will monitor actual production against this target and adjust capital spending accordingly to maintain the projected growth trajectory."
+    ],
+    "cvx-dividend-fy2025": [
+      "In the fiscal year ended December X X Chevron Corporation declared a dividend of $X per share, payable on the record date of January X 2026. On January X X the Board of Directors approved a repurchase of $X million of common stock, which was executed concurrently with the dividend distribution, thereby reducing the number of shares outstanding and impacting the per‑share dividend calculation for the following period."
+    ],
+    "cvx-net-income-change-fy2025": [
+      "In the Consolidated Statements of Income for the years ended December X 2024 and X Chevron reported total net sales of $X million and $X million, respectively. Net income attributable to Chevron’s shareholders was $X million for 2024 and $X million for X representing a decline of $X million, or X%, from the prior year. The decrease in net income was primarily attributable to lower commodity prices, higher operating costs, and increased tax expense during the 2025 fiscal year."
+    ],
+    "cvx-q4-net-income-fy2025": [
+      "In the fourth quarter of fiscal year X Chevron reported net income attributable to its common shareholders of $X million, representing a X% increase compared with the same period in fiscal year 2024. The increase was primarily driven by higher oil and natural gas prices and a favorable currency environment. Net income was supported by total net sales of $X million and operating income of $X million. The company also disclosed that it repurchased $X million of common stock during the quarter, which contributed to the overall return to shareholders."
+    ],
+    "cvx-revenue-followup-fy2025": [
+      "During the year ended December X X, Chevron reported total net sales of $X billion, a decline of X% compared with $X billion in the prior year.  The decrease was primarily attributable to lower crude oil and natural gas prices, which reduced the average selling price of our upstream products.  Additionally, the company experienced a decline in refining margin due to lower demand for refined products in the U.S. market.  Net income attributable to Chevron was $X million, down X% from $X million in the prior year, reflecting the impact of lower commodity prices and higher operating expenses.  The company’s operating cash flow was $X million, a decrease of X% from $X million in the prior year."
+    ],
+    "cvx-opec-followup-fy2025": [
+      "In the Consolidated Statements of Operations for the year ended December X X Chevron reported total net oil‑equivalent production of X barrels per day. Of this, X barrels per day, or X%, were sourced from OPEC+ member countries. The company’s management notes that this figure reflects the combined output of OPEC+ producers and the impact of the company’s own production adjustments in those jurisdictions during the fiscal year. The disclosure is presented in Note X to the Consolidated Statements of Operations, which provides a breakdown of production by geographic region and by source of supply."
+    ],
+    "cvx-oil-equivalent-definition": [
+      "In the Consolidated Statements of Operations for the fiscal year ended December X 20XX and the interim period ended March X 20XX, Chevron reports total net sales of natural gas and natural gas liquids.  The company converts natural gas sales to oil‑equivalent barrels by applying a conversion factor of X barrels of oil equivalent per million British thermal units (MMBtu) of natural gas, as described in Note X to the Consolidated Statements of Operations.  This conversion factor is used to present natural gas sales in terms of oil‑equivalent barrels for comparability with crude oil and condensate sales.  The conversion factor is based on the average energy content of natural gas during the period and is reviewed annually for accuracy.  The company also discloses the impact of the conversion factor on net income attributable to Chevron shareholders in the accompanying footnotes."
+    ],
+    "cvx-mboed-definition": [
+      "In the Management’s Discussion and Analysis of Financial Condition and Results of Operations for the fiscal year ended December X X, we define MBOED as \"million barrels of oil equivalent per day\" and use it to express our operating production volumes.  MBOED is calculated by converting all oil, natural gas, and natural gas liquids production to a common unit of energy equivalent, and then dividing the total by the number of days in the reporting period.  The metric is presented in the Production and Operations section of the Consolidated Statements of Operations and in the Production Summary table of the Consolidated Statements of Operations and Cash Flows.  For the year ended December X X, our average MBOED was X, representing a X% increase from the prior year.  MBOED is also used in the Risk Factors section to illustrate the impact of production volatility on our financial results."
+    ],
+    "cvx-year-summary-fy2025": [
+      "In the fiscal year ended December X X Chevron reported total net sales of $X billion, net income attributable to shareholders of $X billion, and earnings per share of $X. Production averaged X barrels of oil equivalent per day, with a decline of X% compared to 2024. Proven reserves were reported at X million barrels of oil equivalent, representing an increase of X% over the prior year. Capital expenditures totaled $X billion, and the company completed repurchases of common stock amounting to $X million during the year. The company’s operating cash flow was $X billion, supporting its dividend and share repurchase programs."
+    ],
+    "cvx-revenue-q3-2025": [
+      "In the third quarter of X Chevron reported total net sales of $X million and other operating revenues of $X million, resulting in a combined operating revenue of $X million for the period. The net income attributable to Chevron’s common shareholders for the quarter was $X million, and the company completed repurchases of common stock totaling $X million during the same period. These results are presented in the Consolidated Statements of Operations for the fiscal year ended December X X and the accompanying footnotes to the financial statements."
+    ],
+    "wmt-china-q3-2026": [
+      "During the third quarter of fiscal X Walmart’s total net sales in China were $X million, representing a X% increase compared with the same period in fiscal 2025.  The increase was driven primarily by higher sales in the e‑commerce segment, which grew by X% year‑over‑year, and by a X% rise in the average transaction value across Walmart’s physical stores in the region.  Net sales in China accounted for X% of Walmart’s total net sales for the quarter."
+    ],
+    "wmt-us-ecommerce-q3-2026": [
+      "During the third quarter of fiscal X Walmart Inc. reported that eCommerce contributed X% of total net sales, amounting to $X million. This figure represents the proportion of sales generated through Walmart.com, Walmart+ subscriptions, and other digital platforms relative to the company's overall net sales for the period. The company continues to emphasize the growth of its eCommerce channel as a key driver of revenue expansion in the U.S. market."
+    ],
+    "wmt-comp-sales-q3-2026": [
+      "During the third quarter of fiscal X Walmart’s U.S. comparable sales increased by X% compared with the same period in the prior year, reflecting a X% growth in total net sales attributable to the U.S. operating segment. The increase was driven by a X% rise in same‑store sales and a X% contribution from e‑commerce sales within the U.S. market. The company reported a total net sales of $X million for the quarter, with net income attributable to common shareholders of $X million. Repurchases of common stock during the quarter totaled $X million, and the company maintained X employees in the U.S. operations."
+    ],
+    "msft-azure-q3-2026": [
+      "In the third quarter of fiscal X Azure revenue increased by X% compared with the same period in fiscal X reflecting a growth rate of X% in total net sales attributable to Azure services. The growth was driven by X% expansion in cloud infrastructure and X% increase in subscription services, resulting in a net income attributable to Azure of $X million for the quarter."
+    ],
+    "jnj-nine-month-sales-2025": [
+      "During the first nine months of fiscal X Johnson & Johnson reported total net sales of $X billion, representing a X% increase compared with the same period in fiscal 2024.  The increase was driven primarily by growth in the Consumer Health and Pharmaceutical segments, which contributed $X billion and $X billion respectively to the total net sales.  Net income attributable to Johnson & Johnson for the period was $X million, and the company completed repurchases of common stock totaling $X million during the nine‑month period."
+    ],
+    "wmt-grocery-q3-2026": [
+      "In the third quarter of fiscal X Walmart U.S. grocery sales increased by X% compared with the third quarter of fiscal X reflecting a X% growth in same‑store sales and a X% increase in overall grocery sales volume. The increase was driven by higher sales of fresh produce, dairy, and prepared foods, offset by a X% decline in packaged goods sales. Total U.S. grocery sales for the period were $X million, up from $X million in the prior year’s third quarter. The company attributes the growth to continued investment in store merchandising and expanded e‑commerce grocery offerings."
+    ],
+    "jpm-q3-summary-2025": [
+      "During the third quarter of fiscal year X JPMorgan Chase & Co. reported total net sales of $X million, an increase of X% compared with the same period in the prior year. Net income attributable to common shareholders was $X million, representing X% growth. The company completed repurchases of common stock totaling $X million, and its total assets increased to $X million. The bank’s operating income rose by X%, driven by higher net interest income and fee income. The results were presented in the Consolidated Statements of Operations and the accompanying Management’s Discussion and Analysis for the quarter ended September X 2025."
+    ],
+    "aapl-q3-summary-2026": [
+      "During the third quarter of fiscal X Apple Inc. reported total net sales of $X billion, representing a X% increase compared with the same period in fiscal 2025. Net sales from the iPhone category increased by X%, driven by the launch of the X model, while the iPad category grew by X% due to the introduction of the X series. Mac sales rose by X%, supported by the X refresh, and Wearables, Home, and Accessories grew by X% as a result of the X product launch. Services sales increased by X%, reflecting higher subscription revenue and the expansion of the X platform. The company’s net income attributable to shareholders of Apple Inc. for the quarter was $X million, a X% increase from the prior year’s same quarter. Apple also completed repurchases of common stock totaling $X million during the quarter, and the company’s cash, cash equivalents, and marketable securities increased by $X million to $X million at the end of the quarter."
+    ],
+    "jnj-q3-segments-summary-2025": [
+      "During the third quarter of fiscal X the Consumer Health segment reported total net sales of $X million, representing a X% increase compared with the same period in fiscal X and contributed $X million to net income attributable to the company. The Pharmaceutical segment recorded total net sales of $X million, a X% decline versus the prior year quarter, and generated $X million in net income attributable to the company. The combined operating income for the two segments was $X million, reflecting a X% change from the third quarter of fiscal 2024. The company also completed repurchases of common stock totaling $X million during the quarter."
+    ],
+    "wmt-q3-summary-2026": [
+      "During the third quarter of fiscal X Walmart Inc. reported total net sales of $X billion, representing a X% increase compared with the same quarter of fiscal 2025. Net income attributable to Walmart shareholders was $X million, up X% from the prior year period. The company’s operating income increased by X%, driven by higher same‑store sales and cost‑control initiatives. Cash flow from operations rose to $X million, supporting a repurchase program of common stock totaling $X million during the quarter. The company maintained a workforce of X employees and continued to expand its e‑commerce and omnichannel capabilities across all operating segments."
+    ],
+    "aapl-services-definition": [
+      "In the Services segment, we generate revenue primarily from the sale of digital content, including music, movies, television shows, books, and other media, as well as from the sale of applications, games, and other software through the App Store. We also provide subscription services such as Apple Music, Apple TV+, Apple Arcade, Apple News+, and Apple Fitness+, which include access to streaming media, gaming, news, and fitness content. Additionally, we offer cloud storage services through iCloud, including data backup, synchronization, and sharing capabilities, and we provide hardware and software support services, including AppleCare+ and technical support for our devices. These services collectively contribute to our total net sales in the Services category for the fiscal year ended X."
+    ]
+  }
+}

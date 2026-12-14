@@ -367,7 +367,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--top-k", type=int,
                         help="how many passages the answer model is given for this run (NEO, 5.x top 20); "
                              "recall@5 is still scored on the first 5; the answer fingerprint records it")
+    parser.add_argument("--hyde", action="store_true",
+                        help="search with a hypothetical passage beside the question, the reranker over every "
+                             "candidate (5.3); the answer fingerprint records it")
     args = parser.parse_args(argv)
+    if args.hyde:
+        config.HYDE, config.EXPANSION_POOL = True, "union"
     if args.top_k is not None:
         config.TOP_K = args.top_k
     if args.answer_temperature is not None:

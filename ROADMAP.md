@@ -35,7 +35,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 2 Database and API | 7/7 | complete |
 | 3 Structured outputs | 3/3 | complete |
 | 4 Parsing and hybrid retrieval | 6/6 | complete |
-| 5 Reranking, expansion, refusal | 1/5 | 5.2 Multi-query |
+| 5 Reranking, expansion, refusal | 3/5 | 5.4 Refusal path |
 | 6 Routing and cost | 0/3 | 6.1 Decompose route |
 | 7 Verification | 0/5 | 7.1 Claim decomposition |
 | 8 Safety and tracing | 0/3 | 8.1 Adversarial set |
@@ -76,6 +76,10 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Reranker int8, top 20 -> 5 (retrieval only) | 0.417 [0.320–0.515] | 0.307 [0.230–0.388] | 0.330 [0.257–0.406] |  |  |  |  |  | 2026-12-09 · 0fb5727 · v1 |
 | Answer sees top 20 | 0.373 [0.279–0.471] | 0.314 [0.235–0.397] | 0.340 [0.267–0.417] | 0.950 [0.910–0.981] |  | 91.7% [75.0%–100.0%] · 6.7% of answerable declined | $0.0014 | 28.9s | 2026-12-10 · 2e8f264 · v1 |
 | Build C: mxbai reranker + top 20 | 0.454 [0.355–0.554] | 0.390 [0.301–0.479] | 0.402 [0.320–0.486] | 0.942 [0.897–0.980] |  | 100.0% [100.0%–100.0%] · 6.7% of answerable declined | $0.0014 | 17.3s | 2026-12-10 · 31c316a · v1 |
+| Multi-query: 3 queries + RRF, mxbai top 20 (retrieval only) | 0.449 [0.351–0.547] | 0.387 [0.300–0.475] | 0.397 [0.315–0.481] |  |  |  |  |  | 2026-12-14 · d1d49e9 · v1 |
+| Multi-query: 3 queries, mxbai over every candidate (retrieval only) | 0.477 [0.376–0.577] | 0.419 [0.329–0.507] | 0.434 [0.350–0.516] |  |  |  |  |  | 2026-12-14 · d1d49e9 · v1 |
+| HyDE alone, mxbai top 20 (retrieval only) | 0.535 [0.435–0.633] | 0.437 [0.350–0.525] | 0.448 [0.366–0.531] |  |  |  |  |  | 2026-12-14 · d1d49e9 · v1 |
+| HyDE + question, mxbai over every candidate (retrieval only) | 0.511 [0.411–0.610] | 0.443 [0.355–0.532] | 0.457 [0.374–0.541] |  |  |  |  |  | 2026-12-14 · d1d49e9 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -295,10 +299,10 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 - [x] **5.1 Cross-encoder reranker**
   - Top-20 → top-5; ONNX in production.
   - *Done when:* the row shows recall vs added latency.
-- [ ] **5.2 Multi-query**
+- [x] **5.2 Multi-query**
   - Paraphrases fused with RRF.
   - *Done when:* it has its own row.
-- [ ] **5.3 HyDE**
+- [x] **5.3 HyDE**
   - Embed a hypothetical answer passage.
   - *Done when:* it has its own row.
 - [ ] **5.4 Refusal path**

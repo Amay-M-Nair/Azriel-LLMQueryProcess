@@ -190,9 +190,56 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **What stays the same:** the ONNX-only serving path (onnxruntime + tokenizers, no torch) and 0.7's rule that a model's export is checked against the original before it is kept; 9.4's *done when*.
 - **Before 9.4:** time the chosen reranker on the instance's CPU (Cloud Run's vCPUs, not this desktop), and re-measure memory (R12).
 
+### D13. gpt-oss-20b falls back to AWS Bedrock too
+- **Status:** asked for by the owner on 2026-12-14 ("yes add the 20b Bedrock fallback"), after the 5.2 runs hit Groq's limit.
+- **ROADMAP.md says:** the cheap stages (intent, rewrite, claim splitting) run on gpt-oss-20b on Groq. D10 gave only gpt-oss-120b a Bedrock twin.
+- **Why:** on 2026-12-14 Groq's free day for gpt-oss-20b was **100 requests** ("requests per day (RPD): Limit 100", `x-ratelimit-limit-requests: 100`). Every filing question spends one or two 20b calls (facets always; the classifier when no rule settles it; the rewrite on a follow-up). So after about 50–100 questions a day the facets call failed and the search ran **without 4.3's filters**. Multi-query or HyDE would add one more call a question. The first 5.2 run used up the day, and its rerun got almost no queries (stopped, below).
+- **What changed:**
+  - `config.BEDROCK_TWINS` gains gpt-oss-20b → `openai.gpt-oss-20b` (the id on the bedrock-mantle endpoint; `openai.gpt-oss-20b-1:0` is bedrock-runtime's and is refused there). D10's rules apply: Groq first, the schema in the prompt on Bedrock, each call's host recorded.
+  - `--answer-host bedrock` still forces only the answer model (120b). A new `config.CHEAP_HOST = "bedrock"` forces the 20b stages. It is for the evaluation only (`evaluation.expansion --host bedrock`) and is recorded in the answer fingerprint when set.
+  - Price in `config.PRICES`: $0.07 in / $0.30 out per million, the US rate as third-party trackers list it. **Not yet checked on AWS's pricing page.**
+- **Tests:** `tests/test_groq_provider.py` (a rate-limited 20b stage goes to its twin; each host setting forces only its own model; both models have a twin, only with a key).
+- **Caveat:** a run's facets may now come from either host. It is the same model at temperature 0, but Bedrock is not byte-repeatable (R6), so a filter can differ between two runs. Full runs report how many filters differ from the run they are paired with.
+
 ---
 
 ## Decisions within the roadmap
+
+### 5.2 Multi-query and 5.3 HyDE (2026-12-14; measured on search alone; HyDE wins, multi-query ties)
+**Built** (both off in the app until decided):
+- **5.2** `backend/multi_query.py`: gpt-oss-20b (stage `expand`, effort low, temperature 0) writes `config.MULTI_QUERY_COUNT` = 3 search queries (`schemas.SearchQueries`). One is in the filing's words, one names the statement or section, one takes another angle. Each keeps the question's company and periods and states no figures (`prompts.MULTI_QUERY_SYSTEM`).
+- **5.3** `backend/hyde.py`: gpt-oss-20b (stage `hyde`) writes the 60–120-word passage a filing would answer with (`schemas.HypotheticalPassage`), every figure as X. `hyde.scrub` replaces any figure that slips through: it keeps years and names like Q3 and 10-K. The passage is searched by its meaning, while the keyword half reads the question.
+- `ingestion.pipeline.retrieve(queries=..., passage=...)`: one search per text within the same filter, fused with RRF across searches (`pipeline.fuse`). mxbai then reads the question against either the RRF top 20 (`config.EXPANSION_POOL = "rrf"`) or every candidate in any list (`"union"`), and keeps 20. Stages, trace fields, answer-record fields and fingerprint entries are added only when on.
+- **Measured by** `python -m evaluation.expansion multi-query|hyde --host bedrock`, the queries and filters of Build C's answers (`5225e2190219`), against Build C's own search (the question alone, mxbai over its top 20). No drift: Build C's 20 were reproduced exactly on all 89 cases. **Recall@20 is the main measure:** Build C gives the answer model all 20, so only new evidence among them can change an answer (Build C's own run: better order, same answers).
+
+| n=89, paired with Build C | Recall@20 | Recall@5 | MRR | nDCG@10 | Reranker reads |
+|---|---|---|---|---|---|
+| Build C | 0.644 | 0.454 | 0.395 | 0.402 | 20 |
+| Multi-query, RRF top 20 (row 30) | 0.639 (−0.006 [−0.034, +0.017]) | 0.449 | 0.387 | 0.397 | 20 |
+| Multi-query, mxbai over every candidate (row 31) | 0.689 (+0.045 [−0.006, +0.101]) | 0.477 (+0.022 [0.000, +0.056]) | 0.419 | **0.434 (+0.031 [+0.003, +0.070])** | ~33 |
+| **HyDE alone** (row 32) | **0.738 (+0.094 [+0.029, +0.165])** | **0.535 (+0.081 [+0.019, +0.150])** | 0.437 (+0.042 [−0.002, +0.091]) | 0.448 (+0.046 [−0.001, +0.097]) | 20 |
+| **HyDE + question, mxbai over every candidate** (row 33) | **0.751 (+0.107 [+0.051, +0.174])** | **0.511 (+0.056 [+0.011, +0.112])** | **0.443 (+0.048 [+0.014, +0.093])** | **0.457 (+0.054 [+0.017, +0.103])** | ~25 |
+
+- **Multi-query is a tie.** RRF's cut to 20 drops some of the question's own good passages as fast as it adds new ones. Reranking every candidate helps the order (nDCG@10 clears zero), but its recall@20 gain touches zero. The four lists together hold 0.710 of the evidence, so most of it is reachable, but not reliably.
+- **HyDE wins, against my review's expectation** ("expect little"). Asking for placeholders instead of figures seems to be what made it work: the passage is worded like the filing (line items, statement names, period wording) with nothing false to match on.
+  - **HyDE + question (union):** every interval clears zero; it is the most evidence in the 20 and the safest choice, since the question's own search is still there when the passage misses.
+  - **HyDE alone:** a better recall@5 with one search fewer, but MRR and nDCG touch zero.
+  - **By type** (recall@20, Build C → HyDE + question): definitions 0.40 → 0.70, table lookups 0.67 → 0.81, text lookups 0.85 → 0.95, follow-ups 0.67 → 0.75, cross-period 0.57 → 0.60, summaries 0.50 → 0.50. Summaries (R4 case 6) and cross-period are left to 6.1.
+- **Time added** (this desktop, 2 reranker threads, Neon ~0.4 s a round trip from here):
+  - one gpt-oss-20b call (p50 2.0–2.5 s on Bedrock, ~550–600 tokens);
+  - HyDE's one extra search (p50 1.0 s) or multi-query's three (p50 3.7 s);
+  - mxbai over ~25 passages instead of 20 (HyDE union, p50 6.1 s against 4.8 s while the comparison ran).
+  - Roughly +3–4 s a question for HyDE + question, before the answer.
+- **How the runs went:**
+  - **Run 1 (Groq):** 10 of 89 multi-query replies broke Groq's JSON: the model wrote search-engine quotes (`"net sales" "China"`) and Groq refused the generation (`json_validate_failed`, 400). Its numbers (a tie, recall@20 −0.004) are superseded. The prompt now asks for plain words with no quotation marks; 5 of the failures were checked fixed.
+  - **Run 2:** stopped at 50 of 89, because Groq's 20b day (100 requests) was used up and almost no queries were written (D13).
+  - **Run 3 and HyDE:** every query and passage was written on Bedrock's gpt-oss-20b (the same weights), with no failures. They are cached in `data/expansion/`, so a rerun costs no model call.
+  - The four rows name commit `d1d49e9` (D13): it landed while run 3 was running, which had started on `8ff1567`. D13 changes no search, and the queries and passages were forced to Bedrock either way.
+- **Decision (Claude, 2026-12-14; for the owner):**
+  - Multi-query stays off: a tie, and three searches a question.
+  - HyDE + question (union) goes to the one full run R15 allows: `evaluate --hyde --answer-host bedrock`, paired with Build C, to see whether the extra evidence becomes better answers.
+  - It is turned on in the app only if the answers gain, and only with the owner's yes.
+- **Tests:** `tests/test_multi_query.py` (5.2) and `tests/test_hyde.py` (5.3): the fusion, the searches, the stages, the scrub, the union pool and the rows.
 
 ### 5.1 — Cross-encoder reranker (2026-12-09; done, a tie: off until the 5.1–5.3 full run)
 - **Version check (Phase 5 opens with one):** onnxruntime 1.32.0, sentence-transformers 6.3.0 and onnx 1.23.2 are the latest. tokenizers is pinned at 0.23.2 with 0.23.3 out, a patch release: left. `cross-encoder/ms-marco-MiniLM-L6-v2` last changed on the Hub 2026-08-09 (`233902d`), before the 0.7 export (2026-11-24), so the export is current.
