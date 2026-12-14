@@ -205,6 +205,32 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 
 ## Decisions within the roadmap
 
+### 5.4 — The refusal path (2026-12-15; done)
+**Built** (`07bcc8d`), on what D7 (declining, 3.3), R2 (two refusal numbers) and R3 (a year outside the index declined before searching) already held:
+- **One wording.** Every decline, and every gap a partial answer states, opens "The filing does not say" (`backend/refusal.py`, `OPENING`).
+  - The answer prompt asks for it (rules 4–6 of `RAG_SYSTEM`; rule 5's example now reads "The filing does not say fiscal 2026 revenue.").
+  - `rag.answer` rewords whatever the model writes anyway: "The excerpts do not provide X" becomes "The filing does not say X", and anything else gets the opening and a colon. "Excerpts" is the model's word; the reader never sees excerpts.
+  - R3's decline uses the same opening.
+- **An empty filing search is declined, not answered from memory.** A document or summary question whose search clears nothing is declined with "The filing does not say: nothing in the filings searched matches the question." No answer call is made. It used to be answered "unaided" by the direct route.
+  - A greeting or gibberish (intent unknown, searched by D5's rule) that finds nothing is still answered directly.
+- **Kept as the owner chose on 2026-12-01:** rule 5, which gives the closest cited figure (another period, a related item) and says what is missing.
+- **The evaluation** counts `declines` and `declines_worded` (`evaluate.refusals`).
+- **Tests:** `tests/test_refusal.py` (5.4), plus R3's `tests/test_outside_index.py`, now marked 5.4. Two older tests were updated for the new behaviour: an empty search declines, and a decline is reworded.
+
+**The run** (row 35, `results/refusal_path.json`, answers `32681457079a`; HyDE on, answers on Bedrock), paired with HyDE's run (row 34):
+- **Refusal accuracy 11/12 (91.7% [75%, 100%]); wrong refusal rate 4/89 (4.5% [1.1%, 9.0%]). All 15 declines open "The filing does not say".** This is 5.4's "done when".
+- **The wording moved nothing measurable:**
+  - correctness 0.616 → 0.621 (+0.005 [−0.022, +0.032]);
+  - faithfulness 0.972 → 0.978;
+  - relevancy 0.861 → 0.867;
+  - figure recall 0.567 → 0.581;
+  - recall@20 0.771 → 0.757 (−0.014 [−0.042, 0.000]), because HyDE's passages were written afresh: the prompt file changed, so every answer, and its passage, was asked again.
+- **The 4 wrong refusals are all Q4:** `aapl-q4-net-sales-fy2026`, `jnj-q4-sales-fy2025`, `jpm-q4-net-income-fy2025` and `wmt-q4-revenue-fy2026`. No filing reports Q4 alone; it is the year less nine months, which is 6.1's job.
+  - In HyDE's run, J&J and JPMorgan got Q3's figure under rule 5, plus "Q4 is not given", and so did not count as declines. Now they decline outright. Either way the Q4 figure is missing.
+  - The same cause takes multi-hop from 8 to 7 of 15.
+- **The unanswerable question answered** is `aapl-smartphone-share-fy2026`: "Apple had a minority market share in the global smartphone market in fiscal 2026. [1, 2] The filing does not say the exact percentage…". It is cited and true to the 10-K, and it states the gap, but it is not a pure decline. Last run's miss (`cvx-net-income-forecast-2026`) was declined this time: Bedrock at temperature 0 is not repeatable (R6), so a one-case swing is noise.
+- **Time and cost:** p50 18.7 s, p95 24.7 s; $0.00151 a question. Invalid replies: 1 of 221 calls. One judge grade failed on a Bedrock 500; the rerun filled it from cache plus one judge call.
+
 ### 5.3 — HyDE's full run, and HyDE on (2026-12-15; the owner's build)
 **Decision (owner, 2026-12-15): "Yes, turn HyDE on".** `config.HYDE = True`, `config.EXPANSION_POOL = "union"`: gpt-oss-20b writes the passage, it is searched beside the question, and mxbai reads every candidate of both searches and keeps 20. Multi-query stays off (`MULTI_QUERY = False`, a tie). Unit tests of the other stages run with HyDE off (`tests/conftest.py`, marker `hyde_on` for those that test it), since it adds a model call their fake replies do not expect.
 
