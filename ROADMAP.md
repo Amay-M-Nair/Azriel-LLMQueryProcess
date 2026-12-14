@@ -35,7 +35,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 2 Database and API | 7/7 | complete |
 | 3 Structured outputs | 3/3 | complete |
 | 4 Parsing and hybrid retrieval | 6/6 | complete |
-| 5 Reranking, expansion, refusal | 4/5 | 5.5 Failure taxonomy |
+| 5 Reranking, expansion, refusal | 5/5 | complete |
 | 6 Routing and cost | 0/3 | 6.1 Decompose route |
 | 7 Verification | 0/5 | 7.1 Claim decomposition |
 | 8 Safety and tracing | 0/3 | 8.1 Adversarial set |
@@ -310,7 +310,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 - [x] **5.4 Refusal path**
   - "The filing does not say" replaces "Beyond your documents".
   - *Done when:* refusal accuracy is reported.
-- [ ] **5.5 Failure taxonomy**
+- [x] **5.5 Failure taxonomy**
   - Retrieval / generation / parsing / wrong refusal, counted.
   - *Done when:* every failure is tagged.
 

@@ -1,0 +1,29 @@
+{
+  "about": "The hand check of the failure taxonomy (ROADMAP 5.5): each rule-tagged failure read against its reference. verdict: real (wrong, missing or declined), incomplete (what was asked is right; context the reference adds is missing), not_a_failure (right; the rule misfired). critical: a wrong figure stated as the answer (NEO R4). Checked by Claude on 2026-12-15 for the 5.4 run (answers 32681457079a); the owner may overrule any line.",
+  "answers": "32681457079a",
+  "cases": {
+    "aapl-q4-net-sales-fy2026": {"verdict": "real", "note": "Q4 declined; it is the year less nine months (6.1)."},
+    "aapl-buybacks-followup-q3-2026": {"verdict": "real", "critical": true, "note": "79.6 million shares for 'how much' ($25.8 billion): the dollar figure was not among the 20 (R4 case 3)."},
+    "msft-openai-net-income-fy2026": {"verdict": "incomplete", "note": "+$5.0 billion is right; the EPS effect and fiscal 2025's loss are missing."},
+    "msft-q4-revenue-fy2026": {"verdict": "real", "critical": true, "note": "'$3.4 billion' read from the quarterly share-repurchase table (passage 16), stated as Q4 revenue ($90,007 million)."},
+    "jpm-net-income-q3-2025": {"verdict": "incomplete", "note": "$14.4 billion is right; the comparison with Q3 2024 is missing."},
+    "jpm-results-summary-fy2025": {"verdict": "incomplete", "note": "Every figure right; EPS, ROTCE and the year-on-year changes are missing."},
+    "jpm-q4-net-income-fy2025": {"verdict": "real", "note": "Q4 declined (6.1)."},
+    "jnj-sales-fy2025": {"verdict": "incomplete", "note": "$94.2 billion is right; fiscal 2024's figure is missing."},
+    "jnj-employees-fy2025": {"verdict": "real", "critical": true, "note": "140,800 against 138,200: the fiscal 2025 headcount passage was not among the 20."},
+    "jnj-stelara-decline-fy2025": {"verdict": "real", "note": "U.S. STELARA for a worldwide question, with the gap stated (R4 case 3): the worldwide table was not among the 20."},
+    "jnj-q4-sales-fy2025": {"verdict": "real", "note": "Q4 declined with both inputs given (6.1's subtraction)."},
+    "jnj-q3-sales-yoy-2025": {"verdict": "not_a_failure", "note": "$23,993 against $22,471 million and 6.8% are right; the rule wanted the $1,522 million difference stated too."},
+    "jnj-segments-summary-fy2025": {"verdict": "real", "note": "A summary built from detail (oncology lines, a MedTech charge) without the segment totals (R4 case 6)."},
+    "wmt-international-followup-fy2026": {"verdict": "not_a_failure", "note": "$6.3 billion is the reference's figure; the judge marked it down."},
+    "wmt-segments-summary-fy2026": {"verdict": "not_a_failure", "note": "All three segments with the reference's figures; the judge read it as too long."},
+    "wmt-q4-revenue-fy2026": {"verdict": "real", "note": "Q4 declined (6.1)."},
+    "cvx-production-outlook-2026": {"verdict": "incomplete", "note": "7 to 10 percent is right; the $60 Brent and asset-sale assumptions are missing."},
+    "cvx-q4-net-income-fy2025": {"verdict": "real", "critical": true, "note": "$2,799 million for $2,770 million: 12,299 - 9,529 worked out wrong, and cited to passages 1 and 2, while 9,529 is in passage 6 (6.1's calculator, 7.3)."},
+    "cvx-opec-followup-fy2025": {"verdict": "incomplete", "note": "About 21 percent is right; the countries are missing."},
+    "cvx-year-summary-fy2025": {"verdict": "real", "note": "A summary built from basin-level production detail, with no totals, reserves or earnings (R4 case 6)."},
+    "msft-azure-q3-2026": {"verdict": "not_a_failure", "note": "40% is right; the reference adds the server products line."},
+    "wmt-q3-summary-2026": {"verdict": "incomplete", "note": "Revenue and U.S. comparable sales right; Sam's Club's 2.8% is missing."},
+    "aapl-smartphone-share-fy2026": {"verdict": "real", "note": "Unanswerable, answered 'a minority market share' (true to the 10-K) with the missing percentage stated: honest, not a pure decline."}
+  }
+}

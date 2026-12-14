@@ -205,6 +205,43 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 
 ## Decisions within the roadmap
 
+### 5.5 — The failure taxonomy (2026-12-15; done, Phase 5 complete)
+**Built:** `python -m evaluation.failures [--run refusal_path]` (`evaluation/failures.py`). It reads a full run's results and cached answer records, calls no model, and writes `results/failure_taxonomy.json`. The hand check is `evaluation/failure_review.json`, merged in by the tool. Tests: `tests/test_failures.py` (5.5).
+- **A failure:**
+  - an answerable case declined, or with answer_correctness under 0.5, or stating none of the reference's figures, or (cross-period) missing the headline figure (R5);
+  - or an unanswerable case answered.
+- **Its cause**, the first that holds:
+  1. `parsing`: a golden span covered by no stored chunk;
+  2. `retrieval:filter`: 4.3's filter excludes an evidence filing;
+  3. `retrieval:rewrite`: a follow-up whose facets contradict the golden periods;
+  4. `retrieval:ranking`: evidence missing from the 20 passages given (top 20, not top 5, since Build C gives the model 20);
+  5. `wrong_refusal`: all evidence given, and declined;
+  6. `generation`: all evidence given and the answer wrong, or an unanswerable case answered.
+- **Flags** name the phase that owns the fix: `q4` and `derived` (6.1), `summary` (6.1's sub-questions).
+- **The hand check** gives each tagged case a verdict: `real`, `incomplete` (what was asked is right, but context the reference adds is missing) or `not_a_failure` (the rule misfired). `critical` marks a wrong figure stated as the answer. Checked by Claude, 2026-12-15; the owner may overrule any line.
+
+**On the 5.4 run** (answers `32681457079a`, 101 cases):
+- **23 tagged; 12 real, 7 incomplete, 4 not failures.** The rules over-count: RAGAS correctness marks a right answer down when it omits context the reference adds (a prior year, EPS, an assumption), and the headline rule wanted a difference stated beside a right comparison.
+- **No parsing, filter or rewrite failures** on this run. R4 case 4 (`jpm-revenue-followup-fy2024`, resolved to the wrong years) passed this time.
+- **The 12 real ones, by cause:** retrieval:ranking 9, wrong_refusal 1, generation 2. **6 of the 12 are Q4** (6.1) and **2 are summaries** (6.1). The rest are a wrong measure or a figure not in the 20.
+
+| Case | Cause | What went wrong | Owner |
+|---|---|---|---|
+| `msft-q4-revenue-fy2026` | ranking | **Critical:** "$3.4 billion" read from the quarterly share-repurchase table, stated as Q4 revenue ($90,007 million) | 6.1, 7.3 |
+| `cvx-q4-net-income-fy2025` | generation | **Critical:** $2,799 million for $2,770 million (12,299 − 9,529 worked out wrong), cited to passages 1 and 2 while 9,529 is in passage 6 | 6.1 calculator, 7.2–7.3 |
+| `aapl-buybacks-followup-q3-2026` | ranking | **Critical:** 79.6 million shares for "how much" ($25.8 billion); the dollar figure was not among the 20 (R4 case 3) | 7.3 (units) |
+| `jnj-employees-fy2025` | ranking | **Critical:** 140,800 employees against 138,200; the fiscal 2025 passage was not among the 20 | 7.2 |
+| `aapl-q4-net-sales-fy2026`, `jpm-q4-net-income-fy2025`, `wmt-q4-revenue-fy2026` | ranking | Q4 declined; one or both inputs (full year, nine months) missing from the 20 | 6.1 |
+| `jnj-q4-sales-fy2025` | wrong_refusal | Q4 declined with both inputs given | 6.1 |
+| `jnj-stelara-decline-fy2025` | ranking | U.S. STELARA for a worldwide question, gap stated (R4 case 3) | 6.1 |
+| `jnj-segments-summary-fy2025`, `cvx-year-summary-fy2025` | ranking | Summaries built from detail with no totals (R4 case 6) | 6.1 |
+| `aapl-smartphone-share-fy2026` | generation | Unanswerable, answered "a minority market share" (true, cited) with the gap stated | 5.4's wording; mild |
+
+- **What it says about Phase 6–7:**
+  - Ranking failures are now mostly about *which* table: the 20 hold the company and period, but not the line asked for.
+  - Two of the four critical answers are figures taken from the wrong table or row, and one is an arithmetic slip. These are exactly what P6 (XBRL facts) and P7 (checking figures early) proposed, both still open.
+  - 6.1's Q4 subtraction would fix 6 of the 12.
+
 ### 5.4 — The refusal path (2026-12-15; done)
 **Built** (`07bcc8d`), on what D7 (declining, 3.3), R2 (two refusal numbers) and R3 (a year outside the index declined before searching) already held:
 - **One wording.** Every decline, and every gap a partial answer states, opens "The filing does not say" (`backend/refusal.py`, `OPENING`).

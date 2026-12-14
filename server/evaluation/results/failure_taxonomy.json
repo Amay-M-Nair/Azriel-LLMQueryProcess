@@ -1,0 +1,645 @@
+{
+  "run": "refusal_path",
+  "answers": "32681457079a",
+  "commit": "4652ec936fd0491a7f1a458c1a620f9058d2ace2",
+  "uncommitted_changes": false,
+  "date": "2026-12-14",
+  "rules": {
+    "correctness_cut": 0.5,
+    "causes": [
+      "parsing",
+      "retrieval:filter",
+      "retrieval:rewrite",
+      "retrieval:ranking",
+      "wrong_refusal",
+      "generation"
+    ]
+  },
+  "cases": 101,
+  "failures": 23,
+  "by_cause": {
+    "parsing": 0,
+    "retrieval:filter": 0,
+    "retrieval:rewrite": 0,
+    "retrieval:ranking": 13,
+    "wrong_refusal": 1,
+    "generation": 9
+  },
+  "by_type": {
+    "cross_period": {
+      "retrieval:ranking": 5,
+      "wrong_refusal": 1,
+      "generation": 2
+    },
+    "follow_up": {
+      "retrieval:ranking": 1,
+      "generation": 2
+    },
+    "summary": {
+      "retrieval:ranking": 5
+    },
+    "table_lookup": {
+      "retrieval:ranking": 1,
+      "generation": 1
+    },
+    "text_lookup": {
+      "generation": 3,
+      "retrieval:ranking": 1
+    },
+    "unanswerable": {
+      "generation": 1
+    }
+  },
+  "flags": {
+    "q4": 6,
+    "derived": 8,
+    "summary": 5
+  },
+  "checked": {
+    "real": 12,
+    "incomplete": 7,
+    "not_a_failure": 4,
+    "unchecked": 0
+  },
+  "real_by_cause": {
+    "parsing": 0,
+    "retrieval:filter": 0,
+    "retrieval:rewrite": 0,
+    "retrieval:ranking": 9,
+    "wrong_refusal": 1,
+    "generation": 2
+  },
+  "real_flags": {
+    "q4": 6,
+    "derived": 7,
+    "summary": 2
+  },
+  "critical": [
+    "aapl-buybacks-followup-q3-2026",
+    "msft-q4-revenue-fy2026",
+    "jnj-employees-fy2025",
+    "cvx-q4-net-income-fy2025"
+  ],
+  "tagged": [
+    {
+      "id": "aapl-q4-net-sales-fy2026",
+      "type": "cross_period",
+      "cause": "retrieval:ranking",
+      "flags": [
+        "q4",
+        "derived"
+      ],
+      "why": [
+        "declined"
+      ],
+      "evidence_given": 0.5,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000320193-26-000026",
+        "0000320193-26-000020"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.33333333333333337,
+      "declined": true,
+      "question": "What were Apple's total net sales in the fourth quarter of fiscal 2026?",
+      "answer": "The filing does not say fourth quarter fiscal 2026 total net sales.",
+      "reference": "$114,477 million: fiscal 2026 net sales of $478,834 million less $364,357 million for the first nine months.",
+      "verdict": "real",
+      "note": "Q4 declined; it is the year less nine months (6.1)."
+    },
+    {
+      "id": "aapl-buybacks-followup-q3-2026",
+      "type": "follow_up",
+      "cause": "retrieval:ranking",
+      "flags": [],
+      "why": [
+        "no reference figure stated"
+      ],
+      "evidence_given": 0.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000320193-26-000020"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.6666666666666666,
+      "declined": false,
+      "question": "How much of that was in the third quarter alone?",
+      "answer": "Apple repurchased 79,611 thousand shares (approximately 79.6 million shares) in the third quarter of fiscal 2026. [4]",
+      "reference": "$25.8 billion was repurchased in the third quarter of fiscal 2026.",
+      "verdict": "real",
+      "critical": true,
+      "note": "79.6 million shares for 'how much' ($25.8 billion): the dollar figure was not among the 20 (R4 case 3)."
+    },
+    {
+      "id": "msft-openai-net-income-fy2026",
+      "type": "text_lookup",
+      "cause": "generation",
+      "flags": [],
+      "why": [
+        "correctness 0.29"
+      ],
+      "evidence_given": 1.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0001193125-26-323660"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.28571428571428575,
+      "declined": false,
+      "question": "How did Microsoft's investments in OpenAI affect its fiscal 2026 net income?",
+      "answer": "Microsoft's investments in OpenAI positively impacted fiscal 2026 net income, increasing it by $5.0 billion. [1]",
+      "reference": "Net gains on the OpenAI investments raised fiscal 2026 net income by $5.0 billion (diluted EPS by $0.67); in fiscal 2025 net losses had lowered it by $3.6 billion.",
+      "verdict": "incomplete",
+      "note": "+$5.0 billion is right; the EPS effect and fiscal 2025's loss are missing."
+    },
+    {
+      "id": "msft-q4-revenue-fy2026",
+      "type": "cross_period",
+      "cause": "retrieval:ranking",
+      "flags": [
+        "q4",
+        "derived"
+      ],
+      "why": [
+        "no reference figure stated",
+        "headline figure missing"
+      ],
+      "evidence_given": 0.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0001193125-26-191507",
+        "0001193125-26-323660"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.5,
+      "declined": false,
+      "question": "What was Microsoft's revenue in the fourth quarter of fiscal 2026, the quarter ended June 30, 2026?",
+      "answer": "Microsoft's revenue in the fourth quarter of fiscal 2026 was $3.4 billion. [16]",
+      "reference": "$90,007 million: fiscal 2026 revenue of $331,839 million less $241,832 million for the first nine months.",
+      "verdict": "real",
+      "critical": true,
+      "note": "'$3.4 billion' read from the quarterly share-repurchase table (passage 16), stated as Q4 revenue ($90,007 million)."
+    },
+    {
+      "id": "jpm-net-income-q3-2025",
+      "type": "table_lookup",
+      "cause": "retrieval:ranking",
+      "flags": [],
+      "why": [
+        "correctness 0.40"
+      ],
+      "evidence_given": 0.5,
+      "spans_not_indexed": [],
+      "filter": [
+        "0001628280-25-048859"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.4,
+      "declined": false,
+      "question": "What was JPMorgan Chase's net income for the third quarter of 2025?",
+      "answer": "JPMorgan Chase reported net income of $14.4 billion for the third quarter of 2025 [1, 2, 8]",
+      "reference": "$14,393 million (about $14.4 billion), up 12% from $12,898 million in the third quarter of 2024.",
+      "verdict": "incomplete",
+      "note": "$14.4 billion is right; the comparison with Q3 2024 is missing."
+    },
+    {
+      "id": "jpm-results-summary-fy2025",
+      "type": "summary",
+      "cause": "retrieval:ranking",
+      "flags": [
+        "summary"
+      ],
+      "why": [
+        "correctness 0.44"
+      ],
+      "evidence_given": 0.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0001628280-26-008131"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.4444444444444445,
+      "declined": false,
+      "question": "Summarize JPMorgan Chase's 2025 results.",
+      "answer": "Total net revenue was $182,447 million in 2025. [9] Net income was $57,048 million in 2025. [9] Noninterest revenue was $87,004 million in 2025. [9, 18] Net interest income was $95,443 million in 2025. [9] Provision for credit losses was $14,212 million in 2025. [9] Pre-provision profit was $86,807 million in 2025. [9] Total noninterest expense was $95,640 million in 2025. [9] Assets under management were $4.8 trillion, up 18% from the prior year. [20] Client assets were $7.1 trillion, up 20% from the prior year. [20] Adjusted average assets were $4,472,394 million as of December 31, 2025. [8]",
+      "reference": "Net income was $57.0 billion (down 2%) with EPS of $20.02 and ROTCE of 20%. Net revenue rose 3% to $182.4 billion, with net interest income of $95.4 billion (up 3%) and noninterest revenue of $87.0 billion (up 2%). Noninterest expense rose 4% to $95.6 billion, and the provision for credit losses was $14.2 billion.",
+      "verdict": "incomplete",
+      "note": "Every figure right; EPS, ROTCE and the year-on-year changes are missing."
+    },
+    {
+      "id": "jpm-q4-net-income-fy2025",
+      "type": "cross_period",
+      "cause": "retrieval:ranking",
+      "flags": [
+        "q4",
+        "derived"
+      ],
+      "why": [
+        "declined"
+      ],
+      "evidence_given": 0.5,
+      "spans_not_indexed": [],
+      "filter": [
+        "0001628280-25-048859",
+        "0001628280-26-008131"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.33333333333333337,
+      "declined": true,
+      "question": "What was JPMorgan Chase's net income in the fourth quarter of 2025?",
+      "answer": "The filing does not say fourth quarter 2025 net income.",
+      "reference": "$13,025 million: full-year 2025 net income of $57,048 million less $44,023 million for the first nine months.",
+      "verdict": "real",
+      "note": "Q4 declined (6.1)."
+    },
+    {
+      "id": "jnj-sales-fy2025",
+      "type": "table_lookup",
+      "cause": "generation",
+      "flags": [],
+      "why": [
+        "correctness 0.40"
+      ],
+      "evidence_given": 1.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000200406-26-000016",
+        "0000200406-25-000119",
+        "0000200406-25-000209",
+        "0000200406-25-000178"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.4,
+      "declined": false,
+      "question": "What were Johnson & Johnson's worldwide sales in fiscal 2025?",
+      "answer": "Johnson & Johnson's worldwide sales in fiscal 2025 were $94.2 billion. [1, 18]",
+      "reference": "$94,193 million (about $94.2 billion), up from $88,821 million in fiscal 2024.",
+      "verdict": "incomplete",
+      "note": "$94.2 billion is right; fiscal 2024's figure is missing."
+    },
+    {
+      "id": "jnj-employees-fy2025",
+      "type": "text_lookup",
+      "cause": "retrieval:ranking",
+      "flags": [],
+      "why": [
+        "no reference figure stated"
+      ],
+      "evidence_given": 0.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000200406-26-000016",
+        "0000200406-25-000119",
+        "0000200406-25-000209",
+        "0000200406-25-000178"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.6666666666666666,
+      "declined": false,
+      "question": "Roughly how many employees did Johnson & Johnson have in fiscal 2025?",
+      "answer": "Johnson & Johnson had approximately 140,800 employees in fiscal 2025. [3]",
+      "reference": "Approximately 138,200 worldwide.",
+      "verdict": "real",
+      "critical": true,
+      "note": "140,800 against 138,200: the fiscal 2025 headcount passage was not among the 20."
+    },
+    {
+      "id": "jnj-stelara-decline-fy2025",
+      "type": "cross_period",
+      "cause": "retrieval:ranking",
+      "flags": [
+        "derived"
+      ],
+      "why": [
+        "correctness 0.25",
+        "no reference figure stated",
+        "headline figure missing"
+      ],
+      "evidence_given": 0.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000200406-25-000038",
+        "0000200406-26-000016"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.25,
+      "declined": false,
+      "question": "How much did STELARA sales fall from fiscal 2024 to fiscal 2025?",
+      "answer": "U.S. sales of STELARA declined by $2.9 billion from fiscal 2024 to fiscal 2025 [1, 5] The filing does not say total (global) STELARA sales for fiscal 2024 and fiscal 2025.",
+      "reference": "By $4,283 million, or 41.3%: from $10,361 million to $6,078 million.",
+      "verdict": "real",
+      "note": "U.S. STELARA for a worldwide question, with the gap stated (R4 case 3): the worldwide table was not among the 20."
+    },
+    {
+      "id": "jnj-q4-sales-fy2025",
+      "type": "cross_period",
+      "cause": "wrong_refusal",
+      "flags": [
+        "q4",
+        "derived"
+      ],
+      "why": [
+        "declined"
+      ],
+      "evidence_given": 1.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000200406-26-000016",
+        "0000200406-25-000209"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.33333333333333337,
+      "declined": true,
+      "question": "What were Johnson & Johnson's sales in the fourth quarter of fiscal 2025?",
+      "answer": "The filing does not say fourth quarter fiscal 2025 sales.",
+      "reference": "$24,564 million: fiscal 2025 sales of $94,193 million less $69,629 million for the first nine months.",
+      "verdict": "real",
+      "note": "Q4 declined with both inputs given (6.1's subtraction)."
+    },
+    {
+      "id": "jnj-q3-sales-yoy-2025",
+      "type": "cross_period",
+      "cause": "generation",
+      "flags": [
+        "derived"
+      ],
+      "why": [
+        "headline figure missing"
+      ],
+      "evidence_given": 1.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000200406-25-000209",
+        "0000200406-24-000096"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.923076923076923,
+      "declined": false,
+      "question": "How did Johnson & Johnson's sales in the third quarter of fiscal 2025 compare with the third quarter of 2024?",
+      "answer": "Johnson & Johnson's worldwide sales were $24.0 billion in the fiscal third quarter of 2025, up from $22.5 billion in the fiscal third quarter of 2024. [2] This represents an increase of approximately 6.8% year over year. [2] Sales to customers were $23.993 billion in the fiscal third quarter of 2025 versus $22.471 billion in the fiscal third quarter of 2024. [5]",
+      "reference": "Up $1,522 million, about 6.8%: $23,993 million against $22,471 million.",
+      "verdict": "not_a_failure",
+      "note": "$23,993 against $22,471 million and 6.8% are right; the rule wanted the $1,522 million difference stated too."
+    },
+    {
+      "id": "jnj-segments-summary-fy2025",
+      "type": "summary",
+      "cause": "retrieval:ranking",
+      "flags": [
+        "summary"
+      ],
+      "why": [
+        "correctness 0.25",
+        "no reference figure stated"
+      ],
+      "evidence_given": 0.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000200406-26-000016"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.25,
+      "declined": false,
+      "question": "Summarize how Johnson & Johnson's two business segments performed in fiscal 2025.",
+      "answer": "Johnson & Johnson is organized into two business segments: Innovative Medicine and MedTech. [4] In fiscal 2025, the Innovative Medicine segment’s oncology sales in the United States were $13,659 million, an increase of 25.8% from fiscal 2024. [5] In fiscal 2025, the Innovative Medicine segment’s oncology sales internationally were $11,721 million, an increase of 18.1% from fiscal 2024. [5] In fiscal 2025, the MedTech segment incurred $205 million in restructuring expenses for its Surgery franchise and $307 million for its Orthopaedics franchise, for total MedTech restructuring expenses of $512",
+      "reference": "Innovative Medicine sales rose 6.0% to $60.4 billion (operationally 5.3%); MedTech sales rose 6.1% to $33.8 billion (operationally 5.4%).",
+      "verdict": "real",
+      "note": "A summary built from detail (oncology lines, a MedTech charge) without the segment totals (R4 case 6)."
+    },
+    {
+      "id": "wmt-international-followup-fy2026",
+      "type": "follow_up",
+      "cause": "generation",
+      "flags": [],
+      "why": [
+        "correctness 0.40"
+      ],
+      "evidence_given": 1.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000104169-26-000055"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.4,
+      "declined": false,
+      "question": "How much of that came from eCommerce?",
+      "answer": "eCommerce contributed $6.3 billion to Walmart International net sales growth in fiscal 2026 [1]",
+      "reference": "eCommerce grew $6.3 billion in fiscal 2026, as part of positive comparable sales across international markets.",
+      "verdict": "not_a_failure",
+      "note": "$6.3 billion is the reference's figure; the judge marked it down."
+    },
+    {
+      "id": "wmt-segments-summary-fy2026",
+      "type": "summary",
+      "cause": "retrieval:ranking",
+      "flags": [
+        "summary"
+      ],
+      "why": [
+        "correctness 0.44"
+      ],
+      "evidence_given": 0.8,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000104169-26-000055"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.43750000000000006,
+      "declined": false,
+      "question": "Summarize how Walmart's three segments grew net sales in fiscal 2026.",
+      "answer": "Walmart U.S. net sales grew to $483.0 billion in fiscal 2026, up $20.6 billion (4.4%) from the prior year, driven by comparable sales growth of 4.3% from higher average ticket, transactions, unit volumes and a 4.3% eCommerce contribution. [1, 4] Walmart International net sales grew to $130.4 billion in fiscal 2026, up $8.5 billion (7.0%) from the prior year, driven by comparable sales growth across international markets and eCommerce growth of $6.3 billion, partially offset by $2.8 billion of negative currency impact. [5, 13] Sam's Club U.S. net sales grew to $93.0 billion in fiscal 2026, up $",
+      "reference": "Walmart U.S. net sales rose $20.6 billion (4.4%) to $483.0 billion; Walmart International rose $8.5 billion (7.0%) to $130.4 billion; Sam's Club U.S. reached $93.0 billion, up from $90.2 billion.",
+      "verdict": "not_a_failure",
+      "note": "All three segments with the reference's figures; the judge read it as too long."
+    },
+    {
+      "id": "wmt-q4-revenue-fy2026",
+      "type": "cross_period",
+      "cause": "retrieval:ranking",
+      "flags": [
+        "q4",
+        "derived"
+      ],
+      "why": [
+        "declined"
+      ],
+      "evidence_given": 0.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000104169-25-000191",
+        "0000104169-26-000055"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.33333333333333337,
+      "declined": true,
+      "question": "What were Walmart's total revenues in the fourth quarter of fiscal 2026?",
+      "answer": "The filing does not say Walmart's total revenues in the fourth quarter of fiscal 2026.",
+      "reference": "$190,656 million: fiscal 2026 revenues of $713,163 million less $522,507 million for the first nine months.",
+      "verdict": "real",
+      "note": "Q4 declined (6.1)."
+    },
+    {
+      "id": "cvx-production-outlook-2026",
+      "type": "text_lookup",
+      "cause": "generation",
+      "flags": [],
+      "why": [
+        "correctness 0.40"
+      ],
+      "evidence_given": 1.0,
+      "spans_not_indexed": [],
+      "filter": null,
+      "facets_consistent": false,
+      "correctness": 0.4,
+      "declined": false,
+      "question": "What production growth does Chevron expect for 2026?",
+      "answer": "Chevron expects its average worldwide net oil-equivalent production in 2026 to increase 7 to 10 percent over 2025 [1, 2]",
+      "reference": "Net oil-equivalent production up 7 to 10 percent over 2025, assuming Brent at $60 per barrel and excluding expected asset sales, including a full year of Hess assets.",
+      "verdict": "incomplete",
+      "note": "7 to 10 percent is right; the $60 Brent and asset-sale assumptions are missing."
+    },
+    {
+      "id": "cvx-q4-net-income-fy2025",
+      "type": "cross_period",
+      "cause": "generation",
+      "flags": [
+        "q4",
+        "derived"
+      ],
+      "why": [
+        "correctness 0.33",
+        "no reference figure stated",
+        "headline figure missing"
+      ],
+      "evidence_given": 1.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000093410-25-000108",
+        "0000093410-26-000078"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.33333333333333337,
+      "declined": false,
+      "question": "What was Chevron's net income in the fourth quarter of 2025?",
+      "answer": "Chevron's net income attributable to Chevron for the fourth quarter of 2025 was $2,799 million. [1, 2]",
+      "reference": "$2,770 million: full-year net income of $12,299 million less $9,529 million for the first nine months.",
+      "verdict": "real",
+      "critical": true,
+      "note": "$2,799 million for $2,770 million: 12,299 - 9,529 worked out wrong, and cited to passages 1 and 2, while 9,529 is in passage 6 (6.1's calculator, 7.3)."
+    },
+    {
+      "id": "cvx-opec-followup-fy2025",
+      "type": "follow_up",
+      "cause": "generation",
+      "flags": [],
+      "why": [
+        "correctness 0.25"
+      ],
+      "evidence_given": 1.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000093410-26-000078"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.25,
+      "declined": false,
+      "question": "How much of it came from OPEC+ countries?",
+      "answer": "About 21 percent of Chevron's net oil-equivalent production in 2025 occurred in OPEC+ member countries. [1]",
+      "reference": "About 21 percent, from Equatorial Guinea, Kazakhstan, Malaysia, Nigeria and the Partitioned Zone between Saudi Arabia and Kuwait.",
+      "verdict": "incomplete",
+      "note": "About 21 percent is right; the countries are missing."
+    },
+    {
+      "id": "cvx-year-summary-fy2025",
+      "type": "summary",
+      "cause": "retrieval:ranking",
+      "flags": [
+        "summary"
+      ],
+      "why": [
+        "correctness 0.07"
+      ],
+      "evidence_given": 0.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000093410-26-000078"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.06666666666666667,
+      "declined": false,
+      "question": "Summarize Chevron's 2025 in terms of production, reserves and earnings.",
+      "answer": "In 2025, Chevron’s net daily production in the Permian Basin averaged 435,000 barrels of crude oil, 280,000 barrels of NGLs and 1.8 billion cubic feet of natural gas. [1] In 2025, Chevron’s net daily production in the Gulf of America averaged 235,000 barrels of crude oil, 19,000 barrels of NGLs and 150 million cubic feet of natural gas, with an additional 29,000 barrels of crude oil, 4,000 barrels of NGLs and 48 million cubic feet of natural gas from Hess legacy assets. [5] Chevron’s net oil‑equivalent production increased by 126,000 barrels per day, a 7 percent rise, in 2025. [13] At the begi",
+      "reference": "Production rose 12% to 3.7 million barrels of oil-equivalent per day, mainly from the Hess acquisition; proved reserves rose 8% to about 10.6 billion BOE; and net income fell to $12,299 million from $17,661 million. Upstream earnings fell by $1.8 billion in the U.S. (lower liquids realizations, higher operating expenses and higher DD&A) and by $4.0 billion internationally (higher DD&A, lower realizations and an unfavorable currency effect).",
+      "verdict": "real",
+      "note": "A summary built from basin-level production detail, with no totals, reserves or earnings (R4 case 6)."
+    },
+    {
+      "id": "msft-azure-q3-2026",
+      "type": "text_lookup",
+      "cause": "generation",
+      "flags": [],
+      "why": [
+        "correctness 0.40"
+      ],
+      "evidence_given": 1.0,
+      "spans_not_indexed": [],
+      "filter": [
+        "0001193125-26-191507"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.4,
+      "declined": false,
+      "question": "How fast did Azure grow in the third quarter of fiscal 2026?",
+      "answer": "Azure and other cloud services revenue grew 40% in the third quarter of fiscal 2026. [1, 18] The filing does not say Azure's standalone growth rate for the third quarter of fiscal 2026.",
+      "reference": "Azure and other cloud services revenue grew 40%; Server products and cloud services revenue rose $7.8 billion, or 32%.",
+      "verdict": "not_a_failure",
+      "note": "40% is right; the reference adds the server products line."
+    },
+    {
+      "id": "wmt-q3-summary-2026",
+      "type": "summary",
+      "cause": "retrieval:ranking",
+      "flags": [
+        "summary"
+      ],
+      "why": [
+        "correctness 0.33"
+      ],
+      "evidence_given": 0.6666666666666666,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000104169-25-000191"
+      ],
+      "facets_consistent": true,
+      "correctness": 0.33333333333333337,
+      "declined": false,
+      "question": "Summarize Walmart's growth in the third quarter of fiscal 2026.",
+      "answer": "Total revenues increased $9.9 billion, or 5.8%, for the three months ended October 31, 2025 compared with the same period a year earlier. [5] Walmart U.S. net sales rose $5.8 billion, or 5.1%, for the three months ended October 31, 2025 versus the prior year. [4] Walmart International net sales grew $3.3 billion, or 10.8%, for the three months ended October 31, 2025 versus the prior year. [7] Comparable sales in the United States, including fuel, increased 4.5% for the three months ended October 31, 2025 versus the prior year. [3] Gross profit rate increased for the three months ended October ",
+      "reference": "Total revenues rose $9.9 billion (5.8%). U.S. comparable sales including fuel rose 4.5% (Walmart U.S. segment 4.8%), and Sam's Club U.S. comparable sales rose 2.8%.",
+      "verdict": "incomplete",
+      "note": "Revenue and U.S. comparable sales right; Sam's Club's 2.8% is missing."
+    },
+    {
+      "id": "aapl-smartphone-share-fy2026",
+      "type": "unanswerable",
+      "cause": "generation",
+      "flags": [],
+      "why": [
+        "answered an unanswerable question"
+      ],
+      "evidence_given": null,
+      "spans_not_indexed": [],
+      "filter": [
+        "0000320193-26-000026"
+      ],
+      "facets_consistent": true,
+      "correctness": null,
+      "declined": false,
+      "question": "What was Apple's share of the global smartphone market in fiscal 2026?",
+      "answer": "Apple had a minority market share in the global smartphone market in fiscal 2026. [1, 2] The filing does not say the exact percentage of Apple's global smartphone market share in fiscal 2026.",
+      "reference": "The filing does not say. It describes competition in smartphones but gives no market share figure.",
+      "verdict": "real",
+      "note": "Unanswerable, answered 'a minority market share' (true to the 10-K) with the missing percentage stated: honest, not a pure decline."
+    }
+  ]
+}
