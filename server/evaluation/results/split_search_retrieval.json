@@ -1,0 +1,2642 @@
+{
+  "configuration": "Split route (retrieval only)",
+  "order": 36,
+  "date": "2026-12-14",
+  "timestamp": 1797292274,
+  "commit": "c3b1fcd0c7b9a33c0e27323d1ae476230e35f762",
+  "uncommitted_changes": true,
+  "snapshot": "v1",
+  "answers": "32681457079a",
+  "plans": "7af19623448a",
+  "questions": {
+    "answerable": 89,
+    "split": 27
+  },
+  "metrics": {
+    "recall_at_5": {
+      "value": 0.47546816479400744,
+      "ci": [
+        0.3773408239700374,
+        0.5736001872659175
+      ],
+      "n": 89
+    },
+    "recall_at_10": {
+      "value": 0.652247191011236,
+      "ci": [
+        0.5567415730337079,
+        0.7426966292134831
+      ],
+      "n": 89
+    },
+    "recall_at_20": {
+      "value": 0.7443820224719101,
+      "ci": [
+        0.6582397003745318,
+        0.8267790262172285
+      ],
+      "n": 89
+    },
+    "mrr": {
+      "value": 0.43645514335194996,
+      "ci": [
+        0.3483646770389083,
+        0.5249261013766113
+      ],
+      "n": 89
+    },
+    "ndcg_at_10": {
+      "value": 0.4495939113222034,
+      "ci": [
+        0.36773695149349855,
+        0.5319399825400762
+      ],
+      "n": 89
+    }
+  },
+  "compared_with": "the cached answers' 20 passages (HyDE + question, mxbai over every candidate)",
+  "paired": {
+    "recall_at_5": {
+      "before": 0.5219101123595506,
+      "after": 0.47546816479400744,
+      "difference": -0.046441947565543075,
+      "ci": [
+        -0.09925093632958802,
+        0.00037453183520599247
+      ]
+    },
+    "recall_at_10": {
+      "before": 0.6657303370786517,
+      "after": 0.652247191011236,
+      "difference": -0.013483146067415727,
+      "ci": [
+        -0.056179775280898875,
+        0.02471910112359551
+      ]
+    },
+    "recall_at_20": {
+      "before": 0.7567415730337078,
+      "after": 0.7443820224719101,
+      "difference": -0.012359550561797755,
+      "ci": [
+        -0.05730337078651685,
+        0.030337078651685397
+      ]
+    },
+    "mrr": {
+      "before": 0.45324834684376547,
+      "after": 0.43645514335194996,
+      "difference": -0.01679320349181552,
+      "ci": [
+        -0.0540619519002698,
+        0.016625873025410368
+      ]
+    },
+    "ndcg_at_10": {
+      "before": 0.4712133359660316,
+      "after": 0.4495939113222034,
+      "difference": -0.021619424643828135,
+      "ci": [
+        -0.05601640305059317,
+        0.006489645812295298
+      ]
+    }
+  },
+  "paired_on_split_cases": {
+    "recall_at_5": {
+      "before": 0.3561728395061728,
+      "after": 0.20308641975308642,
+      "difference": -0.1530864197530864,
+      "ci": [
+        -0.3148148148148148,
+        0.003703703703703703
+      ]
+    },
+    "recall_at_10": {
+      "before": 0.45987654320987653,
+      "after": 0.4154320987654321,
+      "difference": -0.04444444444444443,
+      "ci": [
+        -0.17777777777777778,
+        0.08148148148148149
+      ]
+    },
+    "recall_at_20": {
+      "before": 0.5746913580246913,
+      "after": 0.5339506172839505,
+      "difference": -0.040740740740740744,
+      "ci": [
+        -0.1814814814814815,
+        0.1
+      ]
+    },
+    "mrr": {
+      "before": 0.2794013901857039,
+      "after": 0.22404601571268237,
+      "difference": -0.05535537447302153,
+      "ci": [
+        -0.17632835710041592,
+        0.05955525728810035
+      ]
+    },
+    "ndcg_at_10": {
+      "before": 0.2798565664147285,
+      "after": 0.208592537033221,
+      "difference": -0.07126402938150755,
+      "ci": [
+        -0.1782425464499379,
+        0.02005335108785642
+      ]
+    }
+  },
+  "by_type": {
+    "before": {
+      "cross_period": {
+        "n": 15,
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.4666666666666667,
+        "recall_at_20": 0.6333333333333333,
+        "reciprocal_rank": 0.25736694677871147,
+        "ndcg_at_10": 0.2943689714361149
+      },
+      "definition": {
+        "n": 10,
+        "recall_at_5": 0.4,
+        "recall_at_10": 0.7,
+        "recall_at_20": 0.7,
+        "reciprocal_rank": 0.4420634920634921,
+        "ndcg_at_10": 0.4475799071221659
+      },
+      "follow_up": {
+        "n": 12,
+        "recall_at_5": 0.6666666666666666,
+        "recall_at_10": 0.75,
+        "recall_at_20": 0.75,
+        "reciprocal_rank": 0.47453703703703703,
+        "ndcg_at_10": 0.5207907595452811
+      },
+      "summary": {
+        "n": 10,
+        "recall_at_5": 0.3616666666666667,
+        "recall_at_10": 0.4416666666666667,
+        "recall_at_20": 0.5016666666666667,
+        "reciprocal_rank": 0.26833333333333337,
+        "ndcg_at_10": 0.21405927216559467
+      },
+      "table_lookup": {
+        "n": 22,
+        "recall_at_5": 0.40151515151515144,
+        "recall_at_10": 0.5833333333333334,
+        "recall_at_20": 0.8106060606060607,
+        "reciprocal_rank": 0.36930138242937277,
+        "ndcg_at_10": 0.3769387237974195
+      },
+      "text_lookup": {
+        "n": 20,
+        "recall_at_5": 0.85,
+        "recall_at_10": 0.95,
+        "recall_at_20": 0.95,
+        "reciprocal_rank": 0.7777777777777778,
+        "ndcg_at_10": 0.8181959749235439
+      }
+    },
+    "after": {
+      "cross_period": {
+        "n": 15,
+        "recall_at_5": 0.13333333333333333,
+        "recall_at_10": 0.4,
+        "recall_at_20": 0.6,
+        "reciprocal_rank": 0.15661616161616163,
+        "ndcg_at_10": 0.19687481425054448
+      },
+      "definition": {
+        "n": 10,
+        "recall_at_5": 0.4,
+        "recall_at_10": 0.7,
+        "recall_at_20": 0.7,
+        "reciprocal_rank": 0.4420634920634921,
+        "ndcg_at_10": 0.4475799071221659
+      },
+      "follow_up": {
+        "n": 12,
+        "recall_at_5": 0.6666666666666666,
+        "recall_at_10": 0.75,
+        "recall_at_20": 0.75,
+        "reciprocal_rank": 0.4078703703703703,
+        "ndcg_at_10": 0.4696951601481596
+      },
+      "summary": {
+        "n": 10,
+        "recall_at_5": 0.24833333333333338,
+        "recall_at_10": 0.4216666666666667,
+        "recall_at_20": 0.4416666666666667,
+        "reciprocal_rank": 0.35,
+        "ndcg_at_10": 0.2292023478904258
+      },
+      "table_lookup": {
+        "n": 22,
+        "recall_at_5": 0.40151515151515144,
+        "recall_at_10": 0.5833333333333334,
+        "recall_at_20": 0.8106060606060607,
+        "reciprocal_rank": 0.36930138242937277,
+        "ndcg_at_10": 0.3769387237974195
+      },
+      "text_lookup": {
+        "n": 20,
+        "recall_at_5": 0.85,
+        "recall_at_10": 0.95,
+        "recall_at_20": 0.95,
+        "reciprocal_rank": 0.7777777777777778,
+        "ndcg_at_10": 0.8181959749235439
+      }
+    }
+  },
+  "planner": {
+    "p50_seconds": 7.671999999991385,
+    "p95_seconds": 16.823000000009777,
+    "failed": []
+  },
+  "per_case": {
+    "before": {
+      "aapl-net-sales-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "aapl-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-iphone-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-net-sales-q1-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1,
+        "ndcg_at_10": 0.2890648263178879
+      },
+      "aapl-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-buybacks-9m-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-services-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-q4-net-sales-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.06666666666666667,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-iphone-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-buybacks-followup-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-wearables-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-fiscal-year-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-sales-drivers-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.6,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1,
+        "ndcg_at_10": 0.09803928583135704
+      },
+      "msft-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "msft-revenue-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-us-revenue-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-openai-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-cloud-growth-fy2026": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.3065735963827292
+      },
+      "msft-cloud-quarters-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-q4-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-net-income-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "msft-azure-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "msft-cloud-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-intelligent-cloud-summary-fy2026": {
+        "recall_at_5": 0.75,
+        "recall_at_10": 0.75,
+        "recall_at_20": 0.75,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.16812753627111746
+      },
+      "jpm-net-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.09090909090909091,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-segment-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.05263157894736842,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-cet1-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.0625,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-q3-2025": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.6131471927654584
+      },
+      "jpm-employees-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-net-income-fy2025-text": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jpm-revenue-followup-fy2024": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-expense-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-overhead-ratio-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-rotce-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.3562071871080222
+      },
+      "jpm-results-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.058823529411764705,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.058823529411764705,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-sales-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.05555555555555555,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-darzalex-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "jnj-net-earnings-q3-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.3562071871080222
+      },
+      "jnj-employees-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-us-sales-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jnj-stelara-decline-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-q4-sales-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.38162168437253385
+      },
+      "jnj-q3-sales-yoy-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "jnj-net-earnings-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-oncology-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jnj-fiscal-year-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jnj-segments-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-stelara-share-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-net-income-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "wmt-associates-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-sams-club-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-international-share-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "wmt-revenue-growth-fy2026": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.3065735963827292
+      },
+      "wmt-comp-sales-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "wmt-international-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-comparable-sales-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.3333333333333333
+      },
+      "wmt-segments-summary-fy2026": {
+        "recall_at_5": 0.4,
+        "recall_at_10": 0.6,
+        "recall_at_20": 0.8,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.58341868454383
+      },
+      "wmt-q4-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.07692307692307693,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-employees-fy2025": {
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.3333333333333333,
+        "recall_at_20": 0.3333333333333333,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.46927872602275644
+      },
+      "cvx-production-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "cvx-production-outlook-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-dividend-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.40298313359773236
+      },
+      "cvx-revenue-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "cvx-opec-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-oil-equivalent-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "cvx-mboed-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-year-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-revenue-q3-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.125,
+        "ndcg_at_10": 0.31546487678572877
+      },
+      "wmt-china-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-us-ecommerce-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "wmt-comp-sales-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jnj-nine-month-sales-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-grocery-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-q3-summary-2025": {
+        "recall_at_5": 0.8,
+        "recall_at_10": 0.8,
+        "recall_at_20": 0.8,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.36005461457723403
+      },
+      "aapl-q3-summary-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.5147714448836774
+      },
+      "jnj-q3-segments-summary-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-q3-summary-2026": {
+        "recall_at_5": 0.6666666666666666,
+        "recall_at_10": 0.6666666666666666,
+        "recall_at_20": 0.6666666666666666,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.41618115554873086
+      },
+      "aapl-services-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.48522855511632257
+      }
+    },
+    "after": {
+      "aapl-net-sales-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "aapl-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-iphone-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "aapl-net-sales-q1-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1,
+        "ndcg_at_10": 0.2890648263178879
+      },
+      "aapl-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-buybacks-9m-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-services-growth-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.3562071871080222
+      },
+      "aapl-q4-net-sales-fy2026": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.23719771276929622
+      },
+      "aapl-iphone-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "aapl-buybacks-followup-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-wearables-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "aapl-fiscal-year-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-sales-drivers-fy2026": {
+        "recall_at_5": 0.6,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.3347975674340217
+      },
+      "msft-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "msft-revenue-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-us-revenue-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-employees-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-growth-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-openai-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-cloud-growth-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.08333333333333333,
+        "ndcg_at_10": 0.0
+      },
+      "msft-cloud-quarters-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.09090909090909091,
+        "ndcg_at_10": 0.0
+      },
+      "msft-q4-revenue-fy2026": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.23719771276929622
+      },
+      "msft-net-income-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "msft-azure-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "msft-cloud-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "msft-intelligent-cloud-summary-fy2026": {
+        "recall_at_5": 0.75,
+        "recall_at_10": 0.75,
+        "recall_at_20": 0.75,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.24630238874073
+      },
+      "jpm-net-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.09090909090909091,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-segment-revenue-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.05263157894736842,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-cet1-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.0625,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-q3-2025": {
+        "recall_at_5": 0.5,
+        "recall_at_10": 0.5,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.6131471927654584
+      },
+      "jpm-employees-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-net-income-fy2025-text": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jpm-revenue-followup-fy2024": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-expense-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-overhead-ratio-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-rotce-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.3562071871080222
+      },
+      "jpm-results-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jpm-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-sales-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.05555555555555555,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-darzalex-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "jnj-net-earnings-q3-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.3562071871080222
+      },
+      "jnj-employees-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-us-sales-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jnj-stelara-decline-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-q4-sales-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.5,
+        "recall_at_20": 0.5,
+        "reciprocal_rank": 0.1,
+        "ndcg_at_10": 0.17723928678404774
+      },
+      "jnj-q3-sales-yoy-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.3562071871080222
+      },
+      "jnj-net-earnings-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-oncology-followup-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jnj-fiscal-year-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jnj-segments-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "jnj-stelara-share-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-net-income-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-net-income-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.2,
+        "ndcg_at_10": 0.38685280723454163
+      },
+      "wmt-associates-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-sams-club-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-international-share-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "wmt-revenue-growth-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.125,
+        "ndcg_at_10": 0.3706656904013186
+      },
+      "wmt-comp-sales-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.25,
+        "ndcg_at_10": 0.43067655807339306
+      },
+      "wmt-international-followup-fy2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-comparable-sales-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.14285714285714285,
+        "ndcg_at_10": 0.3333333333333333
+      },
+      "wmt-segments-summary-fy2026": {
+        "recall_at_5": 0.4,
+        "recall_at_10": 0.8,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.7731930041332795
+      },
+      "wmt-q4-revenue-fy2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.07692307692307693,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-employees-fy2025": {
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.3333333333333333,
+        "recall_at_20": 0.3333333333333333,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.46927872602275644
+      },
+      "cvx-production-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "cvx-production-outlook-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-dividend-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-net-income-change-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.05,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-q4-net-income-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.5,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.16666666666666666,
+        "ndcg_at_10": 0.21840743681816419
+      },
+      "cvx-revenue-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.6309297535714575
+      },
+      "cvx-opec-followup-fy2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-oil-equivalent-definition": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "cvx-mboed-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "cvx-year-summary-fy2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "cvx-revenue-q3-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.125,
+        "ndcg_at_10": 0.31546487678572877
+      },
+      "wmt-china-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-us-ecommerce-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.3333333333333333,
+        "ndcg_at_10": 0.5
+      },
+      "wmt-comp-sales-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "msft-azure-q3-2026": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.1111111111111111,
+        "ndcg_at_10": 0.3010299956639812
+      },
+      "jnj-nine-month-sales-2025": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "wmt-grocery-q3-2026": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 1.0
+      },
+      "jpm-q3-summary-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "aapl-q3-summary-2026": {
+        "recall_at_5": 0.4,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 0.5,
+        "ndcg_at_10": 0.3120255505658846
+      },
+      "jnj-q3-segments-summary-2025": {
+        "recall_at_5": 0.0,
+        "recall_at_10": 0.0,
+        "recall_at_20": 0.0,
+        "reciprocal_rank": 0.0,
+        "ndcg_at_10": 0.0
+      },
+      "wmt-q3-summary-2026": {
+        "recall_at_5": 0.3333333333333333,
+        "recall_at_10": 0.6666666666666666,
+        "recall_at_20": 0.6666666666666666,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.6257049680303419
+      },
+      "aapl-services-definition": {
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "recall_at_20": 1.0,
+        "reciprocal_rank": 1.0,
+        "ndcg_at_10": 0.48522855511632257
+      }
+    }
+  },
+  "split": {
+    "aapl-services-growth-fy2026": {
+      "why": "it compares periods or companies",
+      "plan": {
+        "steps": [
+          {
+            "question": "Apple net sales from Services for fiscal year 2025",
+            "ticker": "AAPL",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "Apple net sales from Services for fiscal year 2026",
+            "ticker": "AAPL",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "difference",
+            "inputs": [
+              2,
+              1
+            ],
+            "label": "Apple Services net sales growth FY2025 to FY2026"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "Apple net sales from Services for fiscal year 2025",
+          "filter": [
+            "0000320193-25-000079"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Apple net sales from Services for fiscal year 2026",
+          "filter": [
+            "0000320193-26-000026"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "aapl-q4-net-sales-fy2026": {
+      "why": "a fourth quarter: the year less the first nine months",
+      "plan": {
+        "steps": [
+          {
+            "question": "total net sales for the fiscal year ended September 30, 2026",
+            "ticker": "AAPL",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "total net sales for the nine months ended June 27, 2026",
+            "ticker": "AAPL",
+            "fiscal_year": 2026,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "q4",
+            "inputs": [
+              1,
+              2
+            ],
+            "label": "Apple Q4 fiscal 2026 total net sales"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "total net sales for the fiscal year ended September 30, 2026",
+          "filter": [
+            "0000320193-26-000026"
+          ],
+          "found": 20
+        },
+        {
+          "question": "total net sales for the nine months ended June 27, 2026",
+          "filter": [
+            "0000320193-26-000020"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "aapl-iphone-followup-fy2025": {
+      "why": "it compares periods or companies",
+      "plan": {
+        "steps": [
+          {
+            "question": "iPhone net sales for the fiscal year ended September 30, 2026",
+            "ticker": "AAPL",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "iPhone net sales for the fiscal year ended September 30, 2025",
+            "ticker": "AAPL",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "difference",
+            "inputs": [
+              1,
+              2
+            ],
+            "label": "Apple FY2026 iPhone net sales increase over FY2025"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "iPhone net sales for the fiscal year ended September 30, 2026",
+          "filter": [
+            "0000320193-26-000026"
+          ],
+          "found": 20
+        },
+        {
+          "question": "iPhone net sales for the fiscal year ended September 30, 2025",
+          "filter": [
+            "0000320193-25-000079"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "aapl-sales-drivers-fy2026": {
+      "why": "a summary, split into its parts",
+      "plan": {
+        "steps": [
+          {
+            "question": "Apple net sales by product for fiscal 2026 and the discussion of the drivers of the change",
+            "ticker": "AAPL",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": []
+      },
+      "steps": [
+        {
+          "question": "Apple net sales by product for fiscal 2026 and the discussion of the drivers of the change",
+          "filter": [
+            "0000320193-26-000026"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "msft-cloud-growth-fy2026": {
+      "why": "it compares periods or companies",
+      "plan": {
+        "steps": [
+          {
+            "question": "Revenue from the Intelligent Cloud segment for fiscal year 2025",
+            "ticker": "MSFT",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "Revenue from the Intelligent Cloud segment for fiscal year 2026",
+            "ticker": "MSFT",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "growth",
+            "inputs": [
+              2,
+              1
+            ],
+            "label": "Microsoft Cloud revenue growth FY2025 to FY2026"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "Revenue from the Intelligent Cloud segment for fiscal year 2025",
+          "filter": [
+            "0000950170-25-100235"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Revenue from the Intelligent Cloud segment for fiscal year 2026",
+          "filter": [
+            "0001193125-26-323660"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "msft-cloud-quarters-fy2026": {
+      "why": "it compares periods or companies",
+      "plan": {
+        "steps": [
+          {
+            "question": "Microsoft Cloud revenue for the three months ended March 31, 2026",
+            "ticker": "MSFT",
+            "fiscal_year": 2026,
+            "fiscal_period": "Q3"
+          },
+          {
+            "question": "Microsoft Cloud revenue for the three months ended September 30, 2025",
+            "ticker": "MSFT",
+            "fiscal_year": 2026,
+            "fiscal_period": "Q1"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "difference",
+            "inputs": [
+              1,
+              2
+            ],
+            "label": "Microsoft Cloud revenue difference Q3 FY2026 vs Q1 FY2026"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "Microsoft Cloud revenue for the three months ended March 31, 2026",
+          "filter": [
+            "0001193125-26-191507"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Microsoft Cloud revenue for the three months ended September 30, 2025",
+          "filter": [
+            "0001193125-25-256321"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "msft-q4-revenue-fy2026": {
+      "why": "a fourth quarter: the year less the first nine months",
+      "plan": {
+        "steps": [
+          {
+            "question": "total revenue for the fiscal year ended June 30, 2026",
+            "ticker": "MSFT",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "total revenue for the nine months ended June 30, 2026",
+            "ticker": "MSFT",
+            "fiscal_year": 2026,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "q4",
+            "inputs": [
+              1,
+              2
+            ],
+            "label": "Microsoft Q4 fiscal 2026 revenue"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "total revenue for the fiscal year ended June 30, 2026",
+          "filter": [
+            "0001193125-26-323660"
+          ],
+          "found": 20
+        },
+        {
+          "question": "total revenue for the nine months ended June 30, 2026",
+          "filter": [
+            "0001193125-26-191507"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "msft-intelligent-cloud-summary-fy2026": {
+      "why": "a summary, split into its parts",
+      "plan": {
+        "steps": [
+          {
+            "question": "Intelligent Cloud revenue for the fiscal year ended June 30, 2026",
+            "ticker": "MSFT",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": []
+      },
+      "steps": [
+        {
+          "question": "Intelligent Cloud revenue for the fiscal year ended June 30, 2026",
+          "filter": [
+            "0001193125-26-323660"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "jpm-revenue-followup-fy2024": {
+      "why": "it compares periods or companies",
+      "plan": {
+        "steps": [
+          {
+            "question": "total net revenue for the fiscal year ended December 31, 2023",
+            "ticker": "JPM",
+            "fiscal_year": 2023,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "total net revenue for the fiscal year ended December 31, 2024",
+            "ticker": "JPM",
+            "fiscal_year": 2024,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": []
+      },
+      "steps": [
+        {
+          "question": "total net revenue for the fiscal year ended December 31, 2023",
+          "filter": [
+            "0000019617-24-000225"
+          ],
+          "found": 20
+        },
+        {
+          "question": "total net revenue for the fiscal year ended December 31, 2024",
+          "filter": [
+            "0000019617-25-000270"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "jpm-results-summary-fy2025": {
+      "why": "a summary, split into its parts",
+      "plan": {
+        "steps": [
+          {
+            "question": "Management's Discussion and Analysis of JPMorgan Chase's results for the year ended December 31, 2025",
+            "ticker": "JPM",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": []
+      },
+      "steps": [
+        {
+          "question": "Management's Discussion and Analysis of JPMorgan Chase's results for the year ended December 31, 2025",
+          "filter": [
+            "0001628280-26-008131"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "jpm-net-income-change-fy2025": {
+      "why": "it compares periods or companies",
+      "plan": {
+        "steps": [
+          {
+            "question": "Net income attributable to JPMorgan Chase & Co. for the year ended December 31, 2024",
+            "ticker": "JPM",
+            "fiscal_year": 2024,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "Net income attributable to JPMorgan Chase & Co. for the year ended December 31, 2025",
+            "ticker": "JPM",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "difference",
+            "inputs": [
+              2,
+              1
+            ],
+            "label": "JPM net income change 2024-2025"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "Net income attributable to JPMorgan Chase & Co. for the year ended December 31, 2024",
+          "filter": [
+            "0000019617-25-000270"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Net income attributable to JPMorgan Chase & Co. for the year ended December 31, 2025",
+          "filter": [
+            "0001628280-26-008131"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "jpm-q4-net-income-fy2025": {
+      "why": "a fourth quarter: the year less the first nine months",
+      "plan": {
+        "steps": [
+          {
+            "question": "Net income attributable to JPMorgan Chase & Co. for the year ended December 31, 2025",
+            "ticker": "JPM",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "Net income attributable to JPMorgan Chase & Co. for the nine months ended September 30, 2025",
+            "ticker": "JPM",
+            "fiscal_year": 2025,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "q4",
+            "inputs": [
+              1,
+              2
+            ],
+            "label": "JPMorgan Chase Q4 2025 net income"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "Net income attributable to JPMorgan Chase & Co. for the year ended December 31, 2025",
+          "filter": [
+            "0001628280-26-008131"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Net income attributable to JPMorgan Chase & Co. for the nine months ended September 30, 2025",
+          "filter": [
+            "0001628280-25-048859"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "jnj-stelara-decline-fy2025": {
+      "why": "it compares periods or companies",
+      "plan": {
+        "steps": [
+          {
+            "question": "STELARA net sales for the fiscal year ended December 31, 2024",
+            "ticker": "JNJ",
+            "fiscal_year": 2024,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "STELARA net sales for the fiscal year ended December 31, 2025",
+            "ticker": "JNJ",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "difference",
+            "inputs": [
+              2,
+              1
+            ],
+            "label": "STELARA sales decline FY2024 to FY2025"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "STELARA net sales for the fiscal year ended December 31, 2024",
+          "filter": [
+            "0000200406-25-000038"
+          ],
+          "found": 20
+        },
+        {
+          "question": "STELARA net sales for the fiscal year ended December 31, 2025",
+          "filter": [
+            "0000200406-26-000016"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "jnj-q4-sales-fy2025": {
+      "why": "a fourth quarter: the year less the first nine months",
+      "plan": {
+        "steps": [
+          {
+            "question": "total net sales for the fiscal year ended December 31, 2025",
+            "ticker": "JNJ",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "total net sales for the nine months ended September 30, 2025",
+            "ticker": "JNJ",
+            "fiscal_year": 2025,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "q4",
+            "inputs": [
+              1,
+              2
+            ],
+            "label": "Johnson & Johnson Q4 fiscal 2025 sales"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "total net sales for the fiscal year ended December 31, 2025",
+          "filter": [
+            "0000200406-26-000016"
+          ],
+          "found": 20
+        },
+        {
+          "question": "total net sales for the nine months ended September 30, 2025",
+          "filter": [
+            "0000200406-25-000209"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "jnj-q3-sales-yoy-2025": {
+      "why": "it compares periods or companies",
+      "plan": {
+        "steps": [
+          {
+            "question": "Net sales for the three months ended September 30, 2024",
+            "ticker": "JNJ",
+            "fiscal_year": 2024,
+            "fiscal_period": "Q3"
+          },
+          {
+            "question": "Net sales for the three months ended September 30, 2025",
+            "ticker": "JNJ",
+            "fiscal_year": 2025,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "difference",
+            "inputs": [
+              2,
+              1
+            ],
+            "label": "Johnson & Johnson Q3 FY2025 net sales difference vs Q3 FY2024"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "Net sales for the three months ended September 30, 2024",
+          "filter": [
+            "0000200406-24-000096"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Net sales for the three months ended September 30, 2025",
+          "filter": [
+            "0000200406-25-000209"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "jnj-segments-summary-fy2025": {
+      "why": "a summary, split into its parts",
+      "plan": {
+        "steps": [
+          {
+            "question": "Net sales for the Pharmaceuticals segment for fiscal 2025",
+            "ticker": "JNJ",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "Operating earnings for the Pharmaceuticals segment for fiscal 2025",
+            "ticker": "JNJ",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "Net sales for the Medical Devices segment for fiscal 2025",
+            "ticker": "JNJ",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "Operating earnings for the Medical Devices segment for fiscal 2025",
+            "ticker": "JNJ",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": []
+      },
+      "steps": [
+        {
+          "question": "Net sales for the Pharmaceuticals segment for fiscal 2025",
+          "filter": [
+            "0000200406-26-000016"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Operating earnings for the Pharmaceuticals segment for fiscal 2025",
+          "filter": [
+            "0000200406-26-000016"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Net sales for the Medical Devices segment for fiscal 2025",
+          "filter": [
+            "0000200406-26-000016"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Operating earnings for the Medical Devices segment for fiscal 2025",
+          "filter": [
+            "0000200406-26-000016"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "wmt-revenue-growth-fy2026": {
+      "why": "it compares periods or companies",
+      "plan": {
+        "steps": [
+          {
+            "question": "Total revenue for the fiscal year ended January 31, 2025",
+            "ticker": "WMT",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "Total revenue for the fiscal year ended January 31, 2026",
+            "ticker": "WMT",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "difference",
+            "inputs": [
+              2,
+              1
+            ],
+            "label": "Walmart FY 2026 total revenue growth"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "Total revenue for the fiscal year ended January 31, 2025",
+          "filter": [
+            "0000104169-25-000021"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Total revenue for the fiscal year ended January 31, 2026",
+          "filter": [
+            "0000104169-26-000055"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "wmt-segments-summary-fy2026": {
+      "why": "a summary, split into its parts",
+      "plan": {
+        "steps": [
+          {
+            "question": "percentage increase in net sales for the Walmart U.S. segment for fiscal 2026",
+            "ticker": "WMT",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "percentage increase in net sales for the Walmart International segment for fiscal 2026",
+            "ticker": "WMT",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "percentage increase in net sales for the Sam's Club segment for fiscal 2026",
+            "ticker": "WMT",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": []
+      },
+      "steps": [
+        {
+          "question": "percentage increase in net sales for the Walmart U.S. segment for fiscal 2026",
+          "filter": [
+            "0000104169-26-000055"
+          ],
+          "found": 20
+        },
+        {
+          "question": "percentage increase in net sales for the Walmart International segment for fiscal 2026",
+          "filter": [
+            "0000104169-26-000055"
+          ],
+          "found": 20
+        },
+        {
+          "question": "percentage increase in net sales for the Sam's Club segment for fiscal 2026",
+          "filter": [
+            "0000104169-26-000055"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "wmt-q4-revenue-fy2026": {
+      "why": "a fourth quarter: the year less the first nine months",
+      "plan": {
+        "steps": [
+          {
+            "question": "total revenues for fiscal year 2026 for Walmart",
+            "ticker": "WMT",
+            "fiscal_year": 2026,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "total revenues for the nine months ended October 31, 2025 for Walmart",
+            "ticker": "WMT",
+            "fiscal_year": 2026,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "q4",
+            "inputs": [
+              1,
+              2
+            ],
+            "label": "Walmart Q4 fiscal 2026 total revenues"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "total revenues for fiscal year 2026 for Walmart",
+          "filter": [
+            "0000104169-26-000055"
+          ],
+          "found": 20
+        },
+        {
+          "question": "total revenues for the nine months ended October 31, 2025 for Walmart",
+          "filter": [
+            "0000104169-25-000191"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "cvx-net-income-change-fy2025": {
+      "why": "it compares periods or companies",
+      "plan": {
+        "steps": [
+          {
+            "question": "net income attributable to Chevron Corporation for 2024",
+            "ticker": "CVX",
+            "fiscal_year": 2024,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "net income attributable to Chevron Corporation for 2025",
+            "ticker": "CVX",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "difference",
+            "inputs": [
+              2,
+              1
+            ],
+            "label": "Chevron net income fall from 2024 to 2025"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "net income attributable to Chevron Corporation for 2024",
+          "filter": [
+            "0000093410-25-000009"
+          ],
+          "found": 20
+        },
+        {
+          "question": "net income attributable to Chevron Corporation for 2025",
+          "filter": [
+            "0000093410-26-000078"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "cvx-q4-net-income-fy2025": {
+      "why": "a fourth quarter: the year less the first nine months",
+      "plan": {
+        "steps": [
+          {
+            "question": "net income attributable to Chevron Corporation for 2025",
+            "ticker": "CVX",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "net income attributable to Chevron Corporation for the nine months ended September 30, 2025",
+            "ticker": "CVX",
+            "fiscal_year": 2025,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "q4",
+            "inputs": [
+              1,
+              2
+            ],
+            "label": "Chevron Q4 2025 net income"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "net income attributable to Chevron Corporation for 2025",
+          "filter": [
+            "0000093410-26-000078"
+          ],
+          "found": 20
+        },
+        {
+          "question": "net income attributable to Chevron Corporation for the nine months ended September 30, 2025",
+          "filter": [
+            "0000093410-25-000108"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "cvx-year-summary-fy2025": {
+      "why": "a summary, split into its parts",
+      "plan": {
+        "steps": [
+          {
+            "question": "Chevron total production for 2025",
+            "ticker": "CVX",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "Chevron total proved reserves as of December 31, 2025",
+            "ticker": "CVX",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          },
+          {
+            "question": "Chevron net income attributable to Chevron Corporation for 2025",
+            "ticker": "CVX",
+            "fiscal_year": 2025,
+            "fiscal_period": "FY"
+          }
+        ],
+        "calculations": []
+      },
+      "steps": [
+        {
+          "question": "Chevron total production for 2025",
+          "filter": [
+            "0000093410-26-000078"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Chevron total proved reserves as of December 31, 2025",
+          "filter": [
+            "0000093410-26-000078"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Chevron net income attributable to Chevron Corporation for 2025",
+          "filter": [
+            "0000093410-26-000078"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "wmt-grocery-q3-2026": {
+      "why": "it compares periods or companies",
+      "plan": {
+        "steps": [
+          {
+            "question": "U.S. grocery sales for the three months ended August 31, 2026",
+            "ticker": "WMT",
+            "fiscal_year": 2026,
+            "fiscal_period": "Q3"
+          },
+          {
+            "question": "U.S. grocery sales for the three months ended August 31, 2025",
+            "ticker": "WMT",
+            "fiscal_year": 2025,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": [
+          {
+            "operation": "difference",
+            "inputs": [
+              1,
+              2
+            ],
+            "label": "Walmart Q3 FY2026 U.S. grocery sales difference"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "question": "U.S. grocery sales for the three months ended August 31, 2026",
+          "filter": [
+            "0000104169-25-000191"
+          ],
+          "found": 20
+        },
+        {
+          "question": "U.S. grocery sales for the three months ended August 31, 2025",
+          "filter": [
+            "0000104169-24-000178"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "jpm-q3-summary-2025": {
+      "why": "a summary, split into its parts",
+      "plan": {
+        "steps": [
+          {
+            "question": "Net income attributable to JPMorgan Chase & Co. for the quarter ended September 30, 2025",
+            "ticker": "JPM",
+            "fiscal_year": 2025,
+            "fiscal_period": "Q3"
+          },
+          {
+            "question": "Total net revenue for the quarter ended September 30, 2025",
+            "ticker": "JPM",
+            "fiscal_year": 2025,
+            "fiscal_period": "Q3"
+          },
+          {
+            "question": "Diluted earnings per share for the quarter ended September 30, 2025",
+            "ticker": "JPM",
+            "fiscal_year": 2025,
+            "fiscal_period": "Q3"
+          },
+          {
+            "question": "Net interest income for the quarter ended September 30, 2025",
+            "ticker": "JPM",
+            "fiscal_year": 2025,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": []
+      },
+      "steps": [
+        {
+          "question": "Net income attributable to JPMorgan Chase & Co. for the quarter ended September 30, 2025",
+          "filter": [
+            "0001628280-25-048859"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Total net revenue for the quarter ended September 30, 2025",
+          "filter": [
+            "0001628280-25-048859"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Diluted earnings per share for the quarter ended September 30, 2025",
+          "filter": [
+            "0001628280-25-048859"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Net interest income for the quarter ended September 30, 2025",
+          "filter": [
+            "0001628280-25-048859"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "aapl-q3-summary-2026": {
+      "why": "a summary, split into its parts",
+      "plan": {
+        "steps": [
+          {
+            "question": "Net sales by product category for the three months ended June 27, 2026",
+            "ticker": "AAPL",
+            "fiscal_year": 2026,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": []
+      },
+      "steps": [
+        {
+          "question": "Net sales by product category for the three months ended June 27, 2026",
+          "filter": [
+            "0000320193-26-000020"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "jnj-q3-segments-summary-2025": {
+      "why": "a summary, split into its parts",
+      "plan": {
+        "steps": [
+          {
+            "question": "Net sales for the Pharmaceuticals segment for the three months ended September 30, 2025",
+            "ticker": "JNJ",
+            "fiscal_year": 2025,
+            "fiscal_period": "Q3"
+          },
+          {
+            "question": "Net sales for the Medical Devices segment for the three months ended September 30, 2025",
+            "ticker": "JNJ",
+            "fiscal_year": 2025,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": []
+      },
+      "steps": [
+        {
+          "question": "Net sales for the Pharmaceuticals segment for the three months ended September 30, 2025",
+          "filter": [
+            "0000200406-25-000209"
+          ],
+          "found": 20
+        },
+        {
+          "question": "Net sales for the Medical Devices segment for the three months ended September 30, 2025",
+          "filter": [
+            "0000200406-25-000209"
+          ],
+          "found": 20
+        }
+      ]
+    },
+    "wmt-q3-summary-2026": {
+      "why": "a summary, split into its parts",
+      "plan": {
+        "steps": [
+          {
+            "question": "What was the percentage increase in comparable sales for the third quarter of fiscal 2026 compared to the third quarter of fiscal 2025, as reported in Walmart's Form 10‑Q for Q3 fiscal 2026?",
+            "ticker": "WMT",
+            "fiscal_year": 2026,
+            "fiscal_period": "Q3"
+          }
+        ],
+        "calculations": []
+      },
+      "steps": [
+        {
+          "question": "What was the percentage increase in comparable sales for the third quarter of fiscal 2026 compared to the third quarter of fiscal 2025, as reported in Walmart's Form 10‑Q for Q3 fiscal 2026?",
+          "filter": [
+            "0000104169-25-000191"
+          ],
+          "found": 20
+        }
+      ]
+    }
+  }
+}

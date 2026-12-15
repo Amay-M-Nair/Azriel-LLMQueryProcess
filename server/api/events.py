@@ -3,7 +3,7 @@
 One JSON object per line, in this order:
 
     {"type": "stage",   "text": "Working out what you are asking"}     while it works, live
-    {"type": "route",   "intent": ..., "route": ..., "searched_for": ..., "rewritten": ..., "facets": ...}
+    {"type": "route",   "intent": ..., "route": ..., "searched_for": ..., "rewritten": ..., "facets": ..., "split": ...}
     {"type": "sources", "items": [{"n": 1, "filing": "AAPL 10-K FY2026", ...}, ...]}   when retrieval ran
     {"type": "token",   "text": "..."}                                   the answer's text, a claim at a time
     {"type": "answer",  "answer": {"claims": [...], "declined": ..., "decline_reason": ...}}
@@ -98,6 +98,11 @@ def ask_events(question: str, history: list[dict], filters: Filters | None, serv
         "rewritten": bool(trace.rewrite and trace.rewrite.query != trace.query.cleaned),
         # What the question asks about (NEO, after 3.3), or null when not read.
         "facets": trace.facets.result.model_dump() if trace.facets and trace.facets.result else None,
+        # The split route (6.1): its sub-questions and what the calculator worked out, or null.
+        "split": ({"steps": [s.sub.question for s in trace.split.steps],
+                   "worked": [w.line or f"{w.calculation.label}: not worked out ({w.missing})"
+                              for w in trace.split.worked]}
+                  if trace.split and trace.split.plan else None),
     })
     if trace.retrieved:
         yield line({"type": "sources", "items": [source(n, chunk, score)
@@ -135,5 +140,7 @@ def source(n: int, chunk, score: float) -> dict:
         "fiscal_year": chunk.fiscal_year, "fiscal_period": chunk.fiscal_period,
         "accession": chunk.accession, "chunk_id": chunk.chunk_id,
         "start_char": chunk.start_char, "end_char": chunk.end_char,
+        # 9.2: the UI shows a table chunk as a table, and the section it came from (4.1, 4.2).
+        "section": chunk.section or None, "kind": chunk.kind,
         "score": round(float(score), 4), "text": chunk.text,
     }

@@ -23,6 +23,18 @@ def _without_hyde(request, monkeypatch):
         monkeypatch.setattr(config, "HYDE", False)
 
 
+@pytest.fixture(autouse=True)
+def _without_split(request, monkeypatch):
+    """The split route (6.1) is on in the build and adds the planner's and the
+    figure reader's calls to a fourth-quarter, comparison or summary question.
+    Tests of the other stages queue their fake replies without them, so it is
+    off unless a test is marked `decompose_on` (those test the route itself)."""
+    if "decompose_on" not in request.keywords:
+        from utils import config
+
+        monkeypatch.setattr(config, "DECOMPOSE", False)
+
+
 @pytest.fixture(scope="session")
 def neon_admin():
     """One connection for creating and dropping schemas, shared: each new

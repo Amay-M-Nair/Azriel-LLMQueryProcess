@@ -75,7 +75,8 @@ def test_a_field_named_like_a_keyword_survives_the_cleanup():
 
 def test_schema_names():
     assert [r.schema_name() for r in schemas.REPLIES] == ["intent_result", "rewrite_result", "query_facets", "search_queries",
-                                                       "hypothetical_passage", "answer"]
+                                                       "hypothetical_passage", "answer", "decomposition",
+                                                       "step_figures"]
 
 
 # --- IntentResult ---------------------------------------------------------------

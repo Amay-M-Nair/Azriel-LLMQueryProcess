@@ -63,8 +63,8 @@ pydantic==2.14.4         # the golden-set schema (evaluation/golden.py); fastapi
 # ragas imports langchain-community, which the pipeline itself avoids: it is
 # only ever loaded by the evaluation.
 ragas==0.4.4
-instructor==1.17.0
-openai==3.3.0
+instructor==1.18.0
+openai==3.69.1
 
 # --- Database (Phase 2) ----------------------------------------------------
 # Neon Postgres + pgvector (server/db/). The binary extra ships libpq, so no

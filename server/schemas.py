@@ -287,8 +287,103 @@ class Answer(Reply):
         return [part if i == 0 else " " + part for i, part in enumerate(parts)]
 
 
+#: The filing a sub-question is searched in (6.1). No filing reports Q4 alone.
+FilingPeriod = Literal["FY", "Q1", "Q2", "Q3"]
+
+#: What the calculator can work out (`backend.calculator.OPERATIONS`).
+Operation = Literal["q4", "difference", "growth", "share"]
+
+
+class SubQuestion(Reply):
+    """One step of a split question (ROADMAP 6.1): searched in one filing only."""
+
+    question: str = Field(description="A search question that stands alone: the company, the period and the "
+                                      "one figure or topic, in the filing's own words.")
+    ticker: Ticker | None = Field(description="The company's ticker, or null.")
+    fiscal_year: int | None = Field(description="The fiscal year of the filing to search, or null.")
+    fiscal_period: FilingPeriod | None = Field(
+        description="The filing to search: FY for the 10-K, Q1-Q3 for a 10-Q, or null.")
+
+    @field_validator("question")
+    @classmethod
+    def one_line(cls, value: str) -> str:
+        if not value:
+            raise ValueError("a sub-question is empty")
+        if "\n" in value or len(value) > MAX_REWRITE_CHARS:
+            raise ValueError(f"a sub-question is one line of at most {MAX_REWRITE_CHARS} characters")
+        return value
+
+
+class Calculation(Reply):
+    """A figure the calculator works out from two steps' figures (6.1)."""
+
+    operation: Operation = Field(description="q4: full year less nine months; difference: later less earlier; "
+                                             "growth: the change as a % of the earlier; share: first as a % "
+                                             "of second.")
+    inputs: list[int] = Field(description="The two step numbers it uses, in order: [full year, nine months] "
+                                          "for q4, [later, earlier] for difference and growth, [part, whole] "
+                                          "for share.")
+    label: str = Field(description="What the result is, in a few words (\"Apple Q4 fiscal 2026 net sales\").")
+
+    @field_validator("inputs")
+    @classmethod
+    def two_steps(cls, value: list[int]) -> list[int]:
+        if len(value) != 2 or value[0] == value[1]:
+            raise ValueError("a calculation uses two different steps")
+        return value
+
+
+class Decomposition(Reply):
+    """A question split into sub-questions, each in its own filing, and what to work out (ROADMAP 6.1)."""
+
+    steps: list[SubQuestion] = Field(description="The sub-questions, in order. Step numbers start at 1.")
+    calculations: list[Calculation] = Field(description="What to work out from the steps' figures. "
+                                                        "Empty when nothing needs working out.")
+
+    @model_validator(mode="after")
+    def within_limits(self) -> "Decomposition":
+        if not self.steps:
+            raise ValueError("give at least one sub-question")
+        if len(self.steps) > config.DECOMPOSE_MAX_STEPS:
+            raise ValueError(f"give at most {config.DECOMPOSE_MAX_STEPS} sub-questions, not {len(self.steps)}")
+        if len(self.calculations) > config.DECOMPOSE_MAX_STEPS:
+            raise ValueError(f"give at most {config.DECOMPOSE_MAX_STEPS} calculations")
+        for calc in self.calculations:
+            if any(not 1 <= n <= len(self.steps) for n in calc.inputs):
+                raise ValueError(f"calculation inputs are step numbers, 1 to {len(self.steps)}")
+        return self
+
+
+#: How a filing prints a figure's size, and what it counts.
+Scale = Literal["units", "thousands", "millions", "billions"]
+Unit = Literal["USD", "shares", "percent", "other"]
+
+
+class StepFigure(Reply):
+    """The figure one step asked for, as an excerpt prints it, or null when no excerpt gives it."""
+
+    step: int = Field(description="The step number.")
+    value: float | None = Field(description="The figure as printed, a minus sign for a figure in parentheses; "
+                                            "null when no excerpt gives it.")
+    unit: Unit | None = Field(description="What it counts, or null.")
+    scale: Scale | None = Field(description="How the excerpt scales it (\"in millions\" is millions), or null.")
+    citations: list[int] = Field(description="The excerpt numbers that print it. Empty when null.")
+
+    @model_validator(mode="after")
+    def complete(self) -> "StepFigure":
+        if self.value is not None and (self.unit is None or self.scale is None or not self.citations):
+            raise ValueError("a figure needs its unit, its scale and the excerpt that prints it")
+        return self
+
+
+class StepFigures(Reply):
+    """The figures the calculation needs, read from the excerpts (6.1)."""
+
+    figures: list[StepFigure] = Field(description="One entry per step asked for.")
+
+
 REPLIES: tuple[type[Reply], ...] = (IntentResult, RewriteResult, QueryFacets, SearchQueries, HypotheticalPassage,
-                                      Answer)
+                                      Answer, Decomposition, StepFigures)
 
 
 def _strict(schema: dict[str, Any]) -> dict[str, Any]:

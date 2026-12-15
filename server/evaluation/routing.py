@@ -17,8 +17,9 @@ is not a Results row.
 `--labelled` routes the route-labelled set instead (`route_labels.jsonl`, NEO
 R7): 30 questions apart from the golden set, each with the route it should
 take (retrieval, decompose, direct, calculate, clarify), so 6.3's confusion
-matrix has more than one column. Until 6.1 adds a decompose route, a question
-labelled decompose is expected to go to retrieval, the route it takes today.
+matrix has more than one column. A question the classifier sends to retrieval
+then has its facets read (one gpt-oss-20b call), and the split route's rule
+(`backend.decompose.wanted`, 6.1) decides whether it is split, as in the pipeline.
 Writes evaluation/results/route_labels_check.json.
 """
 
@@ -30,7 +31,7 @@ import sys
 import time
 from collections import Counter
 
-from backend import router
+from backend import decompose, facets, router
 from backend.intent_classifier import classify
 from backend.llm import get_provider
 from evaluation import answers, golden
@@ -45,13 +46,22 @@ ROUTES = ("retrieval", "decompose", "direct", "calculate", "clarify")
 EARLIER = {"baseline": "baa8cc655e3d", "2.6 run": "ae0c0d017245"}   # answer sets to compare with
 
 
-def route_of(case, sources, provider) -> dict:
+def route_of(case, sources, provider, split: bool = False) -> dict:
+    """The route the classifier picks; with `split`, a retrieval question's facets
+    are read and the split route's rule applied, as the pipeline does (6.1)."""
     usage = []
     metered = provider.metered(usage.append)
     intent = classify(case.question, has_index=True, sources=sources, provider=metered,
                       history=answers.history_of(case))
-    return {"route": router.route(intent, has_index=True).name, "intent": intent.name,
-            "method": intent.method, "reason": intent.reason,
+    chosen = router.route(intent, has_index=True)
+    reason = intent.reason
+    if split and config.DECOMPOSE and chosen.name == router.RETRIEVAL:
+        read = facets.extract(case.question, provider=metered)
+        why = decompose.wanted(intent, read.result)
+        if why:
+            chosen, reason = router.split(chosen, why), why
+    return {"route": chosen.name, "intent": intent.name,
+            "method": intent.method, "reason": reason,
             "tokens": sum((u.get("prompt_tokens") or 0) - (u.get("cached_tokens") or 0)
                           + (u.get("completion_tokens") or 0) for u in usage)}
 
@@ -100,7 +110,7 @@ def run_labelled(sources, provider, passes: int) -> int:
                 routed[row["id"]] = {"route": router.CLARIFY, "intent": None, "method": "empty",
                                      "reason": "empty question", "tokens": 0}
             else:
-                routed[row["id"]] = route_of(_Asked(query.cleaned), sources, provider)
+                routed[row["id"]] = route_of(_Asked(query.cleaned), sources, provider, split=True)
         runs.append(routed)
     first = runs[0]
     gold = [row["route"] for row in rows]
@@ -124,7 +134,7 @@ def run_labelled(sources, provider, passes: int) -> int:
     }
     LABELLED_OUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"right route today: {report['correct_today']} of {len(rows)}")
-    print("gold (rows) x routed (columns), decompose expected as retrieval until 6.1:")
+    print("gold (rows) x routed (columns):")
     print("  " + " ".join(f"{n:>9}" for n in ROUTES))
     for g in ROUTES:
         print(f"  {g:9} " + " ".join(f"{report['confusion_today'][g][p]:>9}" for p in ROUTES))

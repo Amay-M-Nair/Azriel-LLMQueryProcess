@@ -85,11 +85,18 @@ def passage(chunk) -> str:
     return header(chunk.ticker, chunk.form, chunk.fiscal_year, chunk.fiscal_period, chunk.section, chunk.text)
 
 
-def rerank(question: str, hits: list[tuple], k: int, name: str | None = None) -> list[tuple]:
+def rerank(question: str, hits: list[tuple], k: int, name: str | None = None,
+           with_scores: bool = False) -> list[tuple]:
     """`hits` ((chunk, cosine) pairs, best first) re-ordered by the cross-encoder, cut to `k`.
-    A stable sort, so equal scores keep the search's order."""
-    if len(hits) <= 1:
+    A stable sort, so equal scores keep the search's order. `with_scores` gives
+    each chunk the cross-encoder's score in place of its cosine, for merging
+    lists reranked against different questions (the split route, 6.1)."""
+    if len(hits) <= 1 and not with_scores:
         return hits[:k]
+    if not hits:
+        return []
     logits = scores(question, [passage(chunk) for chunk, _ in hits], name)
     order = np.argsort(-logits, kind="stable")
+    if with_scores:
+        return [(hits[i][0], float(logits[i])) for i in order[:k]]
     return [hits[i] for i in order[:k]]

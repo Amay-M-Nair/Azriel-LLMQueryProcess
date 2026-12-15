@@ -73,10 +73,19 @@ def _located(ranges: list[metrics.Range | None]) -> list[metrics.Range]:
 
 def deep_contexts(store, record: dict, k: int = DEEP_K) -> list[dict]:
     """The top `k` (10 unless asked) for the same query and the same filter (4.3),
-    or nothing when the pipeline did not retrieve."""
-    if record["route"] != "retrieval" or not record["contexts"]:
+    or the same split searches (6.1), or nothing when the pipeline did not retrieve."""
+    if record["route"] not in ("retrieval", "decompose") or not record["contexts"]:
         return []
     from db.store import Filters
+
+    if record["route"] == "decompose":
+        # The split route's own searches, each step in its filing, interleaved (6.1).
+        from backend import decompose
+
+        steps = [(s["question"], Filters(accessions=tuple(s["filter"])) if s["filter"] else None)
+                 for s in record["split"]["steps"]]
+        return [{"accession": c.accession, "start_char": c.start_char, "end_char": c.end_char}
+                for c, _score in decompose.search(store, steps, k)[1]]
 
     narrowed = Filters(accessions=tuple(record["filter"])) if record.get("filter") else None
     # The same expansion the answer was searched with (5.2, 5.3), or the scores would be another search's.

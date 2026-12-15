@@ -1,0 +1,373 @@
+"""The split route (ROADMAP 6.1): sub-questions, each in its own filing, and the calculator.
+
+The row is `evaluation/results/split_route.json`:
+`python -m evaluation.evaluate --name "Split route (6.1)" --out split_route --answer-host bedrock ...`.
+"""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+from pydantic import ValidationError
+
+from backend import calculator, decompose, router
+from backend.filters import FacetFilter
+from backend.intent_classifier import DOCUMENT_QUERY, SUMMARIZATION, Intent
+from backend.providers.base import Provider
+from backend.query_processor import answer_now, process
+from db.store import Filters
+from ingestion.chunker import Chunk
+from schemas import AskedPeriod, Decomposition, QueryFacets, StepFigure, StepFigures
+from utils import config
+
+pytestmark = pytest.mark.roadmap("6.1")
+RESULTS = config.PROJECT_ROOT / "evaluation" / "results"
+
+
+# --- The calculator ------------------------------------------------------------------------
+
+def test_q4_is_the_year_less_nine_months_in_the_first_figures_scale():
+    assert calculator.work_out("q4", (478834, "USD", "millions"), (364357, "USD", "millions")) == \
+        (114477, "USD", "millions")
+    # Chevron, 5.5's critical case: worked out here, never by the model.
+    assert calculator.work_out("q4", (12299, "USD", "millions"), (9529, "USD", "millions"))[0] == 2770
+    value, unit, scale = calculator.work_out("q4", (94.193, "USD", "billions"), (69629, "USD", "millions"))
+    assert (round(value, 3), unit, scale) == (24.564, "USD", "billions")
+
+
+def test_difference_growth_and_share():
+    assert calculator.work_out("difference", (713163, "USD", "millions"), (680985, "USD", "millions"))[0] == 32178
+    growth, unit, _ = calculator.work_out("growth", (713163, "USD", "millions"), (680985, "USD", "millions"))
+    assert unit == "percent" and round(growth, 1) == 4.7
+    fall, _, _ = calculator.work_out("growth", (6078, "USD", "millions"), (10361, "USD", "millions"))
+    assert round(fall, 1) == -41.3
+    share, _, _ = calculator.work_out("share", (45, "USD", "millions"), (0.2, "USD", "billions"))
+    assert share == pytest.approx(22.5)
+
+
+def test_what_the_calculator_will_not_work_out():
+    with pytest.raises(calculator.CannotWorkOut, match="different units"):
+        calculator.work_out("q4", (79.6, "shares", "millions"), (25.8, "USD", "billions"))
+    with pytest.raises(calculator.CannotWorkOut, match="division by zero"):
+        calculator.work_out("growth", (5, "USD", "millions"), (0, "USD", "millions"))
+    with pytest.raises(calculator.CannotWorkOut, match="unknown operation"):
+        calculator.work_out("average", (5, "USD", "units"), (3, "USD", "units"))
+
+
+def test_results_are_written_as_a_reader_would():
+    assert calculator.written(114477, "USD", "millions") == "114,477 million USD"
+    assert calculator.written(4.7254, "percent", "units") == "4.7%"
+    assert calculator.written(-1.5, "USD", "billions") == "-1.5 billion USD"
+
+
+# --- The schemas ---------------------------------------------------------------------------
+
+def step(question="q", ticker="AAPL", year=2026, period="FY"):
+    return {"question": question, "ticker": ticker, "fiscal_year": year, "fiscal_period": period}
+
+
+def test_the_plan_keeps_to_the_step_limit_and_real_steps():
+    ok = Decomposition.parse(json.dumps({"steps": [step(), step(period="Q3")],
+                                         "calculations": [{"operation": "q4", "inputs": [1, 2], "label": "Q4"}]}))
+    assert len(ok.steps) == 2
+    too_many = {"steps": [step()] * (config.DECOMPOSE_MAX_STEPS + 1), "calculations": []}
+    with pytest.raises(ValidationError, match="at most"):
+        Decomposition.parse(json.dumps(too_many))
+    with pytest.raises(ValidationError, match="step numbers"):
+        Decomposition.parse(json.dumps({"steps": [step()], "calculations": [
+            {"operation": "growth", "inputs": [1, 3], "label": "x"}]}))
+    with pytest.raises(ValidationError, match="two different steps"):
+        Decomposition.parse(json.dumps({"steps": [step(), step()], "calculations": [
+            {"operation": "growth", "inputs": [1, 1], "label": "x"}]}))
+    with pytest.raises(ValidationError):
+        Decomposition.parse(json.dumps({"steps": [step(period="Q4")], "calculations": []})), "no filing is Q4"
+
+
+def test_a_figure_names_its_unit_scale_and_excerpt():
+    assert StepFigure.parse(json.dumps({"step": 1, "value": None, "unit": None, "scale": None, "citations": []}))
+    with pytest.raises(ValidationError, match="unit, its scale"):
+        StepFigure.parse(json.dumps({"step": 1, "value": 5.0, "unit": "USD", "scale": "millions", "citations": []}))
+
+
+# --- Which questions are split -------------------------------------------------------------
+
+def facets(*periods):
+    return QueryFacets(periods=[AskedPeriod(ticker=t, fiscal_year=y, fiscal_period=p) for t, y, p in periods],
+                       metric=None)
+
+
+def intent(name=DOCUMENT_QUERY):
+    return Intent(name, True, "rule", "test")
+
+
+def test_q4_comparisons_and_summaries_are_split_and_nothing_else():
+    assert "fourth quarter" in decompose.wanted(intent(), facets(("AAPL", 2026, "Q4")))
+    assert "compares" in decompose.wanted(intent(), facets(("JPM", 2024, "FY"), ("JPM", 2025, "FY")))
+    assert "compares" in decompose.wanted(intent(), facets(("MSFT", 2026, "Q1"), ("MSFT", 2026, "Q3")))
+    assert decompose.wanted(intent(), facets(("AAPL", 2026, "FY"))) is None
+    assert decompose.wanted(intent(), facets(("AAPL", None, None), ("MSFT", None, None))) is None, \
+        "two companies with no period is one search, as before"
+    assert decompose.wanted(intent(), None) is None
+    assert "summary" in decompose.wanted(intent(SUMMARIZATION), facets(("CVX", 2025, "FY")))
+
+
+def test_summaries_stay_whole_when_switched_off(monkeypatch):
+    monkeypatch.setattr(config, "DECOMPOSE_SUMMARIES", False)
+    assert decompose.wanted(intent(SUMMARIZATION), facets(("CVX", 2025, "FY"))) is None
+
+
+# --- Searching each step in its own filing ---------------------------------------------------
+
+FILINGS = [("a-fy26", "AAPL", "10-K", 2026, "FY"), ("a-q3-26", "AAPL", "10-Q", 2026, "Q3"),
+           ("a-q1-26", "AAPL", "10-Q", 2026, "Q1"), ("m-fy26", "MSFT", "10-K", 2026, "FY")]
+
+
+def chunk(accession: str, n: int, text: str = "") -> Chunk:
+    return Chunk(text=text or f"{accession} passage {n}", source=f"{accession}", page=1,
+                 chunk_id=f"{accession}-{n}", accession=accession)
+
+
+class FilingStore:
+    """Three passages per filing; a search returns the filings in its filter, and is recorded."""
+
+    narrowed = False
+
+    def __init__(self, texts: dict[str, str] | None = None):
+        texts = texts or {}
+        self.by_filing = {f[0]: [chunk(f[0], n, texts.get(f"{f[0]}-{n}", "")) for n in range(3)] for f in FILINGS}
+        self.asked: list[tuple[str, tuple | None]] = []
+
+    def __len__(self):
+        return 12
+
+    sources = ["AAPL", "MSFT"]
+    total_words = 100
+
+    def filings(self):
+        return FILINGS
+
+    def search(self, query_vector, k, query=None, min_similarity=None, filters=None):
+        self.asked.append((query, filters.accessions if filters else None))
+        wanted = filters.accessions if filters else list(self.by_filing)
+        return [(c, 0.9) for a in wanted for c in self.by_filing[a]][:k]
+
+
+@pytest.fixture
+def plain_search(monkeypatch):
+    """No embedding model and no reranker: the fake store decides what comes back."""
+    monkeypatch.setattr(config, "RERANKER", None)
+    monkeypatch.setattr("ingestion.embedder.embed", lambda batch: np.ones((len(batch), 3), dtype="float32"))
+
+
+def test_each_step_searches_only_its_own_filing(plain_search):
+    store = FilingStore()
+    plan = Decomposition.parse(json.dumps({"steps": [step("year"), step("nine months", period="Q3"),
+                                                     step("no period", ticker=None, year=None, period=None)],
+                                           "calculations": []}))
+    split = decompose.Split("test", plan=plan, reason=decompose.PLANNED)
+    fallback = FacetFilter(Filters(accessions=("a-fy26", "a-q3-26")), "the question's own")
+    merged = decompose.search_steps(split, store, fallback, k=6)
+    assert [s.accessions for s in split.steps] == [["a-fy26"], ["a-q3-26"], ["a-fy26", "a-q3-26"]]
+    assert store.asked[0] == ("year", ("a-fy26",)) and store.asked[1] == ("nine months", ("a-q3-26",))
+    # Interleaved: each step's best first, each chunk once.
+    assert [c.chunk_id for c, _ in merged] == ["a-fy26-0", "a-q3-26-0", "a-fy26-1", "a-q3-26-1",
+                                               "a-fy26-2", "a-q3-26-2"]
+
+
+def test_a_step_naming_a_filing_the_store_lacks_uses_the_questions_filter():
+    fallback = FacetFilter(None, "the question names no company or period")
+    sub = Decomposition.parse(json.dumps({"steps": [step(year=2019)], "calculations": []})).steps[0]
+    assert decompose.step_filter(sub, FilingStore(), fallback) is fallback
+
+
+def test_an_earlier_period_is_searched_in_the_newer_filing_that_prints_it():
+    plan = Decomposition.parse(json.dumps({"steps": [
+        step("2024", ticker="JPM", year=2024), step("2025", ticker="JPM", year=2025),
+        step("2022", ticker="JPM", year=2022),     # three years before 2025: the 2024 10-K prints it
+        step("Q3 2025", ticker="JNJ", year=2025, period="Q3")], "calculations": []}))
+    years = [s.fiscal_year for s in decompose.comparatives(plan.steps)]
+    assert years == [2025, 2025, 2024, 2025]
+    quarters = Decomposition.parse(json.dumps({"steps": [
+        step("Q3 2025", ticker="JNJ", year=2025, period="Q3"), step("Q3 2024", ticker="JNJ", year=2024, period="Q3"),
+        step("Q1 2025", ticker="JNJ", year=2025, period="Q1")], "calculations": []}))
+    assert [s.fiscal_year for s in decompose.comparatives(quarters.steps)] == [2025, 2025, 2025], \
+        "a quarter a year earlier is in the newer 10-Q; another quarter keeps its own"
+    assert [s.question for s in decompose.comparatives(quarters.steps)] == ["Q3 2025", "Q3 2024", "Q1 2025"]
+
+
+def test_merge_orders_every_steps_passages_by_the_rerankers_score():
+    a = [(chunk("x", 0), 5.0), (chunk("x", 1), 1.0)]
+    b = [(chunk("y", 0), 3.0), (chunk("x", 1), 4.0), (chunk("y", 1), -2.0)]
+    assert [(c.chunk_id, s) for c, s in decompose.merge([a, b], 3)] == [("x-0", 5.0), ("x-1", 4.0), ("y-0", 3.0)]
+
+
+def test_interleave_gives_each_list_an_equal_share():
+    a = [(chunk("x", n), 1.0) for n in range(5)]
+    b = [(chunk("y", n), 1.0) for n in range(2)]
+    assert [c.chunk_id for c, _ in decompose.interleave([a, b], 5)] == ["x-0", "y-0", "x-1", "y-1", "x-2"]
+    assert [c.chunk_id for c, _ in decompose.interleave([a, a], 3)] == ["x-0", "x-1", "x-2"], "each chunk once"
+
+
+# --- Working out from the figures read -------------------------------------------------------
+
+def q4_split(figures: list[dict]) -> decompose.Split:
+    plan = Decomposition.parse(json.dumps({"steps": [step("year"), step("nine months", period="Q3")],
+                                           "calculations": [{"operation": "q4", "inputs": [1, 2],
+                                                             "label": "Apple Q4 fiscal 2026 net sales"}]}))
+    split = decompose.Split("test", plan=plan, reason=decompose.PLANNED)
+    split.figures = StepFigures.parse(json.dumps({"figures": figures}))
+    return split
+
+
+def figure(n, value, citations, unit="USD", scale="millions"):
+    return {"step": n, "value": value, "unit": unit, "scale": scale, "citations": citations}
+
+
+def test_the_answer_is_given_the_result_and_the_excerpts_it_came_from():
+    split = q4_split([figure(1, 478834, [1]), figure(2, 364357, [4])])
+    decompose.work_out(split, sources=6)
+    assert split.worked[0].value == 114477
+    block = decompose.worked_block(split)
+    assert "Apple Q4 fiscal 2026 net sales = 478,834 - 364,357 = 114,477 million USD, from excerpts 1, 4" in block
+    assert "do not redo the arithmetic" in block
+    assert "- Read: nine months: 364,357 million USD, excerpts 4" in block, "the inputs, stated beside the result"
+
+
+def test_a_q4_from_the_wrong_column_is_not_worked_out():
+    split = q4_split([figure(1, 12299, [1]), figure(2, 3539, [4])])      # Chevron's third quarter, not nine months
+    decompose.work_out(split, sources=6)
+    assert split.worked[0].line is None and "wrong column" in split.worked[0].missing
+    split = q4_split([figure(1, 713.2, [1], scale="billions"), figure(2, 355702, [4])])  # Walmart's six months
+    decompose.work_out(split, sources=6)
+    assert "wrong column" in split.worked[0].missing
+    split = q4_split([figure(1, 12.299, [1], scale="billions"), figure(2, 9529, [4])])
+    decompose.work_out(split, sources=6)
+    assert split.worked[0].value == pytest.approx(2.77), "scales are reconciled before the check"
+    split = q4_split([figure(1, -500, [1]), figure(2, 300, [4])])
+    decompose.work_out(split, sources=6)
+    assert split.worked[0].value == -800, "a loss is not checked: its shares mean nothing"
+
+
+def test_a_change_is_worked_out_both_as_an_amount_and_as_a_rate():
+    plan = Decomposition.parse(json.dumps({"steps": [step("2026"), step("2025", year=2025)], "calculations": [
+        {"operation": "growth", "inputs": [1, 2], "label": "Services growth"}]}))
+    split = decompose.Split("test", plan=plan, reason=decompose.PLANNED)
+    split.figures = StepFigures.parse(json.dumps({"figures": [figure(1, 123301, [3]), figure(2, 109158, [4])]}))
+    decompose.work_out(split, sources=6)
+    assert [w.line for w in split.worked] == [
+        "Services growth = (123,301 - 109,158) / 109,158 = 13.0%",
+        "Services growth (in amount) = 123,301 - 109,158 = 14,143 million USD"]
+    both = Decomposition.parse(json.dumps({"steps": [step(), step(year=2025)], "calculations": [
+        {"operation": "growth", "inputs": [1, 2], "label": "a"}, {"operation": "difference", "inputs": [1, 2],
+                                                                  "label": "b"}]}))
+    assert len(decompose.calculations(both)) == 2, "nothing added when the plan has both"
+
+
+def test_a_figure_not_found_or_miscited_is_not_worked_out():
+    split = q4_split([figure(1, 478834, [1]), {"step": 2, "value": None, "unit": None, "scale": None,
+                                                "citations": []}])
+    decompose.work_out(split, sources=6)
+    assert split.worked[0].line is None and "step 2" in split.worked[0].missing
+    assert "not worked out (no excerpt gives the figure for step 2)" in decompose.worked_block(split)
+    split = q4_split([figure(1, 478834, [1]), figure(2, 364357, [9])])
+    decompose.work_out(split, sources=6)
+    assert split.worked[0].missing, "a citation past the excerpts given is no citation"
+    split = q4_split([figure(1, 79.6, [1], unit="shares"), figure(2, 25.8, [2], scale="billions")])
+    decompose.work_out(split, sources=6)
+    assert "different units" in split.worked[0].missing
+
+
+# --- The whole route -------------------------------------------------------------------------
+
+class Queue(Provider):
+    name = "fake"
+
+    def __init__(self, *replies):
+        self.replies, self.prompts = list(replies), []
+
+    def stream(self, system, prompt):
+        self.prompts.append((system, prompt))
+        yield self.replies.pop(0)
+
+    def check_ready(self):
+        return None
+
+
+QUESTION = "What were Apple's total net sales in the fourth quarter of fiscal 2026?"
+Q4_FACETS = json.dumps({"periods": [{"ticker": "AAPL", "fiscal_year": 2026, "fiscal_period": "Q4"}],
+                        "metric": "total net sales"})
+Q4_PLAN = json.dumps({"steps": [step("Apple total net sales fiscal 2026"),
+                                step("Apple total net sales nine months ended June 27, 2026", period="Q3")],
+                      "calculations": [{"operation": "q4", "inputs": [1, 2], "label": "Apple Q4 fiscal 2026 net sales"}]})
+Q4_FIGURES = json.dumps({"figures": [figure(1, 478834, [1]), figure(2, 364357, [2])]})
+Q4_ANSWER = json.dumps({"claims": [{"text": "Apple's net sales in Q4 fiscal 2026 were $114,477 million.",
+                                    "citations": [1, 2]}], "declined": False, "decline_reason": None})
+
+
+@pytest.mark.decompose_on
+def test_a_q4_question_is_split_searched_per_filing_and_worked_out(plain_search, monkeypatch):
+    monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
+    store = FilingStore({"a-fy26-0": "Total net sales 478,834", "a-q3-26-0": "Nine months total net sales 364,357"})
+    provider = Queue(Q4_FACETS, Q4_PLAN, Q4_FIGURES, Q4_ANSWER)
+    plan = process(QUESTION, store=store, provider=provider)
+    text = answer_now(plan)
+    trace = plan.trace
+    assert trace.route.name == router.DECOMPOSE and "fourth quarter" in trace.route.reason
+    assert [a for _q, a in store.asked] == [("a-fy26",), ("a-q3-26",)], "each step in its own filing"
+    assert [c.chunk_id for c, _ in trace.retrieved][:2] == ["a-fy26-0", "a-q3-26-0"]
+    answer_prompt = provider.prompts[-1][1]
+    assert "= 478,834 - 364,357 = 114,477 million USD, from excerpts 1, 2" in answer_prompt
+    assert answer_prompt.index("Worked out by the calculator") < answer_prompt.index("Question:")
+    assert "114,477" in text and trace.api_calls == 4, "facets, plan, figures, answer"
+    assert {"decompose", "retrieve", "figures", "answer"} <= set(trace.timings)
+    record = trace.split.record()
+    assert record["steps"][1]["filter"] == ["a-q3-26"] and record["worked"][0]["value"] == 114477
+
+
+@pytest.mark.decompose_on
+def test_a_comparison_with_nothing_to_work_out_makes_no_figures_call(plain_search, monkeypatch):
+    monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
+    asked = json.dumps({"periods": [{"ticker": "AAPL", "fiscal_year": 2026, "fiscal_period": "Q1"},
+                                    {"ticker": "AAPL", "fiscal_year": 2026, "fiscal_period": "Q3"}],
+                        "metric": "Services net sales"})
+    plan_reply = json.dumps({"steps": [step("Q1", period="Q1"), step("Q3", period="Q3")], "calculations": []})
+    provider = Queue(asked, plan_reply, Q4_ANSWER)
+    plan = process("How did Apple's Services sales in Q3 2026 compare with Q1?", store=FilingStore(),
+                   provider=provider)
+    answer_now(plan)
+    assert plan.trace.route.name == router.DECOMPOSE and plan.trace.api_calls == 3
+    assert "Worked out by the calculator" not in provider.prompts[-1][1]
+
+
+@pytest.mark.decompose_on
+def test_a_plan_that_fails_searches_as_one_question(plain_search, monkeypatch):
+    monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
+    provider = Queue(Q4_FACETS, "not json", "still not json", Q4_ANSWER)
+    plan = process(QUESTION, store=FilingStore(), provider=provider)
+    answer_now(plan)
+    trace = plan.trace
+    assert trace.route.name == router.RETRIEVAL
+    assert any("not split (the plan did not validate)" in n for n in trace.notes)
+    assert trace.split.plan is None
+
+
+# --- Done when: the multi-hop questions pass ---------------------------------------------------
+
+#: Fixed before the run (NEO, 6.1): every Q4 case passes, and at most two of the 15 cross-period cases fail.
+MULTI_HOP_FLOOR = 13
+
+
+def test_the_multi_hop_questions_pass():
+    path = RESULTS / "split_route.json"
+    if not path.exists():
+        pytest.skip("run  python -m evaluation.evaluate --name \"Split route (6.1)\" --out split_route ...")
+    result = json.loads(path.read_text(encoding="utf-8"))
+    cases = result["per_case"]
+    cross = {i: c for i, c in cases.items() if c.get("multi_hop_pass") is not None}
+    assert len(cross) == 15
+    q4 = {i: c["multi_hop_pass"] for i, c in cross.items() if "-q4-" in i}
+    assert len(q4) == 6 and all(q4.values()), f"Q4 cases failing: {[i for i, ok in q4.items() if not ok]}"
+    passed = sum(c["multi_hop_pass"] for c in cross.values())
+    assert passed >= MULTI_HOP_FLOOR, f"{passed} of 15 cross-period cases pass"

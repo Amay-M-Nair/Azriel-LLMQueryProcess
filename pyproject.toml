@@ -11,6 +11,7 @@ testpaths = ["server/tests"]
 markers = [
     "roadmap(subphase): this test is the 'done when' check for a ROADMAP.md subphase, e.g. roadmap('0.4')",
     "hyde_on: keep config.HYDE as the build sets it (other tests run without HyDE's extra call)",
+    "decompose_on: keep config.DECOMPOSE as the build sets it (other tests run without the split route's calls)",
 ]
 
 [tool.ruff]

@@ -201,9 +201,109 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **Tests:** `tests/test_groq_provider.py` (a rate-limited 20b stage goes to its twin; each host setting forces only its own model; both models have a twin, only with a key).
 - **Caveat:** a run's facets may now come from either host. It is the same model at temperature 0, but Bedrock is not byte-repeatable (R6), so a filter can differ between two runs. Full runs report how many filters differ from the run they are paired with.
 
+### D14. The interface (9.1–9.3) is built before Phases 6.2–8
+- **Status:** asked for by the owner on 2026-12-15: "skip to phase 9 and build the interface now. I can do the phase 7 and 8 later".
+- **ROADMAP.md says:** the phases run in order; Phase 9 comes after 6 (routing), 7 (verification) and 8 (safety).
+- **What changes:** 9.1–9.3 are built now, while 6.1 is still uncommitted and 6.2–8.3 are open. 9.4–9.6 (deployment, public hardening, write-up) stay after them.
+- **What it means for the page until Phase 7:** the verdict badge can't say "supported" yet, because nothing checks claims. It shows **Cited** (every claim cites a passage), **n uncited**, or **Declined**, and its tooltip says claim checking comes in Phase 7. When 7.4's `verdict` event arrives, the badge shows it instead (supported / partly unsupported / declined), with no change to the page.
+
 ---
 
 ## Decisions within the roadmap
+
+### 9.1–9.3 — The interface (2026-12-15; built ahead of order, D14)
+**Versions checked (2026-12-15):** Node.js 26.15.0 LTS (not installed on this PC: the official zip, checksum checked against `SHASUMS256.txt`, runs from the session's temp folder for now); npm 11.21.3; Vite 8.4.3; React / React DOM 19.3.1; TypeScript 7.0.2; @vitejs/plugin-react 6.3.1; Vitest 5.1.2. All pinned exactly in `web/package.json`.
+
+**Built** (`web/`):
+- **9.1:** Vite + React + TypeScript. `src/api.ts` reads the NDJSON stream (`readNdjson`) and turns events into a turn (`apply`, pure, so it is tested without a server). The filter (company, form, fiscal year, quarter) is built from `GET /filings` and sent as `/ask`'s `filters`; it shows how many filings match. Follow-ups send the last 4 finished turns as `history` (the API's caps).
+- **9.2:** each claim's citations are chips; clicking one opens its passage under the answer. A chunk is shown as a table when it is one (`kind == "table"`, or a text chunk whose lines are table rows joined by ` | `, which is what the search returns today: all 20 are `text`). `$`, `(` and `)` cells are joined to their figures, so the columns line up. Both `[n]` and `【n】` are read (2.5). The badge is D14's.
+- **9.3:** a trace panel per answer: intent, route, the search query (and whether it was rewritten), the facets, 6.1's sub-questions and worked lines, the chunks and their reranker scores, tokens (cached, reasoning), $, model calls, retried replies, timings per stage, notes. One sample question per golden-set type (7, taken from `golden.jsonl`); the follow-up sample waits for a first question.
+- **API change:** each item in the `sources` event now has `section` and `kind` (`api/events.py`), for 9.2.
+- **Tests:** `web/src/api.test.ts` (Vitest, 10): the stream reader (split chunks, a character split between chunks), event handling, the badge, history, citation markers, table rows. `npm run build` type-checks first.
+- **Run it:** API from `server/` (`uvicorn api.app:app --port 8000`), then `npm run dev` in `web/` (port 5173, which passes `/api` to the API, so there is no CORS step). A deployed build sets `VITE_API_URL`.
+- **Checked by hand on the live API** (2026-12-15): a table lookup (cited, table opened), a follow-up (rewritten, split route), and an unanswerable question with the AAPL filter (declined, "The filing does not say …"). About 30–45 s a question on this desktop.
+- **Found while checking, for 6.1:** "And how did that compare with the year before?" after Apple's FY2026 net sales: the planner gave the difference's inputs in the wrong order, so the calculator worked out `416,161 - 478,834 = -62,673` and `-13.1%` (over the wrong base), and the answer said FY2026 sales were "lower". The right figures are +62,673 million and +15.1%. `Calculation.inputs` says "[earlier, later]" for a difference, but nothing checks that the steps' years agree.
+
+### 6.1 — The split route (2026-12-15; on the filing text, as the owner chose: "start 6.1 on the filing text")
+P6 (XBRL facts) stays an open proposal; this builds 6.1 as ROADMAP.md words it.
+
+**Built** (`backend/decompose.py`, `backend/calculator.py`, `schemas.py`, `utils/prompts.py`):
+- **Which questions** (`decompose.wanted`, a rule on what was already read, no call): a Q4 period in the facets; two or more periods or companies with a year or period (a comparison); or a summary (`config.DECOMPOSE_SUMMARIES`). Decided after the facets, so the route changes from retrieval to `decompose` there (`router.split`).
+- **Plan:** gpt-oss-120b, the `decompose` stage (high effort, as ROADMAP's model table says; temperature 0 like the other labelling stages), writes a `Decomposition`: at most `config.DECOMPOSE_MAX_STEPS` = 4 sub-questions, each naming one filing (FY, Q1–Q3: no filing is Q4), and calculations on pairs of steps. The planner sees the question and its facets, never the filings.
+- **Search:** each sub-question searched only in its own filing (4.3's `filters_for` on the step's period; the question's own filter where a step names none the store holds), its own reranked top 20. An earlier year is searched in the newer filing the plan names when that filing prints it as a comparative (`comparatives`: two years back for a 10-K, one for a 10-Q). The lists are merged by the reranker's score (`merge`, via `retrieve(..., rerank_scores=True)`) into the 20 the answer is given. HyDE is not run on this route: each sub-question is already worded as the filing words it and kept to one filing.
+- **Figures:** when the plan has a calculation, one call (the `figures` stage, gpt-oss-120b at medium effort) reads each needed step's figure from the 20 as printed: value, unit (USD, shares, percent), scale (as the table heading says), and the excerpts that print it (`StepFigures`).
+- **Calculator:** `calculator.work_out` does q4 (year less nine months), difference, growth and share, scales reconciled, and refuses figures in different units (5.5's share count stated as dollars). A change is worked out both as an amount and as a rate (`COMPANIONS`). **A Q4 whose nine months are not 60–95% of the year (both positive) is not worked out** (`implausible`): a three-month or six-month column read as nine months. The answer model is given the figures read (each with its step and excerpts) and the results ("do not redo the arithmetic … one claim for each figure read … and one for each result"). A figure not found, miscited, in another unit or implausible is reported to it as not worked out, and its own rules 4–6 follow.
+- **Never takes the question down:** a plan that fails or does not validate sends the question down the retrieval route, noted on the trace.
+- **Recorded:** the trace's `split`; answer records version 7 (`split`: plan, each step's question and filter, figures, worked results); the fingerprint includes the route's settings; the eval's second search (recall@10, MRR, recall@20) repeats the split searches (`decompose.search`); the API's `route` event carries the sub-questions and the worked lines.
+- **Cost:** a split question makes the planner call and, with a calculation, the figures call, but no HyDE call: about +1 to +2 calls on those questions.
+- **The routing check** (`evaluation.routing --labelled`) now reads facets for a retrieval question and applies the split rule, so its 5 decompose-labelled questions are scored against the new route (6.3).
+- **Tests:** `tests/test_decompose.py` (6.1). Other stages' tests run with the route off (`tests/conftest.py`, marker `decompose_on`), as with HyDE.
+
+**Search alone first (R15),** `python -m evaluation.split_search`, on 5.4's answers (`32681457079a`): 27 of 89 answerable cases take the route (15 cross-period, 10 summaries, 2 two-period follow-ups). The first build lost: recall@20 on those 27 went 0.575 → 0.534, recall@5 0.356 → 0.203. Two causes, each measured on the cached plans (no model calls):
+
+| Passages given (27 split cases) | Recall@20 | Recall@5 |
+|---|---|---|
+| 5.4's single search (HyDE + question) | 0.575 | 0.356 |
+| Steps, each in its own filing, taking turns | 0.534 | 0.203 |
+| Earlier years in the newer filing, taking turns | 0.590 | 0.296 |
+| **Earlier years in the newer filing, merged by reranker score** (built) | **0.615** | 0.296 |
+| Everything the steps' searches returned (the ceiling) | 0.623 | — |
+
+- "2024 vs 2025" searched the 2024 10-K for 2024, but the evidence is the 2025 10-K's table, which prints both years.
+- Taking turns gave each step 10 of the 20 and lost evidence ranked 11–20 within a step.
+- **On Q4 the search finds no more golden evidence than before** (3 of 6 cases' worth). What 6.1 changes for Q4 is the answer: the figures read from any passage that prints them, and the subtraction done by the calculator.
+- Recall@5 falls on this route, but the answer is given all 20 (Build C), so recall@20 is the measure that moves an answer.
+
+**Answers on the 27 alone, before the full run** (scratch runs, answers on Bedrock, no judge; R5's free figure check), three rounds:
+1. Multi-hop pass 7 → 12 of 15, Q4 0 → 5 of 6. The answers stated only the result ("grew 13.0%"), so figure recall fell, and Apple Services' reference headline is the dollar change ($14,143 million), which the plan had not worked out. Fix: each change worked out both ways; the answer told to state the figures read.
+2. 13 of 15, but **the reader took Chevron's third quarter (3,539) as its nine months and the answer stated Q4 net income as $8,760 million** (reference $2,770 million), a confident wrong figure. Fix: the Q4 plausibility check, the reader at medium effort, and its prompt names the three-month/nine-month trap.
+3. 11 of 15: Chevron right (12,299 − 9,529 = 2,770, both inputs stated), but the planner swapped "Microsoft Cloud" for the Intelligent Cloud segment (two cases), and the reader took Walmart's **six** months (355,702, 50% of the year) as nine, which the first check's 40% floor let through. Fix: the planner keeps the figure the question names; the floor rose to 60%.
+- **Run-to-run variation is large:** the plan and the figures are rewritten every run, and Bedrock is not repeatable at temperature 0 (R6), so a case passes in one round and fails in the next. The full run is the measure.
+- **A conflict in the filing itself:** Chevron's Q3 2025 10-Q prints "Net Income (Loss) Attributable to Chevron Corporation" for the nine months as **9,617** in one table and **9,529** in the income statement (the golden reference uses 9,529). The reader took 9,617 in round 1. Nothing in the code can choose between the two; P6 (XBRL facts) would.
+- **STELARA** failed in every round: the worldwide figures are not among any step's 20 (a search miss, as in 5.5).
+
+**"The multi-hop questions pass", fixed before the run** (R5 defines a pass: the answer states the headline figure): **all 6 Q4 cases pass, and at least 13 of the 15 cross-period cases**. The 5.4 run had 7 of 15, 0 of 6 Q4. The owner may set the bar differently.
+
+**The full run** (`evaluate --name "Split route (6.1)" --out split_route --order 37 --answer-host bedrock`, row 37, `results/split_route.json`, answers `755902938715`; HyDE on, answers on Bedrock), paired with 5.4's run (row 35) on the 89 answerable cases. **Not met: multi-hop pass 10 of 15, Q4 4 of 6.** 27 questions took the split route.
+
+| n=89 | 5.4 | Split route | Difference [95%] |
+|---|---|---|---|
+| Multi-hop pass (n=15) | 7 | **10** | Q4 0 → 4 of 6 |
+| Answer correctness | 0.621 | 0.633 | +0.012 [−0.034, +0.058] |
+| Figure recall (n=79) | 0.581 | 0.607 | +0.026 [−0.051, +0.105] |
+| Recall@20 | 0.757 | 0.781 | +0.024 [−0.035, +0.085] |
+| Context recall | 0.911 | 0.930 | +0.019 [−0.028, +0.067] |
+| Faithfulness | 0.978 | 0.928 | −0.050 [−0.105, +0.002] |
+| Answer relevancy | 0.867 | 0.855 | −0.012 [−0.047, +0.021] |
+| Unanswerable declined | 11/12 | 10/12 | |
+| Answerable wrongly declined | 4/89 | 3/89 | |
+| $/query | $0.00151 | $0.00216 | |
+| p50 / p95 | 18.7 s / 24.7 s | 20.0 s / 38.7 s | |
+
+- **Passed, newly:** Q4 for Apple, Microsoft, J&J and Walmart (each the year less nine months, worked out by the calculator), and `jnj-q3-sales-yoy-2025`.
+- **The five failures:**
+  - `cvx-q4-net-income-fy2025`: the filing's own conflict (above). The reader took 9,617, so Q4 came out $2,682 million against the reference's $2,770 million, with both inputs stated and cited.
+  - `jpm-q4-net-income-fy2025` and `jpm-net-income-change-fy2025` (**a new wrong refusal**): the reader found no JPMorgan net income at all. The plan asked for "net income attributable to JPMorgan Chase & Co.", JPMorgan's statements print plain "Net income", and the reader prompt says to read the line the question names, "attributable to" included. The answer then declined outright, because the worked block told it a result not worked out "is not stated". In 5.4 it answered the change correctly from the excerpts.
+  - `msft-cloud-quarters-fy2026`: the calculator was right (54.5 − 49.1 = 5.4 billion), but **the answer model stated both quarters as $54.5 billion and the change as 0%**, contradicting the worked figures it was given. Nothing checks an answer against the worked figures yet.
+  - `jnj-stelara-decline-fy2025`: the search miss, as in every round.
+- **Faithfulness fell on split answers (0.944 → 0.827 on the 27), mostly a measurement gap:** the judge reads the excerpts, not the calculator's lines, so a worked figure stated as the answer reads as unsupported. `aapl-q4-net-sales-fy2026`, a right answer ($114,477 million), scored faithfulness 0.0.
+- **Off the route:** `jpm-ceo-pay-fy2025` is answered "$200,000" again (R4 case 1, a share count read as pay; 7.3's). `aapl-smartphone-share-fy2026` is the partial answer seen in 5.4.
+- **Time and cost:** a split question makes the planner call (p50 7.7 s on search-only plans) and the figures call, and its two searches each rerank 20. p95 rose 24.7 → 38.7 s and $/query by about 40%. 6.2 measures the effort levels behind that.
+- Invalid replies: 1 of 263 calls. Judge: 714 calls, no errors.
+- **The search-only row (row 36) is the first build's** (taking turns, no comparatives), as the table above shows. Its numbers stand as that build's measurement.
+
+### Phase 6 — Versions checked (2026-12-15)
+Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is not edited. Phase 6 touches the model calls (Groq, and Bedrock through the openai SDK) and the schemas.
+
+| Library / service | Version | Note |
+|---|---|---|
+| groq | 1.7.0 | Still the newest. |
+| pydantic | 2.14.4 | Still the newest. |
+| openai | 3.3.0 → **3.69.1** | Newest in major 3, as the pin rule asks. It pulls jiter 0.19, which instructor 1.17 refuses (`jiter<0.15`). |
+| instructor | 1.17.0 → **1.18.0** | Newest; accepts `jiter<0.19`, so pip settles on jiter 0.18.0. `pip check` clean. |
+
+- **Checked:** the provider, judge, evaluation, HyDE, structured and facets tests (110 passed), and one live facets call on Bedrock (`openai.gpt-oss-20b`, valid reply, usage recorded). The judge's own path is the same client, so it was not called live.
+- **Still open for 6.2:** Bedrock's prices in `config.PRICES` (D10, D13) are third-party figures, never checked on AWS's pricing page. 6.2 reports $/query, so they are checked there.
 
 ### 5.5 — The failure taxonomy (2026-12-15; done, Phase 5 complete)
 **Built:** `python -m evaluation.failures [--run refusal_path]` (`evaluation/failures.py`). It reads a full run's results and cached answer records, calls no model, and writes `results/failure_taxonomy.json`. The hand check is `evaluation/failure_review.json`, merged in by the tool. Tests: `tests/test_failures.py` (5.5).

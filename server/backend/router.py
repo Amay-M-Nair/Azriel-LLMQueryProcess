@@ -16,6 +16,7 @@ from backend.intent_classifier import (
 )
 
 RETRIEVAL = "retrieval"   # through the documents, answer cited
+DECOMPOSE = "decompose"   # split into sub-questions, each in its own filing (6.1); answer cited
 DIRECT = "direct"         # straight to the model, no retrieval
 CALCULATE = "calculate"   # worked out locally, no model at all
 CLARIFY = "clarify"       # nothing sensible to do; ask the user
@@ -30,11 +31,11 @@ class Route:
 
     @property
     def uses_model(self) -> bool:
-        return self.name in (RETRIEVAL, DIRECT)
+        return self.name in (RETRIEVAL, DECOMPOSE, DIRECT)
 
     @property
     def cites_sources(self) -> bool:
-        return self.name == RETRIEVAL
+        return self.name in (RETRIEVAL, DECOMPOSE)
 
 
 def route(intent: Intent, has_index: bool) -> Route:
@@ -66,3 +67,13 @@ def route(intent: Intent, has_index: bool) -> Route:
         return Route(DIRECT, intent, "general knowledge, no retrieval needed")
 
     return Route(DIRECT, intent, f"{intent.name} does not need retrieval")
+
+
+def split(current: Route, why: str) -> Route:
+    """A retrieval question that is split into sub-questions (6.1).
+
+    Decided after the facets are read, since what makes a question worth
+    splitting (a fourth quarter, two periods) is in them; the rule itself is
+    `backend.decompose.wanted`, and this only records the change of route.
+    """
+    return Route(DECOMPOSE, current.intent, why)

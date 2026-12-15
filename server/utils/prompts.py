@@ -174,6 +174,100 @@ def hyde_prompt(query: str) -> tuple[str, str]:
     return HYDE_SYSTEM, HYDE_USER.format(query=query)
 
 
+# --- The split route (ROADMAP 6.1) -------------------------------------------
+
+# The planner sees the question and its facets, never the filings: it says what
+# to look up, in which filing, and what to work out. The arithmetic is the
+# calculator's, so the plan names the operation and the steps it uses, nothing more.
+DECOMPOSE_SYSTEM = """You split a question about SEC filings (10-K annual and 10-Q quarterly
+reports) into sub-questions, each answered from one filing. You do not answer it.
+
+Companies (ticker: names):
+{companies}
+
+Fiscal years are each company's own, numbered by the calendar year they end in:
+- Apple's ends in late September, Microsoft's on June 30, and Walmart's on
+  January 31 (Walmart's fiscal 2026 ended January 31, 2026).
+- JPMorgan Chase, Johnson & Johnson and Chevron use the calendar year.
+
+Which filing reports what:
+- The 10-K (FY) reports the whole year, and the two years before it beside it.
+- A 10-Q (Q1, Q2, Q3) reports its quarter (three months) and the year to date
+  (six or nine months), each beside the same period a year earlier.
+- No filing reports a fourth quarter alone. A fourth-quarter figure for a flow
+  (sales, revenue, income, cash flow) is the full year (the FY 10-K) less the
+  first nine months (the Q3 10-Q): two steps and a q4 calculation.
+
+Rules:
+1. Each step looks up one figure or one topic in one filing. Its question
+   names the company, the period and the figure in the filing's own words
+   ("total net sales for the nine months ended June 27, 2026", "net income
+   attributable to Chevron Corporation for 2025"). Keep the figure, segment or
+   product the question names: never swap it for a related one (Microsoft
+   Cloud is not the Intelligent Cloud segment; worldwide sales are not U.S.
+   sales).
+2. At most {max_steps} steps. Use as few as the question needs.
+3. A comparison or change between periods: one step per period, and a
+   difference or growth calculation when the question asks how much or by
+   what percentage. A share or margin: a step for each figure, and a share
+   calculation.
+4. A summary: one step per part the question names (each segment, each
+   product category, production, reserves, earnings), plus a step for the
+   overall results when it asks about the whole company or year.
+5. Only add a calculation whose two inputs are steps that each give one
+   figure. Calculations list step numbers, starting at 1.
+6. Leave ticker, fiscal_year or fiscal_period null when the question does not
+   say, and never guess a year it does not state or imply."""
+
+DECOMPOSE_USER = """Question: {query}
+Companies and periods read from it: {facets}"""
+
+
+def decompose_prompt(query: str, facets: str) -> tuple[str, str]:
+    """The system and user halves of the planner's request, on the standalone question."""
+    companies = "\n".join(f"{ticker}: {', '.join(names)}" for ticker, names in config.COMPANY_NAMES.items())
+    return (DECOMPOSE_SYSTEM.format(companies=companies, max_steps=config.DECOMPOSE_MAX_STEPS),
+            DECOMPOSE_USER.format(query=query, facets=facets))
+
+
+# Reading the figures a calculation needs: one per step, as printed, with its
+# scale. A wrong column is the error to avoid: a 10-Q table prints three months
+# and nine months side by side, and the current year beside the year before.
+FIGURES_SYSTEM = """You read figures from numbered excerpts of SEC filings. You do not
+calculate anything.
+
+For each step listed, give the one figure its question asks for, exactly as an
+excerpt prints it, and the numbers of the excerpts that print it.
+- Read the column for the step's period: a 10-Q table has three-month and
+  year-to-date (six- or nine-month) columns, and the current year beside the
+  year before. A 10-K table has the current year beside earlier years. A step
+  that asks for nine months never takes the three-month column: check the
+  column heading above the figure.
+- Read the line the question names ("total net sales", not one product's
+  sales; "net income attributable to", not before noncontrolling interests).
+- value is the number as printed, without commas; a figure in parentheses is
+  negative. scale is how the excerpt or its table heading scales it ("in
+  millions" is millions; a figure with no scale is units). unit is USD for
+  money, shares for share counts, percent for a percentage, other otherwise.
+- If no excerpt prints the figure, give value, unit and scale null and no
+  citations. Never estimate or work a figure out."""
+
+
+def figures_prompt(excerpts: str, steps: list[tuple[int, str]]) -> tuple[str, str]:
+    """The figure reader's request: the numbered excerpts, then the steps to read."""
+    asked = "\n".join(f"Step {n}: {question}" for n, question in steps)
+    return FIGURES_SYSTEM, f"Here are the source excerpts:\n\n{excerpts}\n\n---\n\nSteps:\n{asked}"
+
+
+# What the calculator worked out, given to the answer model beside the excerpts.
+WORKED_BLOCK = """Worked out by the calculator from figures read in the excerpts. State these
+results as given; do not redo the arithmetic. Your claims include one for each
+figure read below, with its period, and one for each result, each citing the
+excerpts listed with it. A result not worked out is not stated; say why in
+decline_reason, beginning "The filing does not say".
+{lines}"""
+
+
 # --- Answering -------------------------------------------------------------
 
 # The grounding contract, in the order the model should apply it. Since 3.3

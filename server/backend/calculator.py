@@ -172,3 +172,67 @@ def answer(text: str) -> str:
     """The full response for a calculation, ready to show."""
     expression, value = calculate(text)
     return f"{expression} = **{format_result(value)}**"
+
+
+# --- Figures from filings (ROADMAP 6.1) ----------------------------------------
+#
+# The split route (`backend.decompose`) reads one figure per sub-question from
+# the filings and works out what the question asked for here, never in the
+# model: 5.5's critical Chevron answer was 12,299 - 9,529 worked out as 2,799.
+# No parsing of text happens below; the inputs are numbers already read.
+
+#: How a filing scales its figures ("in millions").
+SCALES = {"units": 1, "thousands": 1_000, "millions": 1_000_000, "billions": 1_000_000_000}
+
+#: What each operation works out, from inputs (a, b) in the order the plan gives them.
+OPERATIONS = {
+    "q4":         "the fourth quarter: the full year less the first nine months",
+    "difference": "the change: the later figure less the earlier",
+    "growth":     "the growth rate: the change as a percentage of the earlier figure",
+    "share":      "a share or margin: the first figure as a percentage of the second",
+}
+
+
+class CannotWorkOut(ValueError):
+    """The figures read do not allow the calculation (missing, or in different units)."""
+
+
+def _plain(value: float, scale: str) -> float:
+    return value * SCALES[scale]
+
+
+def work_out(operation: str, a: tuple[float, str, str], b: tuple[float, str, str]) -> tuple[float, str, str]:
+    """Work out `operation` from two figures, each (value, unit, scale) as the filing prints it.
+
+    Returns (result, unit, scale). A q4 or a difference stays in the first
+    figure's unit and is given in the first figure's scale; a growth rate or a
+    share is a percentage. Raises CannotWorkOut when the units differ, or the
+    divisor is zero.
+    """
+    if operation not in OPERATIONS:
+        raise CannotWorkOut(f"unknown operation {operation!r}")
+    (va, ua, sa), (vb, ub, sb) = a, b
+    if ua != ub:
+        raise CannotWorkOut(f"the figures are in different units ({ua}, {ub})")
+    if sa not in SCALES or sb not in SCALES:
+        raise CannotWorkOut("a figure has no known scale")
+    pa, pb = _plain(va, sa), _plain(vb, sb)
+    if operation in ("q4", "difference"):
+        return (pa - pb) / SCALES[sa], ua, sa
+    if pb == 0:
+        raise CannotWorkOut("division by zero")
+    if operation == "growth":
+        return (pa - pb) / abs(pb) * 100, "percent", "units"
+    return pa / pb * 100, "percent", "units"
+
+
+def written(value: float, unit: str, scale: str) -> str:
+    """A worked figure as a reader would write it: "114,477 million USD", "4.7%"."""
+    if unit == "percent":
+        return f"{value:,.1f}%"
+    if value == int(value):
+        number = f"{int(value):,}"
+    else:
+        number = f"{value:,.2f}".rstrip("0").rstrip(".")
+    words = "" if scale == "units" else f" {scale.removesuffix('s')}"     # "millions" -> "million"
+    return f"{number}{words} {unit}"

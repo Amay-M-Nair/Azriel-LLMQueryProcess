@@ -51,7 +51,9 @@ from utils import config, prompts
 #    at temperature 0 (config, NEO D8).
 # 6: the search keeps to the filings the facets name (ROADMAP 4.3); records
 #    say which.
-RECORD_VERSION = 6
+# 7: the split route (ROADMAP 6.1): records hold its plan, each step's search
+#    and filter, the figures read and what the calculator worked out.
+RECORD_VERSION = 7
 
 
 def fusion_settings() -> dict:
@@ -115,6 +117,9 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         settings["hyde"] = True
     if (config.MULTI_QUERY or config.HYDE) and config.EXPANSION_POOL != "rrf":
         settings["expansion_pool"] = config.EXPANSION_POOL
+    if config.DECOMPOSE:
+        # Only when on: the split route (6.1) and its limits.
+        settings["decompose"] = {"max_steps": config.DECOMPOSE_MAX_STEPS, "summaries": config.DECOMPOSE_SUMMARIES}
     if config.DECLINE_OUTSIDE_INDEX:
         # Only when on, so the answer sets from before R3 keep their fingerprints.
         settings["decline_outside_index"] = True
@@ -168,6 +173,7 @@ def answer(case: golden.GoldenCase, store: PgVectorStore, cache_dir: Path, provi
         "search_query": trace.search_query,
         "search_queries": trace.expansion.queries if trace.expansion else None,
         "hypothetical": trace.hypothetical.passage if trace.hypothetical else None,
+        "split": trace.split.record() if trace.split else None,
         "timings": trace.timings,
         "seconds": trace.total_seconds,
         "api_calls": trace.api_calls,
@@ -268,8 +274,9 @@ def structured_summary(records: list[dict]) -> dict:
     }
 
 
-#: The stages whose replies are structured since 3.3 (facets since NEO, after 3.3).
-STRUCTURED_STAGES = ("classify", "rewrite", "facets", "answer")
+#: The stages whose replies are structured since 3.3 (facets since NEO, after 3.3; the split
+#: route's plan and figures since 6.1).
+STRUCTURED_STAGES = ("classify", "rewrite", "facets", "answer", "decompose", "figures")
 
 
 def expand(keys: set[tuple]) -> set[tuple]:

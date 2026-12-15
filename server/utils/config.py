@@ -59,6 +59,16 @@ HYDE = True
 # in any of them, from which it keeps the best TOP_K. "union" with HyDE (5.3).
 EXPANSION_POOL = "union"
 
+# The split route (ROADMAP 6.1, backend/decompose.py). A filing question that
+# asks for a fourth quarter, compares periods, or asks for a summary is split by
+# gpt-oss-120b (the "decompose" stage) into at most DECOMPOSE_MAX_STEPS
+# sub-questions, each searched only in its own filing. The figures a calculation
+# needs are read from the excerpts (the "figures" stage) and worked out by
+# backend/calculator.py, not by the model.
+DECOMPOSE = True
+DECOMPOSE_MAX_STEPS = 4
+DECOMPOSE_SUMMARIES = True     # summaries split too, one sub-question per part
+
 # Cosine similarity below this counts as "not actually related". Without a
 # floor the store always returns its k closest chunks even when nothing in
 # the index is relevant, which invites the model to answer from noise.
@@ -152,6 +162,7 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
     "claims":    (GROQ_CHEAP_MODEL, "low"),
     "answer":    (GROQ_MODEL, "medium"),
     "decompose": (GROQ_MODEL, "high"),
+    "figures":   (GROQ_MODEL, "medium"),  # low read a three-month column as nine months (NEO 6.1)
 }
 
 # Stages that label or restate a question run at temperature 0 (NEO, the SEC
@@ -161,7 +172,8 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
 # at 1.0 the same question got different answers from run to run, which blurs
 # every comparison Phase 4 makes. 6.2 still measures 1.0 against lower.
 GROQ_STAGE_TEMPERATURES: dict[str, float] = {"classify": 0.0, "rewrite": 0.0, "facets": 0.0, "expand": 0.0,
-                                             "hyde": 0.0, "answer": 0.0}
+                                             "hyde": 0.0, "answer": 0.0,
+                                             "decompose": 0.0, "figures": 0.0}
 
 # The companies the live index follows: the refresh job (2.7) adds each one's
 # new 10-K and 10-Q filings. The pinned snapshot is the same six, fixed.

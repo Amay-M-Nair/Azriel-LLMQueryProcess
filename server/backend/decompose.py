@@ -1,0 +1,397 @@
+"""The split route (ROADMAP 6.1): sub-questions, each in its own filing, and the calculator.
+
+A question that asks for a fourth quarter, compares periods, or asks for a
+summary is where one search loses: its evidence is spread over several
+filings, and one top 20 rarely holds all of it. In the 5.4 run 6 of the 15
+cross-period questions were Q4, and each missed one of its two inputs (the
+full year in the 10-K, the nine months in the Q3 10-Q).
+
+So such a question is split:
+1. **Plan** (`plan`): gpt-oss-120b (the "decompose" stage) writes at most
+   `config.DECOMPOSE_MAX_STEPS` sub-questions, each naming one filing, and the
+   calculations to make from their figures (`schemas.Decomposition`).
+2. **Search** (`search`): each sub-question is searched only in its own filing
+   (an earlier year in the newer filing that prints it beside its own,
+   `comparatives`), with its own reranked top k. The lists are merged by the
+   reranker's score (`merge`) into the k passages the answer is given.
+3. **Figures** (`read_figures`): when the plan has a calculation, the figures
+   it needs are read from those passages, one per step, as printed
+   (`schemas.StepFigures`, the "figures" stage).
+4. **Work out** (`work_out`): `backend.calculator` does the arithmetic (Q4 =
+   the year less nine months, a change, a growth rate, a share). The answer
+   model is given the results beside the passages (`worked_block`) and states
+   them; it never does the sum itself.
+
+Like the other stages it never takes the question down: a plan that fails or
+does not validate sends the question down the ordinary retrieval route, and a
+figure that cannot be read leaves its calculation out, said so to the answer
+model, which then follows its own rules (answer the part it can, say what the
+filing does not say).
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+
+from backend import calculator, filters
+from backend.filters import FacetFilter
+from backend.intent_classifier import SUMMARIZATION, Intent
+from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady
+from ingestion.chunker import Chunk
+from ingestion.pipeline import retrieve
+from schemas import AskedPeriod, Calculation, Decomposition, QueryFacets, StepFigure, StepFigures, SubQuestion
+from utils import config, logs, prompts
+
+log = logs.get(__name__)
+
+PLANNED = "planned by the model"
+READ = "read by the model"
+
+
+@dataclass
+class Step:
+    """One sub-question, the filings it was searched in, and what came back."""
+
+    sub: SubQuestion
+    filter: FacetFilter
+    hits: list[tuple[Chunk, float]] = field(default_factory=list)
+
+    @property
+    def accessions(self) -> list[str] | None:
+        return list(self.filter.filters.accessions) if self.filter.filters else None
+
+
+@dataclass
+class Worked:
+    """One calculation: its result as the answer model is told it, or why there is none."""
+
+    calculation: Calculation
+    line: str | None = None             # "Apple Q4 fiscal 2026 net sales = 478,834 - 364,357 = 114,477 million USD"
+    citations: list[int] = field(default_factory=list)
+    value: float | None = None
+    unit: str | None = None
+    missing: str | None = None          # why it could not be worked out
+
+
+@dataclass
+class Split:
+    """Everything the split route decided and found, for the trace and the evaluation."""
+
+    why: str                             # why the question was split
+    plan: Decomposition | None = None
+    reason: str = ""                     # how the plan came to be, or why there is none
+    steps: list[Step] = field(default_factory=list)
+    figures: StepFigures | None = None
+    figures_reason: str | None = None
+    worked: list[Worked] = field(default_factory=list)
+    sources: int = 0                     # how many passages the figures were read from
+
+    @property
+    def cost_a_call(self) -> bool:
+        """The planner's call, which the trace has not counted yet."""
+        return self.reason == PLANNED
+
+    @property
+    def figures_cost_a_call(self) -> bool:
+        return self.figures_reason == READ
+
+    def record(self) -> dict:
+        """What the evaluation keeps: enough to search again exactly (`search`)."""
+        return {
+            "why": self.why,
+            "reason": self.reason,
+            "plan": self.plan.model_dump() if self.plan else None,
+            "steps": [{"question": s.sub.question, "filter": s.accessions, "filter_reason": s.filter.reason,
+                       "found": len(s.hits)} for s in self.steps],
+            "figures": self.figures.model_dump() if self.figures else None,
+            "figures_reason": self.figures_reason,
+            "worked": [{"label": w.calculation.label, "operation": w.calculation.operation, "line": w.line,
+                        "value": w.value, "unit": w.unit, "citations": w.citations, "missing": w.missing}
+                       for w in self.worked],
+        }
+
+
+# --- 0. Which questions are split ----------------------------------------------------------
+
+def wanted(intent: Intent | None, facets: QueryFacets | None) -> str | None:
+    """Why this question goes down the split route, or None. A rule on what was
+    already read, so deciding costs no call."""
+    if facets is not None:
+        if any(p.fiscal_period == "Q4" for p in facets.periods):
+            return "a fourth quarter: the year less the first nine months"
+        periods = {(p.ticker, p.fiscal_year, p.fiscal_period) for p in facets.periods
+                   if p.fiscal_year or p.fiscal_period}
+        if len(periods) >= 2:
+            return "it compares periods or companies"
+    if config.DECOMPOSE_SUMMARIES and intent is not None and intent.name == SUMMARIZATION:
+        return "a summary, split into its parts"
+    return None
+
+
+# --- 1. Plan -------------------------------------------------------------------------------
+
+def describe(facets: QueryFacets | None) -> str:
+    """The facets as the planner is shown them."""
+    if facets is None:
+        return "(not read)"
+    return json.dumps(facets.model_dump(), ensure_ascii=False)
+
+
+def plan(question: str, facets: QueryFacets | None, why: str, provider: Provider | None) -> Split:
+    """The sub-questions and calculations for `question`, or a Split with no plan and the reason."""
+    if provider is None:
+        return Split(why, reason="no provider to plan with")
+    system, user = prompts.decompose_prompt(question, describe(facets))
+    try:
+        reply = provider.for_stage("decompose").complete_validated(system, user, Decomposition)
+    except InvalidReply as exc:
+        log.info("the plan did not validate: %s", exc)
+        return Split(why, reason="the plan did not validate")
+    except (ProviderNotReady, ProviderError) as exc:
+        log.info("planning unavailable: %s", logs.redact(exc))
+        return Split(why, reason="the planning call failed")
+    except Exception:  # noqa: BLE001 - never let this sink the question
+        log.warning("planning failed", exc_info=True)
+        return Split(why, reason="the planning call failed")
+    return Split(why, plan=reply, reason=PLANNED)
+
+
+# --- 2. Search -----------------------------------------------------------------------------
+
+def step_filter(sub: SubQuestion, store, fallback: FacetFilter) -> FacetFilter:
+    """The filing a sub-question names, or the question's own filter when it names none the store holds."""
+    if not (sub.ticker or sub.fiscal_year or sub.fiscal_period):
+        return fallback
+    facets = QueryFacets(periods=[AskedPeriod(ticker=sub.ticker, fiscal_year=sub.fiscal_year,
+                                              fiscal_period=sub.fiscal_period)], metric=None)
+    found = filters.filters_for(facets, store)
+    return found if found.filters is not None else fallback
+
+
+def comparatives(steps: list[SubQuestion]) -> list[SubQuestion]:
+    """Each step for an earlier period searched in the newer filing that prints it beside its own.
+
+    A 10-K prints the two years before its own, and a 10-Q the same quarter a
+    year earlier, so "2024 vs 2025" is one table in the 2025 10-K. Searching the
+    2024 10-K for 2024 found the same figure less often (6.1's search-only
+    check: jpm-net-income-change and msft-cloud-growth lost their evidence).
+    Only toward a newer filing the plan itself names, for the same company and period.
+    """
+    out = []
+    for s in steps:
+        reach = 2 if s.fiscal_period == "FY" else 1
+        newer = [o.fiscal_year for o in steps
+                 if s.fiscal_year and o.fiscal_year and o.ticker == s.ticker and o.fiscal_period == s.fiscal_period
+                 and 0 < o.fiscal_year - s.fiscal_year <= reach]
+        out.append(s.model_copy(update={"fiscal_year": max(newer)}) if newer else s)
+    return out
+
+
+def merge(lists: list[list[tuple[Chunk, float]]], k: int) -> list[tuple[Chunk, float]]:
+    """Every step's passages by the reranker's score, each chunk once (its best), the first k.
+
+    Each list was reranked against its own sub-question, and the cross-encoder's
+    scores are on one scale, so the strongest evidence for any step comes first
+    and a step with more good passages gets more of the k. Taking turns
+    instead (`interleave`) gave every step only k / steps and lost evidence
+    ranked lower within a step (6.1's search-only check: recall@20 0.590 against 0.615).
+    """
+    best: dict[str, tuple[Chunk, float]] = {}
+    order: list[str] = []
+    for hits in lists:
+        for chunk, score in hits:
+            if chunk.chunk_id not in best:
+                order.append(chunk.chunk_id)
+                best[chunk.chunk_id] = (chunk, score)
+            elif score > best[chunk.chunk_id][1]:
+                best[chunk.chunk_id] = (chunk, score)
+    ranked = sorted(order, key=lambda key: -best[key][1])       # stable: ties keep the earlier step's order
+    return [best[key] for key in ranked[:k]]
+
+
+def interleave(lists: list[list[tuple[Chunk, float]]], k: int) -> list[tuple[Chunk, float]]:
+    """Each list's first, then each list's second, ..., each chunk once, the first k.
+    Every step gets an equal share of the passages, best first."""
+    out, seen = [], set()
+    for rank in range(max((len(h) for h in lists), default=0)):
+        for hits in lists:
+            if rank < len(hits) and hits[rank][0].chunk_id not in seen:
+                seen.add(hits[rank][0].chunk_id)
+                out.append(hits[rank])
+    return out[:k]
+
+
+def search(store, steps: list[tuple[str, object]], k: int) -> tuple[list[list[tuple[Chunk, float]]],
+                                                                   list[tuple[Chunk, float]]]:
+    """Each (sub-question, Filters or None) searched with its own reranked top k, and the lists
+    merged by the reranker's score (`merge`); taking turns (`interleave`) when the reranker is off.
+
+    Also how the evaluation searches a recorded plan again (recall@10, MRR, recall@20).
+    """
+    scored = config.RERANKER is not None
+    lists = [retrieve(store, question, k=k, filters=narrowed, rerank_scores=scored) for question, narrowed in steps]
+    return lists, merge(lists, k) if scored else interleave(lists, k)
+
+
+def search_steps(split: Split, store, fallback: FacetFilter, k: int) -> list[tuple[Chunk, float]]:
+    """Search every step of the plan; the interleaved passages, which the answer is given."""
+    split.steps = [Step(sub, step_filter(searched, store, fallback))
+                   for sub, searched in zip(split.plan.steps, comparatives(split.plan.steps))]
+    lists, merged = search(store, [(s.sub.question, s.filter.filters) for s in split.steps], k)
+    for step, hits in zip(split.steps, lists):
+        step.hits = hits
+    return merged
+
+
+# --- 3. Figures ----------------------------------------------------------------------------
+
+def needed(decomposition: Decomposition) -> list[int]:
+    """The steps whose figures some calculation uses, in order."""
+    return sorted({n for calc in decomposition.calculations for n in calc.inputs})
+
+
+def excerpts(retrieved: list[tuple[Chunk, float]]) -> str:
+    """The passages numbered as the answer model sees them (`rag.build_prompt`)."""
+    return "\n\n".join(f"[{n}] Source: {chunk.label}\n{chunk.text}" for n, (chunk, _s) in enumerate(retrieved, 1))
+
+
+def read_figures(split: Split, retrieved: list[tuple[Chunk, float]], provider: Provider | None) -> None:
+    """Read the figures the calculations need from the passages, into `split.figures`."""
+    steps = needed(split.plan)
+    if not steps:
+        return
+    if provider is None:
+        split.figures_reason = "no provider to read figures with"
+        return
+    system, user = prompts.figures_prompt(excerpts(retrieved),
+                                          [(n, split.plan.steps[n - 1].question) for n in steps])
+    try:
+        split.figures = provider.for_stage("figures").complete_validated(system, user, StepFigures)
+        split.figures_reason = READ
+    except InvalidReply as exc:
+        log.info("the figures did not validate: %s", exc)
+        split.figures_reason = "the figures did not validate"
+    except (ProviderNotReady, ProviderError) as exc:
+        log.info("reading figures unavailable: %s", logs.redact(exc))
+        split.figures_reason = "the figures call failed"
+    except Exception:  # noqa: BLE001 - never let this sink the question
+        log.warning("reading figures failed", exc_info=True)
+        split.figures_reason = "the figures call failed"
+
+
+# --- 4. Work out ---------------------------------------------------------------------------
+
+def _figure(split: Split, step: int, sources: int) -> StepFigure | None:
+    if split.figures is None:
+        return None
+    for figure in split.figures.figures:
+        if figure.step == step and figure.value is not None:
+            cited = [n for n in figure.citations if 1 <= n <= sources]
+            return figure.model_copy(update={"citations": cited}) if cited else None
+    return None
+
+
+def _number(value: float) -> str:
+    return f"{int(value):,}" if value == int(value) else f"{value:,}"
+
+
+#: A change asked about is given both ways: "how much did it grow" is read as an
+#: amount as often as a rate (6.1's check: Apple Services' reference is $14,143
+#: million, about 13%, and the plan worked out only the 13%).
+COMPANIONS = {"difference": ("growth", "in percent"), "growth": ("difference", "in amount")}
+
+
+def calculations(decomposition: Decomposition) -> list[Calculation]:
+    """The plan's calculations, each change with its companion (`COMPANIONS`) unless the plan has it."""
+    out = list(decomposition.calculations)
+    have = {(c.operation, tuple(c.inputs)) for c in out}
+    for calc in decomposition.calculations:
+        if calc.operation in COMPANIONS:
+            other, words = COMPANIONS[calc.operation]
+            if (other, tuple(calc.inputs)) not in have:
+                have.add((other, tuple(calc.inputs)))
+                out.append(Calculation(operation=other, inputs=list(calc.inputs), label=f"{calc.label} ({words})"))
+    return out
+
+
+#: The share of a year's flow its first nine months may hold, for a Q4 to be worked out.
+NINE_MONTHS_SHARE = (0.6, 0.95)
+
+
+def implausible(calc: Calculation, a: StepFigure, b: StepFigure) -> str | None:
+    """Why the figures read cannot be the ones a Q4 needs, or None.
+
+    A 10-Q prints the quarter beside the nine months, and reading the wrong
+    column gives a confident, wrong Q4: 6.1's check read Chevron's third
+    quarter (3,539) as its nine months and stated Q4 as 8,760 against 2,770.
+    Another read Walmart's six months (355,702, 50% of the year) as its nine.
+    On the golden set's six companies nine months hold 73% to 78% of the
+    year; a quarter holds about 25% and six months about 50%. So when both
+    figures are positive, nine months must hold 60% to 95% of the year;
+    outside that the calculation is left out and the answer told why. A
+    figure left out costs less than a wrong one stated.
+    """
+    if (calc.operation != "q4" or a.value is None or b.value is None or a.value <= 0 or b.value <= 0
+            or a.unit != b.unit):                # different units: the calculator refuses them itself
+        return None
+    share = b.value * calculator.SCALES[b.scale] / (a.value * calculator.SCALES[a.scale])
+    low, high = NINE_MONTHS_SHARE
+    if low <= share < high:
+        return None
+    return (f"the nine-month figure read ({_number(b.value)}) is {share:.0%} of the year's ({_number(a.value)}), "
+            "so it may be from the wrong column")
+
+
+def work_out(split: Split, sources: int) -> None:
+    """Every calculation the plan names (and each change's companion), from the figures read, into `split.worked`."""
+    split.worked, split.sources = [], sources
+    for calc in calculations(split.plan):
+        a, b = (_figure(split, n, sources) for n in calc.inputs)
+        if a is None or b is None:
+            gone = [n for n, f in zip(calc.inputs, (a, b)) if f is None]
+            split.worked.append(Worked(calc, missing=f"no excerpt gives the figure for step "
+                                                     f"{' or '.join(map(str, gone))}"))
+            continue
+        if (why := implausible(calc, a, b)) is not None:
+            split.worked.append(Worked(calc, missing=why))
+            continue
+        try:
+            value, unit, scale = calculator.work_out(calc.operation, (a.value, a.unit, a.scale),
+                                                     (b.value, b.unit, b.scale))
+        except calculator.CannotWorkOut as exc:
+            split.worked.append(Worked(calc, missing=str(exc)))
+            continue
+        result = calculator.written(value, unit, scale)
+        x, y = _number(a.value), _number(b.value)
+        how = {"q4": f"{x} - {y}", "difference": f"{x} - {y}",
+               "growth": f"({x} - {y}) / {y}", "share": f"{x} / {y}"}[calc.operation]
+        if calc.operation in ("growth", "share") and a.scale != b.scale:
+            how += f" (in {a.scale} and {b.scale})"
+        cited = sorted(set(a.citations) | set(b.citations))
+        split.worked.append(Worked(calc, line=f"{calc.label} = {how} = {result}", citations=cited,
+                                   value=value, unit=unit))
+
+
+def worked_block(split: Split | None) -> str | None:
+    """The calculator's results as the answer model is given them, or None when nothing was worked out.
+
+    The figures they were worked out from come first, each with its step's
+    question (which names its period) and excerpts, so the answer states them
+    beside the result: a reader can check a sum they can see.
+    """
+    if split is None or not split.worked:
+        return None
+    lines = []
+    used = sorted({n for w in split.worked if w.line for n in w.calculation.inputs})
+    for n in used:
+        f = _figure(split, n, split.sources)
+        if f is not None:
+            lines.append(f"- Read: {split.plan.steps[n - 1].question}: {calculator.written(f.value, f.unit, f.scale)}, "
+                         f"excerpts {', '.join(map(str, f.citations))}")
+    for w in split.worked:
+        if w.line:
+            lines.append(f"- {w.line}, from excerpts {', '.join(map(str, w.citations))}")
+        else:
+            lines.append(f"- {w.calculation.label}: not worked out ({w.missing})")
+    return prompts.WORKED_BLOCK.format(lines="\n".join(lines))

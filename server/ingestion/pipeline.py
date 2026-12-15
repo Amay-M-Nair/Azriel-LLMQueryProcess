@@ -22,6 +22,7 @@ def retrieve(
     rerank: bool = True,
     queries: Sequence[str] = (),
     passage: str | None = None,
+    rerank_scores: bool = False,
 ) -> list[tuple[Chunk, float]]:
     """Pull the chunks worth showing the model.
 
@@ -44,6 +45,10 @@ def retrieve(
     `passage` (5.3, HyDE) is a hypothetical answering passage: searched by its
     meaning, with the question's words for the keyword half, as one more list.
 
+    `rerank_scores` gives each chunk the reranker's score in place of its
+    cosine, so the split route (6.1) can merge lists reranked against
+    different sub-questions. No effect with the reranker off.
+
     With more than one list, the reranker reads the RRF top
     `RERANK_CANDIDATES` (`config.EXPANSION_POOL` "rrf") or every chunk in any
     list ("union"), and keeps the best k.
@@ -63,7 +68,7 @@ def retrieve(
     else:
         union = reranking and config.EXPANSION_POOL == "union"
         hits = fuse(lists, sum(map(len, lists)) if union else wanted)
-    return reranker.rerank(question, hits, k) if reranking else hits[:k]
+    return reranker.rerank(question, hits, k, with_scores=rerank_scores) if reranking else hits[:k]
 
 
 def search_lists(store, texts: Sequence[str], k: int, min_similarity: float | None = None,

@@ -15,7 +15,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Protocol
 
-from backend import calculator, facets, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, refusal, router
+from backend import calculator, decompose, facets, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, refusal, router
+from backend.decompose import Split
 from backend.facets import Facets
 from backend.filters import FacetFilter
 from backend.intent_classifier import Intent
@@ -63,6 +64,7 @@ class QueryTrace:
     filter: FacetFilter | None = None                 # the filings searched because of it (4.3)
     expansion: Expansion | None = None                # more search queries (5.2), when on
     hypothetical: Hypothetical | None = None          # the passage HyDE searched with (5.3), when on
+    split: Split | None = None                        # the split route's plan, searches and figures (6.1)
     retrieved: list[tuple[Chunk, float]] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)
     api_calls: int = 0
@@ -231,6 +233,13 @@ def process(
         trace.filter = (filters.filters_for(trace.facets.result, store) if config.FACET_FILTERS
                         else FacetFilter(None, "facet filters are off"))
 
+        # A fourth quarter, a comparison or a summary: split into sub-questions,
+        # each searched in its own filing (6.1). A plan that fails searches as one.
+        if config.DECOMPOSE and (why := decompose.wanted(trace.intent, trace.facets.result)):
+            split = _split(trace, store, provider, why, say, length, history)
+            if split is not None:
+                return split
+
         if config.MULTI_QUERY:
             # More ways to search for the question, fused with its own search (5.2).
             with trace.timed("expand"):
@@ -287,6 +296,43 @@ def process(
             query.original, history, provider=provider, length=length
         )),
     )
+
+
+def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
+           history: list[dict]) -> Plan | None:
+    """The split route (6.1): plan, search each step in its filing, read and work
+    out the figures, and plan the answer. None when there is no plan: the
+    question then takes the retrieval route as before, and the trace says why."""
+    say("Splitting the question into parts")
+    with trace.timed("decompose"):
+        trace.split = decompose.plan(trace.search_query, trace.facets.result, why, provider)
+    if trace.split.cost_a_call:
+        trace.api_calls += 1
+    if trace.split.plan is None:
+        trace.notes.append(f"not split ({trace.split.reason}); searched as one question")
+        return None
+    trace.route = router.split(trace.route, why)
+    steps = len(trace.split.plan.steps)
+    say(f"Searching {steps} part{'' if steps == 1 else 's'}, each in its own filing")
+    with trace.timed("retrieve"):
+        trace.retrieved = decompose.search_steps(trace.split, store, trace.filter, config.TOP_K)
+    if not trace.retrieved:
+        trace.answer = Answer(claims=[], declined=True, decline_reason=refusal.NOTHING_FOUND)
+        trace.notes.append("nothing in the filings matched any part; declined without an answer call")
+        return Plan(trace, answer=trace.answer.text())
+    if trace.split.plan.calculations:
+        say("Reading the figures")
+        with trace.timed("figures"):
+            decompose.read_figures(trace.split, trace.retrieved, provider)
+        if trace.split.figures_cost_a_call:
+            trace.api_calls += 1
+        decompose.work_out(trace.split, len(trace.retrieved))
+    trace.api_calls += 1
+    say(f"Writing from {len(trace.retrieved)} excerpts")
+    query, worked = trace.query, decompose.worked_block(trace.split)
+    return Plan(trace, stream=_answering(trace, lambda: rag.answer(
+        query.original, trace.retrieved, provider=provider, length=length, history=history, worked=worked,
+    )))
 
 
 #: What the reader is told when no reply validated, even when asked again.

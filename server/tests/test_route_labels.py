@@ -24,8 +24,8 @@ def test_no_labelled_question_is_a_golden_one():
     assert not [r["id"] for r in routing.load_labels() if r["question"].strip().lower() in asked]
 
 
-def test_decompose_is_expected_as_retrieval_until_the_route_exists():
-    assert routing.expected_today("decompose") == "retrieval"
+def test_decompose_is_expected_now_that_the_route_exists():
+    assert routing.expected_today("decompose") == "decompose"    # 6.1 added the route
     assert routing.expected_today("direct") == "direct"
 
 

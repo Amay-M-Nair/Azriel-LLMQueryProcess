@@ -35,6 +35,7 @@ def build_prompt(
     question: str,
     retrieved: list[tuple[Chunk, float]],
     history: list[dict] | None = None,
+    worked: str | None = None,
 ) -> str:
     """Lay the excerpts out as a numbered list the model can cite by number.
 
@@ -59,9 +60,11 @@ def build_prompt(
         conversation = prompts.history_block(history, config.HISTORY_TURNS)
         preamble = f"Conversation so far:\n{conversation}\n\n---\n\n"
 
+    # What the calculator worked out on the split route (6.1), after the excerpts it cites.
+    calculated = f"---\n\n{worked}\n\n" if worked else ""
     return (
         f"{preamble}Here are the source excerpts:\n\n{excerpts}\n\n"
-        f"---\n\nQuestion: {question}"
+        f"{calculated}---\n\nQuestion: {question}"
     )
 
 
@@ -71,14 +74,18 @@ def answer(
     provider: Provider | None = None,
     length: str = prompts.DEFAULT_LENGTH,
     history: list[dict] | None = None,
+    worked: str | None = None,
 ) -> Answer:
     """Answer from the excerpts: every claim cites one of them, or the answer declines.
+
+    `worked` is what the calculator worked out on the split route (6.1), given
+    beside the excerpts for the model to state rather than compute.
 
     Raises InvalidReply if no reply validated, even when asked again.
     """
     provider = (provider or get_provider()).for_stage("answer")
     reply = provider.complete_validated(
-        prompts.rag_system(length), build_prompt(question, retrieved, history),
+        prompts.rag_system(length), build_prompt(question, retrieved, history, worked),
         Answer, sources=len(retrieved),
     )
     # Every gap or decline opens "The filing does not say" (5.4), whatever the model wrote.
