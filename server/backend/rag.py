@@ -75,19 +75,36 @@ def answer(
     length: str = prompts.DEFAULT_LENGTH,
     history: list[dict] | None = None,
     worked: str | None = None,
+    figures: list | None = None,
 ) -> Answer:
     """Answer from the excerpts: every claim cites one of them, or the answer declines.
 
     `worked` is what the calculator worked out on the split route (6.1), given
-    beside the excerpts for the model to state rather than compute.
+    beside the excerpts for the model to state rather than compute. `figures`
+    (`decompose.required`) are the figures it must then state: a reply that
+    leaves one out or changes it is shown back to the model once, as 3.3 does
+    with a reply that does not validate, and the reply stating more of them is kept.
 
     Raises InvalidReply if no reply validated, even when asked again.
     """
+    from backend import decompose
+
     provider = (provider or get_provider()).for_stage("answer")
-    reply = provider.complete_validated(
-        prompts.rag_system(length), build_prompt(question, retrieved, history, worked),
-        Answer, sources=len(retrieved),
-    )
+    system, prompt = prompts.rag_system(length), build_prompt(question, retrieved, history, worked)
+    reply = provider.complete_validated(system, prompt, Answer, sources=len(retrieved))
+    if missing := decompose.unstated(reply, figures or []):
+        problems = prompts.WORKED_RETRY.format(figures="; ".join(w for w, _ in figures), missing="; ".join(missing))
+        # Counted as a reply that failed a check, like 3.3's: it cost a call the stage did not plan.
+        provider._report_invalid({"schema": "Answer", "attempt": 1, "retried": True,
+                                  "error": f"worked figures not stated: {'; '.join(missing)}"})
+        try:
+            again = provider.complete_validated(system, prompts.retry_prompt(prompt, reply.model_dump_json(),
+                                                                             problems),
+                                                Answer, sources=len(retrieved))
+            if len(decompose.unstated(again, figures)) < len(missing):
+                reply = again
+        except InvalidReply:
+            pass                                   # the first reply stands
     # Every gap or decline opens "The filing does not say" (5.4), whatever the model wrote.
     return reply.model_copy(update={"decline_reason": refusal.worded(reply.decline_reason)})
 

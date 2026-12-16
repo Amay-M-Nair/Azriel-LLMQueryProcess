@@ -264,7 +264,7 @@ P6 (XBRL facts) stays an open proposal; this builds 6.1 as ROADMAP.md words it.
 
 **"The multi-hop questions pass", fixed before the run** (R5 defines a pass: the answer states the headline figure): **all 6 Q4 cases pass, and at least 13 of the 15 cross-period cases**. The 5.4 run had 7 of 15, 0 of 6 Q4. The owner may set the bar differently.
 
-**The full run** (`evaluate --name "Split route (6.1)" --out split_route --order 37 --answer-host bedrock`, row 37, `results/split_route.json`, answers `755902938715`; HyDE on, answers on Bedrock), paired with 5.4's run (row 35) on the 89 answerable cases. **Not met: multi-hop pass 10 of 15, Q4 4 of 6.** 27 questions took the split route.
+**The first full run** (`evaluate --name "Split route (6.1)" --out split_route --order 37 --answer-host bedrock`, answers `755902938715`, commit `83e324a`; HyDE on, answers on Bedrock; its row 37 has since been replaced by the second run below, and is kept in git at `83e324a`), paired with 5.4's run (row 35) on the 89 answerable cases. **Not met: multi-hop pass 10 of 15, Q4 4 of 6.** 27 questions took the split route.
 
 | n=89 | 5.4 | Split route | Difference [95%] |
 |---|---|---|---|
@@ -291,6 +291,39 @@ P6 (XBRL facts) stays an open proposal; this builds 6.1 as ROADMAP.md words it.
 - **Time and cost:** a split question makes the planner call (p50 7.7 s on search-only plans) and the figures call, and its two searches each rerank 20. p95 rose 24.7 → 38.7 s and $/query by about 40%. 6.2 measures the effort levels behind that.
 - Invalid replies: 1 of 263 calls. Judge: 714 calls, no errors.
 - **The search-only row (row 36) is the first build's** (taking turns, no comparatives), as the table above shows. Its numbers stand as that build's measurement.
+
+**The fix round (2026-12-16, owner: "Yes, fix and rerun"),** one fix for each failure the first run showed:
+- **Reader, "Net income":** the figures prompt says a filing with no noncontrolling interests prints only "Net income", and that line is the figure asked for (the JPMorgan cases).
+- **Not found vs withheld:** the worked block tells the answer model a result it could not work out is *not worked out*, not *not stated*. The excerpts may still give it (`WORKED_NOT_FOUND`). A result held back by a check (implausible, other units) says so (`WORKED_WITHHELD`). The first run's wrong refusal on `jpm-net-income-change` came from the old wording.
+- **The answer checked against the worked figures:** `decompose.required` lists every figure read and every result. `unstated` finds those the answer does not state (written at any of the three scales, to the coarser rounding). The answer is asked again once with the list (`WORKED_RETRY`, logged as an invalid reply), and the reply stating more of them is kept (`rag.answer(..., figures=)`).
+- **The judge sees the calculator:** faithfulness gets, after the excerpts, one line per worked result ("Worked out by a calculator from figures printed in the passages above: …", `judge.worked_for`). The other metrics are judged on the excerpts alone, as before.
+
+**The second full run** (same command, row 37, `results/split_route.json`, answers `ba1ea861d58e`; Neon dropped the connection at question 42, and the run resumed from cached answers), paired with 5.4 (row 35) on the 89 answerable cases. **Not met: multi-hop pass 12 of 15, Q4 4 of 6.** 26 questions took the split route.
+
+| n=89 | 5.4 | First run | Second run | Second − 5.4 [95%] |
+|---|---|---|---|---|
+| Multi-hop pass (n=15) | 7 | 10 | **12** | Q4 0 → 4 of 6 |
+| Answer correctness | 0.621 | 0.633 | **0.647** | +0.026 [−0.010, +0.064] |
+| Figure recall (n=79) | 0.581 | 0.607 | **0.642** | +0.061 [−0.005, +0.130] |
+| Recall@20 | 0.757 | 0.781 | 0.766 | +0.009 [−0.047, +0.064] |
+| Context recall | 0.911 | 0.930 | **0.949** | **+0.038 [+0.004, +0.081]** |
+| Faithfulness | 0.978 | 0.928 | **0.994** | +0.017 [−0.006, +0.047] |
+| Answer relevancy | 0.867 | 0.855 | 0.861 | −0.006 [−0.032, +0.024] |
+| Unanswerable declined | 11/12 | 10/12 | **12/12** | |
+| Answerable wrongly declined | 4/89 | 3/89 | **2/89** | |
+| $/query | $0.00151 | $0.00216 | $0.00222 | |
+| p50 / p95 | 18.7 s / 24.7 s | 20.0 s / 38.7 s | 21.9 s / 47.8 s | |
+
+- **Fixed:** `jpm-net-income-change-fy2025` answers again (no wrong refusal). `msft-cloud-quarters-fy2026` passes. Faithfulness on the 26 split answers is 0.980 (5.4: 0.942 on the same questions), so the first run's fall was the measurement gap.
+- **The re-ask fired twice** (`aapl-q4-net-sales`, `jnj-q4-sales`: the first answer stated only the Q4 result). Both passed after it. These are the run's 2 invalid replies of 264 calls.
+- **The three failures:**
+  - `jpm-q4-net-income-fy2025`: **the planning call ran out of tokens** on Bedrock (gpt-oss-120b at high effort thought past `GROQ_MAX_TOKENS` = 8192), so the question took the retrieval route and declined. **Fixed after the run:** a planner reply cut short by the token cap (`OutOfTokens`, a new `ProviderError`) is asked once more at medium effort (`decompose.PLANNED_SHORTER`). On that question alone afterwards (scratch, Bedrock): split, 57,048 − 44,023 = 13,025 million, all three figures stated, **multi-hop pass**. Not in row 37. The next full run measures it.
+  - `cvx-q4-net-income-fy2025`: the filing's own conflict again. The reader took the 10-Q's 9,617, so Q4 = $2,682 million (reference $2,770 million from 9,529). Both inputs are stated and cited.
+  - `jnj-stelara-decline-fy2025`: the search miss, as in every round. Neither year's figure is among the steps' 20, and the answer declines.
+- **So the bar stands at 13 of 15 with Q4 5 of 6** once the planner fix is counted. The only case between that and "all 6 Q4" is Chevron, which the filing's two printed nine-month figures decide, not the route. That is the owner's call: whether the bar counts a Q4 that is right by one of the filing's own figures.
+- **Off the route:** `jpm-ceo-pay-fy2025` declines now ("The filing does not say Jamie Dimon's total compensation for 2025") instead of "$200,000". `aapl-smartphone-share-fy2026` declines, which makes unanswerable 12 of 12. Both are run-to-run variation, not this round's changes.
+- **Time:** p95 rose 38.7 → 47.8 s (a re-ask adds an answer call on the questions it fires on; run-to-run variation on Bedrock does the rest). 6.2 measures the effort levels behind that.
+- Judge: 491 calls, no errors (30 grades from cache).
 
 ### Phase 6 — Versions checked (2026-12-15)
 Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is not edited. Phase 6 touches the model calls (Groq, and Bedrock through the openai SDK) and the schemas.

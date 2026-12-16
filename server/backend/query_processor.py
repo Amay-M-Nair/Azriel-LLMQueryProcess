@@ -329,9 +329,10 @@ def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
         decompose.work_out(trace.split, len(trace.retrieved))
     trace.api_calls += 1
     say(f"Writing from {len(trace.retrieved)} excerpts")
-    query, worked = trace.query, decompose.worked_block(trace.split)
+    query, worked, figures = trace.query, decompose.worked_block(trace.split), decompose.required(trace.split)
     return Plan(trace, stream=_answering(trace, lambda: rag.answer(
         query.original, trace.retrieved, provider=provider, length=length, history=history, worked=worked,
+        figures=figures,
     )))
 
 

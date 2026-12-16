@@ -31,13 +31,16 @@ filing does not say).
 
 from __future__ import annotations
 
+import copy
 import json
+import re
 from dataclasses import dataclass, field
 
 from backend import calculator, filters
 from backend.filters import FacetFilter
 from backend.intent_classifier import SUMMARIZATION, Intent
 from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady
+from backend.providers.base import OutOfTokens
 from ingestion.chunker import Chunk
 from ingestion.pipeline import retrieve
 from schemas import AskedPeriod, Calculation, Decomposition, QueryFacets, StepFigure, StepFigures, SubQuestion
@@ -46,6 +49,7 @@ from utils import config, logs, prompts
 log = logs.get(__name__)
 
 PLANNED = "planned by the model"
+PLANNED_SHORTER = "planned by the model at medium effort, after high effort ran out of tokens"
 READ = "read by the model"
 
 
@@ -72,6 +76,7 @@ class Worked:
     value: float | None = None
     unit: str | None = None
     missing: str | None = None          # why it could not be worked out
+    withheld: bool = False              # figures read but impossible together: no result may be stated
 
 
 @dataclass
@@ -90,7 +95,7 @@ class Split:
     @property
     def cost_a_call(self) -> bool:
         """The planner's call, which the trace has not counted yet."""
-        return self.reason == PLANNED
+        return self.reason in (PLANNED, PLANNED_SHORTER)
 
     @property
     def figures_cost_a_call(self) -> bool:
@@ -143,8 +148,17 @@ def plan(question: str, facets: QueryFacets | None, why: str, provider: Provider
     if provider is None:
         return Split(why, reason="no provider to plan with")
     system, user = prompts.decompose_prompt(question, describe(facets))
+    staged, reason = provider.for_stage("decompose"), PLANNED
     try:
-        reply = provider.for_stage("decompose").complete_validated(system, user, Decomposition)
+        try:
+            reply = staged.complete_validated(system, user, Decomposition)
+        except OutOfTokens as exc:
+            # High effort can think past the token cap (6.1's second full run:
+            # jpm-q4-net-income lost its plan this way). Once more, thinking less.
+            log.info("planning ran out of tokens; asking again at medium effort: %s", logs.redact(exc))
+            staged, reason = copy.copy(staged), PLANNED_SHORTER
+            staged.reasoning_effort = "medium"
+            reply = staged.complete_validated(system, user, Decomposition)
     except InvalidReply as exc:
         log.info("the plan did not validate: %s", exc)
         return Split(why, reason="the plan did not validate")
@@ -154,7 +168,7 @@ def plan(question: str, facets: QueryFacets | None, why: str, provider: Provider
     except Exception:  # noqa: BLE001 - never let this sink the question
         log.warning("planning failed", exc_info=True)
         return Split(why, reason="the planning call failed")
-    return Split(why, plan=reply, reason=PLANNED)
+    return Split(why, plan=reply, reason=reason)
 
 
 # --- 2. Search -----------------------------------------------------------------------------
@@ -354,13 +368,13 @@ def work_out(split: Split, sources: int) -> None:
                                                      f"{' or '.join(map(str, gone))}"))
             continue
         if (why := implausible(calc, a, b)) is not None:
-            split.worked.append(Worked(calc, missing=why))
+            split.worked.append(Worked(calc, missing=why, withheld=True))
             continue
         try:
             value, unit, scale = calculator.work_out(calc.operation, (a.value, a.unit, a.scale),
                                                      (b.value, b.unit, b.scale))
         except calculator.CannotWorkOut as exc:
-            split.worked.append(Worked(calc, missing=str(exc)))
+            split.worked.append(Worked(calc, missing=str(exc), withheld=True))
             continue
         result = calculator.written(value, unit, scale)
         x, y = _number(a.value), _number(b.value)
@@ -392,6 +406,62 @@ def worked_block(split: Split | None) -> str | None:
     for w in split.worked:
         if w.line:
             lines.append(f"- {w.line}, from excerpts {', '.join(map(str, w.citations))}")
+        elif w.withheld:
+            lines.append("- " + prompts.WORKED_WITHHELD.format(label=w.calculation.label, why=w.missing))
         else:
-            lines.append(f"- {w.calculation.label}: not worked out ({w.missing})")
+            lines.append("- " + prompts.WORKED_NOT_FOUND.format(label=w.calculation.label))
     return prompts.WORKED_BLOCK.format(lines="\n".join(lines))
+
+
+# --- 5. Check the answer against the calculator ----------------------------------------------
+
+_NUMBER = re.compile(r"(?<![\w.])\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.,])\d+(?:\.\d+)?")
+_SCALES = (1.0, 1e-3, 1e3)
+
+
+def _numbers(text: str) -> list[tuple[float, int]]:
+    """Each number written in `text`, as (value, decimal places)."""
+    out = []
+    for m in _NUMBER.finditer(text):
+        written = m.group().replace(",", "")
+        out.append((float(written), len(written.split(".")[1]) if "." in written else 0))
+    return out
+
+
+def _states(numbers: list[tuple[float, int]], figure: tuple[float, int]) -> bool:
+    """One of `numbers` is `figure`, rounded to the coarser of the two, or written a thousand times larger or smaller."""
+    value, places = abs(figure[0]), figure[1]
+    for stated, stated_places in numbers:
+        for scale in _SCALES:
+            if scale != 1.0 and stated < 10 and not stated_places:
+                continue
+            tolerance = max(0.5 * 10 ** -places * scale, 0.5 * 10 ** -stated_places) + 1e-9
+            if abs(stated - value * scale) <= tolerance:
+                return True
+    return False
+
+
+def required(split: Split | None) -> list[tuple[str, tuple[float, int]]]:
+    """The figures the answer must state: every result worked out, and every figure it was worked out from,
+    as (how it is written, (value, decimal places))."""
+    if split is None or not split.worked:
+        return []
+    out: list[tuple[str, tuple[float, int]]] = []
+    for n in sorted({n for w in split.worked if w.line for n in w.calculation.inputs}):
+        f = _figure(split, n, split.sources)
+        if f is not None:
+            written = calculator.written(f.value, f.unit, f.scale)
+            out.append((written, _numbers(written)[0]))
+    for w in split.worked:
+        if w.line:
+            written = w.line.rsplit(" = ", 1)[1]
+            out.append((written, _numbers(written)[0]))
+    return out
+
+
+def unstated(answer, figures: list[tuple[str, tuple[float, int]]]) -> list[str]:
+    """The figures `answer` does not state, as written: none when it states them all, or declined."""
+    if answer.declined or not figures:
+        return []
+    numbers = _numbers(" ".join(claim.text for claim in answer.claims))
+    return [written for written, figure in figures if not _states(numbers, figure)]

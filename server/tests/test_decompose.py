@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from backend import calculator, decompose, router
 from backend.filters import FacetFilter
 from backend.intent_classifier import DOCUMENT_QUERY, SUMMARIZATION, Intent
-from backend.providers.base import Provider
+from backend.providers.base import OutOfTokens, Provider
 from backend.query_processor import answer_now, process
 from db.store import Filters
 from ingestion.chunker import Chunk
@@ -270,13 +270,17 @@ def test_a_figure_not_found_or_miscited_is_not_worked_out():
                                                 "citations": []}])
     decompose.work_out(split, sources=6)
     assert split.worked[0].line is None and "step 2" in split.worked[0].missing
-    assert "not worked out (no excerpt gives the figure for step 2)" in decompose.worked_block(split)
+    block = decompose.worked_block(split)
+    assert "did not find its figures; answer this part from the excerpts" in block, \
+        "a figure not found leaves that part to the usual rules, not to a decline"
+    assert not split.worked[0].withheld
     split = q4_split([figure(1, 478834, [1]), figure(2, 364357, [9])])
     decompose.work_out(split, sources=6)
     assert split.worked[0].missing, "a citation past the excerpts given is no citation"
     split = q4_split([figure(1, 79.6, [1], unit="shares"), figure(2, 25.8, [2], scale="billions")])
     decompose.work_out(split, sources=6)
-    assert "different units" in split.worked[0].missing
+    assert "different units" in split.worked[0].missing and split.worked[0].withheld
+    assert "withheld (the figures are in different units" in decompose.worked_block(split)
 
 
 # --- The whole route -------------------------------------------------------------------------
@@ -302,8 +306,13 @@ Q4_PLAN = json.dumps({"steps": [step("Apple total net sales fiscal 2026"),
                                 step("Apple total net sales nine months ended June 27, 2026", period="Q3")],
                       "calculations": [{"operation": "q4", "inputs": [1, 2], "label": "Apple Q4 fiscal 2026 net sales"}]})
 Q4_FIGURES = json.dumps({"figures": [figure(1, 478834, [1]), figure(2, 364357, [2])]})
-Q4_ANSWER = json.dumps({"claims": [{"text": "Apple's net sales in Q4 fiscal 2026 were $114,477 million.",
-                                    "citations": [1, 2]}], "declined": False, "decline_reason": None})
+Q4_TERSE = json.dumps({"claims": [{"text": "Apple's net sales in Q4 fiscal 2026 were $114,477 million.",
+                                   "citations": [1, 2]}], "declined": False, "decline_reason": None})
+Q4_ANSWER = json.dumps({"claims": [
+    {"text": "Apple's net sales for fiscal 2026 were $478,834 million.", "citations": [1]},
+    {"text": "Its net sales for the nine months ended June 27, 2026 were $364,357 million.", "citations": [2]},
+    {"text": "Apple's net sales in Q4 fiscal 2026 were $114,477 million.", "citations": [1, 2]}],
+    "declined": False, "decline_reason": None})
 
 
 @pytest.mark.decompose_on
@@ -353,6 +362,26 @@ def test_a_plan_that_fails_searches_as_one_question(plain_search, monkeypatch):
     assert trace.split.plan is None
 
 
+class ThinksTooLong(Queue):
+    """Runs out of tokens at high effort, once; answers at any lower effort."""
+
+    reasoning_effort = "high"
+
+    def stream(self, system, prompt):
+        if self.reasoning_effort == "high":
+            self.prompts.append((system, prompt))
+            raise OutOfTokens("Bedrock stopped before the reply was complete")
+        yield from super().stream(system, prompt)
+
+
+def test_a_plan_that_runs_out_of_tokens_is_asked_again_at_medium_effort():
+    provider = ThinksTooLong(Q4_PLAN)
+    split = decompose.plan(QUESTION, None, "a fourth quarter", provider)
+    assert split.plan is not None and len(split.plan.steps) == 2
+    assert split.reason == decompose.PLANNED_SHORTER and split.cost_a_call
+    assert len(provider.prompts) == 2 and provider.reasoning_effort == "high", "the retry used a copy"
+
+
 # --- Done when: the multi-hop questions pass ---------------------------------------------------
 
 #: Fixed before the run (NEO, 6.1): every Q4 case passes, and at most two of the 15 cross-period cases fail.
@@ -371,3 +400,52 @@ def test_the_multi_hop_questions_pass():
     assert len(q4) == 6 and all(q4.values()), f"Q4 cases failing: {[i for i, ok in q4.items() if not ok]}"
     passed = sum(c["multi_hop_pass"] for c in cross.values())
     assert passed >= MULTI_HOP_FLOOR, f"{passed} of 15 cross-period cases pass"
+
+
+# --- The answer states the calculator's figures ----------------------------------------------
+
+def test_the_figures_an_answer_must_state_and_whether_it_does():
+    split = q4_split([figure(1, 478834, [1]), figure(2, 364357, [4])])
+    decompose.work_out(split, sources=6)
+    figures = decompose.required(split)
+    assert [w for w, _ in figures] == ["478,834 million USD", "364,357 million USD", "114,477 million USD"]
+
+    def said(*claims, declined=False):
+        from schemas import Answer
+        if declined:
+            return Answer(claims=[], declined=True, decline_reason="The filing does not say.")
+        return Answer(claims=[{"text": c, "citations": [1]} for c in claims], declined=False)
+
+    assert decompose.unstated(said("Q4 was $114.5 billion: $478,834 million less $364,357 million."), figures) == []
+    assert decompose.unstated(said("Q4 net sales were $114,477 million."), figures) == \
+        ["478,834 million USD", "364,357 million USD"]
+    assert decompose.unstated(said("Both were $54.5 billion."), [("49.1 billion USD", (49.1, 1))]) == \
+        ["49.1 billion USD"], "a changed figure is not the figure"
+    assert decompose.unstated(said(declined=True), figures) == []
+
+
+@pytest.mark.decompose_on
+def test_an_answer_that_leaves_out_a_worked_figure_is_asked_again(plain_search, monkeypatch):
+    monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
+    provider = Queue(Q4_FACETS, Q4_PLAN, Q4_FIGURES, Q4_TERSE, Q4_ANSWER)
+    plan = process(QUESTION, store=FilingStore(), provider=provider)
+    text = answer_now(plan)
+    assert "478,834" in text and "364,357" in text
+    assert "left out or changed: 478,834 million USD; 364,357 million USD" in provider.prompts[-1][1]
+    assert plan.trace.api_calls == 5 and plan.trace.invalid[-1]["error"].startswith("worked figures not stated")
+
+
+def test_the_judge_reads_the_calculators_results_for_faithfulness_only():
+    from evaluation import judge
+
+    record = {"response": "r", "contexts": [{"text": "passage"}],
+              "split": {"worked": [{"line": "Q4 = 478,834 - 364,357 = 114,477 million USD"}, {"line": None}]}}
+    case = type("Case", (), {"id": "c", "question": "q", "history": [], "answer": "a"})()
+    sample = judge.sample_for(case, record)
+    assert sample.worked == ("Worked out by a calculator from figures printed in the passages above: "
+                             "Q4 = 478,834 - 364,357 = 114,477 million USD.",)
+    assert sample.worked[0] in judge.ARGUMENTS["faithfulness"](sample)["retrieved_contexts"]
+    assert sample.worked[0] not in judge.ARGUMENTS["context_recall"](sample)["retrieved_contexts"]
+    plain = judge.sample_for(case, {**record, "split": None})
+    assert sample.key("context_recall", "j") == plain.key("context_recall", "j"), "other grades keep their keys"
+    assert sample.key("faithfulness", "j") != plain.key("faithfulness", "j")

@@ -33,6 +33,14 @@ class ProviderError(RuntimeError):
     """The provider was reachable but the request failed."""
 
 
+class OutOfTokens(ProviderError):
+    """The model spent its token budget before finishing: usually still thinking.
+
+    A ProviderError, so callers that fall back on a failed call still do. A
+    caller can catch it on its own and ask again at a lower effort.
+    """
+
+
 class InvalidReply(ProviderError):
     """The model replied, but not in the shape its schema asks for.
 

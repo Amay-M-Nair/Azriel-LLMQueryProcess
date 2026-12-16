@@ -245,6 +245,8 @@ excerpt prints it, and the numbers of the excerpts that print it.
   column heading above the figure.
 - Read the line the question names ("total net sales", not one product's
   sales; "net income attributable to", not before noncontrolling interests).
+  A filing with no noncontrolling interests prints only "Net income": that
+  line is the figure asked for.
 - value is the number as printed, without commas; a figure in parentheses is
   negative. scale is how the excerpt or its table heading scales it ("in
   millions" is millions; a figure with no scale is units). unit is USD for
@@ -263,9 +265,19 @@ def figures_prompt(excerpts: str, steps: list[tuple[int, str]]) -> tuple[str, st
 WORKED_BLOCK = """Worked out by the calculator from figures read in the excerpts. State these
 results as given; do not redo the arithmetic. Your claims include one for each
 figure read below, with its period, and one for each result, each citing the
-excerpts listed with it. A result not worked out is not stated; say why in
-decline_reason, beginning "The filing does not say".
+excerpts listed with it.
 {lines}"""
+
+#: A calculation whose figures the reader did not find: that part follows the usual rules.
+WORKED_NOT_FOUND = "{label}: the calculator did not find its figures; answer this part from the excerpts as the rules say"
+
+#: A calculation withheld because its figures cannot be right (another unit, an implausible column).
+WORKED_WITHHELD = ("{label}: withheld ({why}); state no result for it, and say in decline_reason, beginning "
+                   "\"The filing does not say\", that it could not be worked out")
+
+#: What the answer is told when it leaves out or contradicts the calculator's figures (6.1).
+WORKED_RETRY = ("The answer must state each of these figures as the calculator gave it, with its period: {figures}. "
+                "Your reply left out or changed: {missing}.")
 
 
 # --- Answering -------------------------------------------------------------

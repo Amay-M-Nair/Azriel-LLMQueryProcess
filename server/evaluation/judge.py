@@ -48,8 +48,10 @@ REPORT = config.PROJECT_ROOT / "evaluation" / "results" / "ragas_check.json"
 
 # What each RAGAS metric is given.
 ARGUMENTS: dict[str, Callable[["Sample"], dict]] = {
+    # Faithfulness also reads what the calculator worked out on the split route (6.1): a
+    # result such as Q4 = year less nine months is stated by no passage, yet rests on them.
     "faithfulness": lambda s: {"user_input": s.user_input, "response": s.response,
-                               "retrieved_contexts": list(s.contexts)},
+                               "retrieved_contexts": list(s.contexts) + list(s.worked)},
     "answer_relevancy": lambda s: {"user_input": s.user_input, "response": s.response},
     "context_precision": lambda s: {"user_input": s.user_input, "reference": s.reference,
                                     "retrieved_contexts": list(s.contexts)},
@@ -90,10 +92,14 @@ class Sample:
     response: str
     contexts: tuple[str, ...]
     reference: str
+    worked: tuple[str, ...] = ()       # the calculator's results (6.1), for faithfulness only
 
     def key(self, metric: str, judge: str) -> str:
-        blob = json.dumps([metric, METRIC_SETTINGS.get(metric, {}), judge, self.user_input, self.response,
-                           list(self.contexts), self.reference])
+        parts = [metric, METRIC_SETTINGS.get(metric, {}), judge, self.user_input, self.response,
+                 list(self.contexts), self.reference]
+        if self.worked and metric == "faithfulness":
+            parts.append(list(self.worked))           # only then, so every other grade's key is unchanged
+        blob = json.dumps(parts)
         return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
@@ -115,7 +121,15 @@ def sample_for(case: golden.GoldenCase, answer: dict, contexts: int | None = Non
         response=answer["response"],
         contexts=tuple(c["text"] for c in answer["contexts"][:contexts]),
         reference=case.answer,
+        worked=worked_for(answer),
     )
+
+
+def worked_for(answer: dict) -> tuple[str, ...]:
+    """What the calculator worked out for this answer (6.1), as the judge reads it beside the passages."""
+    split = answer.get("split") or {}
+    return tuple(f"Worked out by a calculator from figures printed in the passages above: {w['line']}."
+                 for w in split.get("worked", []) if w.get("line"))
 
 
 # --- The score cache ---------------------------------------------------------------------

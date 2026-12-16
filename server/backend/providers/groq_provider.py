@@ -27,7 +27,7 @@ import time
 from typing import Iterator
 
 from backend.providers.base import (
-    R, Provider, ProviderError, ProviderNotReady, schema_instruction, validate_reply,
+    R, OutOfTokens, Provider, ProviderError, ProviderNotReady, schema_instruction, validate_reply,
 )
 from utils import config
 
@@ -283,12 +283,12 @@ class GroqProvider(Provider):
         choice = (response.choices or [None])[0]
         text = getattr(getattr(choice, "message", None), "content", None) or ""
         if getattr(choice, "finish_reason", None) == "length":
-            raise ProviderError(
+            raise OutOfTokens(
                 f"{name} stopped before the reply was complete: GROQ_MAX_TOKENS ran "
                 "out. Raise it in utils/config.py, or lower the effort."
             )
         if not text.strip():
-            raise ProviderError(
+            raise OutOfTokens(
                 f"{name} returned an empty reply. With a reasoning model this "
                 "usually means GROQ_MAX_TOKENS ran out while it was still "
                 "thinking - raise it in utils/config.py, or lower the effort."
