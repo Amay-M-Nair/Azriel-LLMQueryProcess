@@ -1,9 +1,5 @@
 """Does the answer state the reference's figures? (NEO, R5; P4)
 
-A free, exact check beside the judge's answer correctness. For a financial
-question the figure is the answer: "$391.0 billion" is right and "$383.3
-billion" is wrong however fluent the sentence around it.
-
 - The reference's figures are the numbers in the golden answer, less years,
   days of the month and form names (10-K, 10-Q), the same rule `golden check`
   uses for a reference's own figures.
@@ -13,8 +9,6 @@ billion" is wrong however fluent the sentence around it.
   "a decrease of 210" are the same figure.
 - The answer's figures are read from its claims, without citation markers. A
   declined answer states no figures.
-
-Two numbers come out of it (`evaluate.build_result`):
 
 - `figure_recall`: per answerable case with figures, the share found.
 - `multi_hop_pass`: per cross-period case (the golden set's multi-hop type,

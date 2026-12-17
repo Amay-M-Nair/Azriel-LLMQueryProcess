@@ -2,16 +2,6 @@
 
     python -m tools.onnx_export            # from server/: all models
     python -m tools.onnx_export embedder   # just one
-
-Production (Render) runs these with onnxruntime + tokenizers alone: no torch,
-no transformers, a fraction of the memory. PyTorch is needed only here, to
-do the export, and for offline ingestion.
-
-Each export is checked against the PyTorch model it came from before it is
-kept, because an ONNX graph that quietly disagrees with the original would
-make every retrieval number after the swap meaningless.
-
-Output goes to data/models/<name>/ (git-ignored): model.onnx + tokenizer.json.
 """
 
 from __future__ import annotations

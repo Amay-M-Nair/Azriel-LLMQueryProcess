@@ -1,20 +1,4 @@
-"""Make a follow-up question stand on its own.
-
-"What about its limitations?" retrieves nothing useful: the words that decide
-which chunks matter - Transformer, attention, whatever "it" was - are not in
-the question. Retrieval can only match what it is given, so the reference has
-to be resolved before the search, not after.
-
-Rewriting is conditional. Most questions already stand alone, and sending
-every one of them to a model would double the cost of the system to fix a
-minority of cases. So a cheap test decides, and only questions that look
-dependent on the conversation are rewritten.
-
-The rewritten question is used for retrieval only. Generation always sees
-what the user actually typed - their wording carries emphasis a paraphrase
-loses, and an answer that quietly responds to a reworded question is
-disconcerting to read.
-"""
+"""Make a follow-up question stand on its own."""
 
 import re
 from dataclasses import dataclass

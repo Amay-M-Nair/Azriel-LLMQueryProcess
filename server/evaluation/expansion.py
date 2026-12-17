@@ -14,19 +14,6 @@ its cached answer searched with (Build C's answers by default), twice:
   vector, the question's words for the keyword half) in place of the question's;
 - **union:** the question's list and the expansion's, the reranker ordering every
   chunk in any of them and keeping its best 20 (no RRF cut first). Its own row.
-
-The answer model is given all 20 (Build C), so **recall@20 is the measure that
-can move an answer**: evidence the 20 did not hold before. Recall@5, MRR and
-nDCG@10 are read from the same reranked 20. `union_recall` is the evidence
-anywhere in the lists before the cut to 20: what a larger rerank pool could reach.
-
-The expansion is written once per case by the cheap model (the pipeline's own
-stage, `backend.multi_query`) and cached under data/expansion/, keyed by the
-prompt, schema and stage settings, so a rerun costs no model call. Searches are
-saved per case as they finish, so a run Neon cuts short resumes.
-
-Writes evaluation/results/{multi_query,multi_query_union,hyde,hyde_union}_retrieval.json:
-retrieval-only Results rows with their paired differences, overall and by type, and the time added.
 """
 
 from __future__ import annotations

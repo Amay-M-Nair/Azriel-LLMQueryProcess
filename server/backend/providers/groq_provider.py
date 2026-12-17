@@ -1,22 +1,9 @@
 """Groq - OpenAI's open-weight gpt-oss models, served fast.
 
-Get a key at https://console.groq.com/keys and put it in .env as GROQ_API_KEY.
-
 gpt-oss is a reasoning model: it thinks before it answers, and how hard is
 set per request with `reasoning_effort`. The thinking is never streamed as
 answer text - `include_reasoning=False` asks Groq not to send it at all - but
 it is billed, so its token count is kept in `last_usage` for the cost log.
-
-Each pipeline stage can run on its own model and effort (`for_stage`), which
-is what lets the small structured jobs go to gpt-oss-20b at low effort while
-answers go to gpt-oss-120b.
-
-When Groq rate-limits gpt-oss-120b, the same model on AWS Bedrock takes the
-call before any smaller Groq model does (NEO D10, `candidates`). Bedrock's
-OpenAI-compatible endpoint takes nearly the same request: the client, the
-error types and two Groq-only fields differ, and a structured reply's schema
-goes in the system prompt, since Bedrock does not enforce `response_format`.
-Each call's usage names its host.
 """
 
 from __future__ import annotations
@@ -156,13 +143,7 @@ class GroqProvider(Provider):
         return list(dict.fromkeys(found))
 
     def _wait_out(self, host: str, model: str, busy: _ModelUnavailable, waits: int) -> bool:
-        """Sleep through a short Groq rate limit rather than move on, and say so.
-
-        Only for this model while its Bedrock twin is next in line, and only
-        for a wait no longer than BEDROCK_AFTER_WAIT: the per-minute limit
-        passes in seconds, the daily cap does not. With the eval's setting, a
-        run stays on Groq for as long as Groq can serve it.
-        """
+        """Sleep through a short Groq rate limit rather than move on, and say so."""
         if (host != GROQ or model != self.model or busy.code != 429 or busy.retry_after is None
                 or busy.retry_after > config.BEDROCK_AFTER_WAIT or waits >= config.GROQ_SHORT_WAITS
                 or not any(h == BEDROCK for h, _ in self.candidates())):
@@ -200,16 +181,7 @@ class GroqProvider(Provider):
 
     def complete_structured(self, system: str, prompt: str, schema: type[R],
                             sources: int | None = None) -> R:
-        """A reply in Groq's strict structured-output mode (ROADMAP 3.2).
-
-        Strict mode is constrained decoding: gpt-oss can only produce JSON
-        that fits the schema, so a reply fails validation only on what the
-        schema cannot say (excerpt numbers, a decline with no reason). Not
-        streamed: Groq's docs say structured outputs do not stream, and a
-        "stream" of one arrives as a single chunk (NEO, 3.1). The retries and
-        the model fallback are the same as for `stream`. On Bedrock the schema
-        goes in the system prompt instead (NEO D10).
-        """
+        """A reply in Groq's strict structured-output mode (ROADMAP 3.2)."""
         response_format = {"type": "json_schema", "json_schema": {
             "name": schema.schema_name(), "schema": schema.response_schema(), "strict": True}}
         busy: list[str] = []

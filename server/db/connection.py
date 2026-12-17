@@ -36,13 +36,6 @@ def connect(variable: str = LIVE, *, search_path: str | None = None,
             register_vector: bool = True) -> psycopg.Connection:
     """A connection with pgvector's types registered, so a numpy array goes in
     as a `vector` and comes back as one.
-
-    `search_path` puts the connection in another schema first (tests use a
-    throwaway schema each). `public` stays on the path, since that is where the
-    `vector` extension lives.
-
-    `register_vector=False` is for before the extension exists: registering
-    looks the type up and fails on an empty database.
     """
     options = f"-c search_path={search_path},public" if search_path else None
     try:

@@ -1,11 +1,5 @@
 """The split route (ROADMAP 6.1): sub-questions, each in its own filing, and the calculator.
 
-A question that asks for a fourth quarter, compares periods, or asks for a
-summary is where one search loses: its evidence is spread over several
-filings, and one top 20 rarely holds all of it. In the 5.4 run 6 of the 15
-cross-period questions were Q4, and each missed one of its two inputs (the
-full year in the 10-K, the nine months in the Q3 10-Q).
-
 So such a question is split:
 1. **Plan** (`plan`): gpt-oss-120b (the "decompose" stage) writes at most
    `config.DECOMPOSE_MAX_STEPS` sub-questions, each naming one filing, and the
@@ -184,14 +178,7 @@ def step_filter(sub: SubQuestion, store, fallback: FacetFilter) -> FacetFilter:
 
 
 def comparatives(steps: list[SubQuestion]) -> list[SubQuestion]:
-    """Each step for an earlier period searched in the newer filing that prints it beside its own.
-
-    A 10-K prints the two years before its own, and a 10-Q the same quarter a
-    year earlier, so "2024 vs 2025" is one table in the 2025 10-K. Searching the
-    2024 10-K for 2024 found the same figure less often (6.1's search-only
-    check: jpm-net-income-change and msft-cloud-growth lost their evidence).
-    Only toward a newer filing the plan itself names, for the same company and period.
-    """
+    """Each step for an earlier period searched in the newer filing that prints it beside its own."""
     out = []
     for s in steps:
         reach = 2 if s.fiscal_period == "FY" else 1
@@ -203,14 +190,7 @@ def comparatives(steps: list[SubQuestion]) -> list[SubQuestion]:
 
 
 def merge(lists: list[list[tuple[Chunk, float]]], k: int) -> list[tuple[Chunk, float]]:
-    """Every step's passages by the reranker's score, each chunk once (its best), the first k.
-
-    Each list was reranked against its own sub-question, and the cross-encoder's
-    scores are on one scale, so the strongest evidence for any step comes first
-    and a step with more good passages gets more of the k. Taking turns
-    instead (`interleave`) gave every step only k / steps and lost evidence
-    ranked lower within a step (6.1's search-only check: recall@20 0.590 against 0.615).
-    """
+    """Every step's passages by the reranker's score, each chunk once (its best), the first k."""
     best: dict[str, tuple[Chunk, float]] = {}
     order: list[str] = []
     for hits in lists:
@@ -329,7 +309,8 @@ def calculations(decomposition: Decomposition) -> list[Calculation]:
     return out
 
 
-#: The share of a year's flow its first nine months may hold, for a Q4 to be worked out.
+#: The share of a year's flow its first nine months may hold, for a Q4 to be worked out. On the golden
+#: set nine months hold 73-78%; a quarter holds ~25% and six months ~50% (a wrong column was read).
 NINE_MONTHS_SHARE = (0.6, 0.95)
 
 

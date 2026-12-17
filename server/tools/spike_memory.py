@@ -6,12 +6,6 @@ Each configuration runs in a fresh subprocess - imports, loads its models,
 runs one realistic request - and reports its peak memory. Fresh processes,
 because memory measured inside a process that already imported torch says
 nothing about one that never will.
-
-Also builds int8 (dynamically quantized) copies of the models and checks they
-still agree with fp32, since a smaller model that ranks differently is not
-the same model.
-
-Writes evaluation/results/spike_memory.json.
 """
 
 from __future__ import annotations

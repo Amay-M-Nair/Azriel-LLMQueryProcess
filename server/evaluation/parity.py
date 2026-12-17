@@ -1,23 +1,6 @@
 """ROADMAP 2.6: the Postgres store against the FAISS baseline, on the golden set.
 
     python -m evaluation.parity        # from server/: prints the recorded comparison
-
-The comparison ran on 2026-11-29 and is recorded in
-evaluation/results/parity_report.json, with the Results rows parity.json and
-lakebase.json. It cannot be rerun: the FAISS store it compared against was
-retired afterwards, as the roadmap asks (NEO, P5). What it did:
-
-Every answerable golden case was searched again with the exact query the
-baseline searched with (its answer record's `search_query`), through FAISS,
-pgvector + CompactBM25 ("parity", the roadmap's check), and pgvector +
-lakebase_text ("lakebase"), at k = 5 and 10. Retrieval only: no Groq calls and
-no judge.
-
-Parity cannot be bit-exact (NEO, 2.4): pgvector and FAISS sum the 384 products
-in a different order. Parity therefore meant: the same candidate pools,
-rankings that differ only between tied chunks, and the same metrics, with the
-paired difference reported. Every difference was explained by `explain` and
-`pool_edge` below, which tests/test_parity.py checks.
 """
 
 from __future__ import annotations

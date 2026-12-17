@@ -3,17 +3,6 @@
     python -m db.migrate              # the live database (DATABASE_URL)
     python -m db.migrate --test       # the Neon test branch (TEST_DATABASE_URL)
     python -m db.migrate --status     # list what is applied, change nothing
-
-A migration is a file `NNN_name.sql`, applied once, in number order, each in
-its own transaction: Postgres DDL is transactional, so a migration that fails
-halfway leaves nothing behind and is not recorded.
-
-`schema_migrations` records each applied file with a SHA-256 of its text. A
-file edited after it was applied is refused rather than silently skipped: the
-database would no longer match what the file says. Change the schema with a
-new migration instead.
-
-Two runners at once (say, two deploys) are kept apart by an advisory lock.
 """
 
 import argparse

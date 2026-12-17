@@ -2,16 +2,10 @@
 
     python -m tools.bm25_memory          # from server/, needs the pinned filings (data/filings/)
 
-Builds BM25 over every chunk of the pinned snapshot (31,119) two ways, each in
-a fresh subprocess, and records what the process holds afterwards and at its
-peak, against the ~75 MB of headroom 0.7 left on a 512 MB server:
-
 - `BM25` (vectorstore/keyword.py), what the FAISS store used: built from a
   list holding every chunk's text, as the FAISS metadata did.
 - `CompactBM25` (db/keyword.py): fed one chunk at a time, as `KeywordIndex.load`
   feeds it from Postgres in batches, so the texts are never all in memory.
-
-Writes evaluation/results/bm25_memory.json. MB here is 10^6 bytes, as in 0.7.
 """
 
 from __future__ import annotations

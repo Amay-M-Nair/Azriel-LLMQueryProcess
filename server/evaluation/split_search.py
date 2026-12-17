@@ -2,22 +2,6 @@
 
     python -m evaluation.split_search                       (reads 5.4's answers, 32681457079a)
     python -m evaluation.split_search --answers <set>
-
-Every answerable golden case the split route would take (`backend.decompose.wanted`,
-on the intent and facets its cached answer read) is planned by gpt-oss-120b on
-Bedrock and searched step by step, each step in its own filing
-(`decompose.search_steps`, the question's own filter where a step names none).
-Its 20 interleaved passages are scored against the 20 the cached answer was
-given (HyDE beside the question, mxbai over every candidate). Cases the route
-does not take keep their 20, so the row covers all 89 answerable cases.
-
-Every measure is read from the 20 passages in the order the answer model sees
-them: recall@5, recall@10, MRR, nDCG@10, recall@20. The plans are cached under
-data/decompose/, keyed by the prompt, schema and stage settings, so a rerun
-costs no model call.
-
-Writes evaluation/results/split_search_retrieval.json: a retrieval-only row,
-paired against the cached answers' passages, overall, by type, and on the split cases.
 """
 
 from __future__ import annotations

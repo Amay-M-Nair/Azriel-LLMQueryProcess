@@ -2,23 +2,6 @@
 
     python -m evaluation.rerankers                      (every model below)
     python -m evaluation.rerankers --models gte-modernbert minilm-int8
-
-For every answerable golden case, the query and filter its cached answer
-searched with (temperature 0, answers bc85d5976596) are searched once for the
-top 20, without a reranker. Each reranker then re-orders that same list, twice:
-on the passage as stored ("plain"), and with a one-line header in front of it
-naming the company, form, fiscal period and section ("header"), since a passage
-read alone does not say which filing it is from.
-
-Recall@5, recall@10, MRR and nDCG@10 are scored on each re-ordered list and
-paired against the search order, as `evaluation.retrieval_only` scores them.
-Nothing here calls an answer model or the judge: it costs nothing but time.
-
-Everything is saved as it is computed (data/rerankers/): the candidate lists,
-and each model's scores per case, so a run cut short by Neon (5.1) or stopped
-on purpose picks up where it stopped. Writes evaluation/results/rerankers_compare.json
-(no Results row: one row per model and variant would swamp the table; the
-winner gets its row when it is used).
 """
 
 from __future__ import annotations

@@ -3,24 +3,6 @@
     python -m evaluation.routing            # from server/; Groq's gpt-oss-20b only
     python -m evaluation.routing --passes 3
     python -m evaluation.routing --labelled # the route-labelled set (NEO, R7)
-
-Every golden question is about the filings (the unanswerable ones too: their
-right answer is to search and then say the filing does not say), so every one
-should route to retrieval. Two passes over the same questions show whether the
-routing is repeatable: at temperature 1.0 the old classifier sent 5 questions to
-clarify in the 1.8 baseline and 10 in the 2.6 run.
-
-Costs only classifier calls: no retrieval, no answers, no judge. Questions the
-rules settle cost nothing. Writes evaluation/results/routing_check.json, which
-is not a Results row.
-
-`--labelled` routes the route-labelled set instead (`route_labels.jsonl`, NEO
-R7): 30 questions apart from the golden set, each with the route it should
-take (retrieval, decompose, direct, calculate, clarify), so 6.3's confusion
-matrix has more than one column. A question the classifier sends to retrieval
-then has its facets read (one gpt-oss-20b call), and the split route's rule
-(`backend.decompose.wanted`, 6.1) decides whether it is split, as in the pipeline.
-Writes evaluation/results/route_labels_check.json.
 """
 
 from __future__ import annotations

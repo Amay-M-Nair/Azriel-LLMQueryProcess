@@ -1,15 +1,5 @@
 """Where the technical detail goes when the user gets a sentence.
 
-Every error in this project is reported twice: once to whoever is using it,
-in language that says what to do, and once here, with whatever the exception
-actually said. Without the second half a deployed copy loses the detail
-entirely - the message on screen is all there is, and it was written to be
-reassuring rather than diagnostic.
-
-It matters most where an error is deliberately swallowed. A failed rewrite
-falls back to the original question and a failed OCR page is skipped, both
-on purpose, and both would otherwise vanish without trace.
-
 Two things are never logged: the contents of anyone's documents, and API
 keys. The first because a log file is not where someone's private files
 belong, the second because logs get pasted into issues.
@@ -49,10 +39,6 @@ def redact(text: str) -> str:
     a key that arrives whole, whatever surrounds it. The URL pattern covers a
     key this process has never seen - a second account's, or one typed into
     the sidebar of another session.
-
-    Used on anything derived from an exception, because a client that puts the
-    key in the request URL puts it in the error too, and that error reaches
-    both the log and the debug panel.
     """
     if not text:
         return text

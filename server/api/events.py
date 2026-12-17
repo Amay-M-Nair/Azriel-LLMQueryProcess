@@ -1,29 +1,4 @@
-"""One question as a stream of NDJSON events (ROADMAP 2.5).
-
-One JSON object per line, in this order:
-
-    {"type": "stage",   "text": "Working out what you are asking"}     while it works, live
-    {"type": "route",   "intent": ..., "route": ..., "searched_for": ..., "rewritten": ..., "facets": ..., "split": ...}
-    {"type": "sources", "items": [{"n": 1, "filing": "AAPL 10-K FY2026", ...}, ...]}   when retrieval ran
-    {"type": "token",   "text": "..."}                                   the answer's text, a claim at a time
-    {"type": "answer",  "answer": {"claims": [...], "declined": ..., "decline_reason": ...}}
-                                                                         the same answer as data (3.3),
-                                                                         when a model wrote one
-    {"type": "message", "text": "..."}                                   instead of tokens, when there is
-                                                                         nothing to answer ("ask a question")
-    {"type": "done",    "seconds": {...}, "tokens": {...}, "cost": ..., "api_calls": ..., "invalid_replies": ...}
-    {"type": "error",   "message": "...", "retry_after": 12}            instead of done, if it failed
-
-`n` in sources is the number the answer cites as [n], and the number in each
-claim's `citations`. The answer is generated whole and validated before any of
-it is sent (Groq's strict mode does not stream, NEO 3.2), so its tokens arrive
-together; `answer` carries the same answer as `schemas.Answer`. Phase 7 adds a
-verdict event without changing these.
-
-The pipeline itself is unchanged: `query_processor.process` runs in a worker
-thread so its progress callbacks can be sent while it works, then the answer
-stream is relayed token by token.
-"""
+"""One question as a stream of NDJSON events (ROADMAP 2.5)."""
 
 from __future__ import annotations
 

@@ -1,19 +1,4 @@
-"""The pipeline's answers to golden-set questions, generated once and kept.
-
-An answer is what the evaluation grades, so it has to stay fixed between
-runs: the model is a sampler (the answer runs at temperature 0 since NEO D8,
-and 6.2 measures higher ones), so a regenerated answer may be a different
-answer, graded afresh. Each one is cached under a
-fingerprint of everything that produced it (snapshot version, index, models,
-retrieval settings), so changing any of those starts a new set rather than
-mixing two.
-
-Each record carries what the question cost (ROADMAP 1.7): every model call's
-tokens and stage, its dollars, and its latency. `summarize` turns a set of them
-into the $/query and p50/p95 latency every eval result reports.
-
-    data/answer_cache/{fingerprint}/{case_id}.json
-"""
+"""The pipeline's answers to golden-set questions, generated once and kept."""
 
 from __future__ import annotations
 
@@ -39,20 +24,8 @@ import schemas
 from utils import config, prompts
 
 
-# Bumped when what an answer record holds, or how it is produced, changes.
-# 2: records carry usage, cost and latency, and the eval passes the configured
-#    provider, so the classifier and the rewriter run (before, they were skipped).
-# 3: the SEC classifier (NEO): new rules, history, temperature 0 for classify
-#    and rewrite. The prompts themselves are hashed into the fingerprint too.
-# 4: structured replies (ROADMAP 3.3): the answer is a validated `Answer`,
-#    stored beside its text, with every reply that did not validate.
-# 5: question facets (NEO, after 3.3): what each question asks about, read
-#    before the search and scored against the golden `about`. The answer runs
-#    at temperature 0 (config, NEO D8).
-# 6: the search keeps to the filings the facets name (ROADMAP 4.3); records
-#    say which.
-# 7: the split route (ROADMAP 6.1): records hold its plan, each step's search
-#    and filter, the figures read and what the calculator worked out.
+# Bumped when what an answer record holds, or how it is produced, changes. 7: the split route (6.1)
+# records its plan, each step's search, the figures read and what the calculator worked out.
 RECORD_VERSION = 7
 
 
@@ -102,32 +75,25 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         "keyword_weight": config.KEYWORD_WEIGHT,
         **fusion_settings(),
     }
+    # Optional settings are added only when on, so answer sets from before each one keep their fingerprints.
     if config.EMBED_MODEL != config.MINILM:
-        # Only for another model than MiniLM, so the answer sets before 4.6 keep their fingerprints.
         settings["embed_model"] = config.EMBED_MODEL
     if config.RERANKER:
-        # Only when on, so the answer sets from before 5.1 keep their fingerprints.
         settings["reranker"] = {"model": config.RERANKER, "candidates": config.RERANK_CANDIDATES,
                                 "header": config.RERANK_HEADER}
     if config.MULTI_QUERY:
-        # Only when on, so the answer sets from before 5.2 keep their fingerprints.
         settings["multi_query"] = config.MULTI_QUERY_COUNT
     if config.HYDE:
-        # Only when on, so the answer sets from before 5.3 keep their fingerprints.
         settings["hyde"] = True
     if (config.MULTI_QUERY or config.HYDE) and config.EXPANSION_POOL != "rrf":
         settings["expansion_pool"] = config.EXPANSION_POOL
     if config.DECOMPOSE:
-        # Only when on: the split route (6.1) and its limits.
         settings["decompose"] = {"max_steps": config.DECOMPOSE_MAX_STEPS, "summaries": config.DECOMPOSE_SUMMARIES}
     if config.DECLINE_OUTSIDE_INDEX:
-        # Only when on, so the answer sets from before R3 keep their fingerprints.
         settings["decline_outside_index"] = True
     if config.CHEAP_HOST:
-        # Only when forced, as for the answer host below.
         settings["cheap_host"] = config.CHEAP_HOST
     if config.ANSWER_HOST:
-        # Only when forced, so the fingerprints of Groq-first answer sets stay as they were.
         settings["answer_host"] = config.ANSWER_HOST
     blob = json.dumps(settings, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
@@ -252,14 +218,7 @@ def summarize(records: list[dict]) -> dict:
 
 
 def structured_summary(records: list[dict]) -> dict:
-    """How often a reply did not fit its schema: 3.3's *done when* is a rate of about 0.
-
-    `invalid_rate` is invalid replies over every call the structured stages
-    made, as metered (an invalid reply was a metered call too).
-    `unrecovered` are the replies still invalid after the retry: the stage
-    fell back, or the answer could not be given. Records from before 3.3 have
-    no `invalid` key and count as none.
-    """
+    """How often a reply did not fit its schema: 3.3's *done when* is a rate of about 0."""
     invalid = [event for r in records for event in r.get("invalid", [])]
     valid = sum(1 for r in records for u in r.get("usage", []) if u.get("stage") in STRUCTURED_STAGES)
     by_stage = Counter(event.get("stage", "?") for event in invalid)

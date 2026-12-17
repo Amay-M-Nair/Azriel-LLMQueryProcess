@@ -1,17 +1,5 @@
 """HyDE (ROADMAP 5.3): search with the passage that would answer the question.
 
-A question and the passage answering it are worded differently: one asks "how
-much did Apple buy back", the other reports "repurchases of common stock".
-HyDE (Gao et al., 2022) has a model write the answering passage and searches
-by its meaning instead, since passages lie nearer passages than questions.
-
-The cheap model writes it (`schemas.HypotheticalPassage`) in a filing's style.
-A made-up figure would pull the search toward passages holding that figure,
-so the prompt asks for placeholders and `scrub` replaces any figure that slips
-through. `ingestion.pipeline.retrieve` searches it beside the question: the
-passage's vector for the meaning half, the question's words for the keyword
-half. The reranker still reads the question.
-
 Never takes the question down: a failed call or an invalid reply leaves the
 question searched alone.
 """

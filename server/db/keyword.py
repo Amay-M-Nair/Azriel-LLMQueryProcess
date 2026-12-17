@@ -1,13 +1,5 @@
 """Keyword search held in memory, small enough for a 512 MB server (ROADMAP 2.3).
 
-`vectorstore.keyword.BM25` keeps one Python tuple per (word, chunk) pair. Over
-the snapshot's 31,119 chunks that is 2 million tuples and about 290 MB, four
-times the ~75 MB of headroom 0.7 left. `CompactBM25` keeps the same numbers in
-flat numpy arrays (about a tenth of the size) and computes the same scores,
-bit for bit: the same tokenizer, the same idf, and the same float32
-operations in the same order, only applied to arrays instead of one posting at
-a time. `tests/test_db_keyword.py` checks the equality on the real chunks.
-
 `KeywordIndex` puts database ids on it, and `KeywordIndex.load` builds it from
 Postgres at startup, reading chunks in batches so all their text is never in
 memory at once. `KeywordIndex.cached` keeps a copy on disk and rebuilds it only
@@ -263,11 +255,6 @@ def fingerprint(conn: psycopg.Connection, scope=None) -> dict:
 class LakebaseKeyword:
     """Keyword scores from a `lakebase_bm25` index, in place of a KeywordIndex.
 
-    The same interface (`scores(query, ids)`), so `PgVectorStore` blends it
-    exactly as it blends CompactBM25. Neon's BM25 scores are negative, lower
-    being better; they are negated here, so a stronger match is a larger
-    number and a chunk with no match scores 0, as in ours.
-
     It tokenizes with Postgres's English text search (stemming, its own
     stopwords), so it is its own Results row, never parity.
     """
@@ -295,20 +282,7 @@ class LakebaseKeyword:
     @classmethod
     def for_snapshot(cls, conn: psycopg.Connection, snapshot: dict, schema: str = SCHEMA,
                      kinds: Sequence[str] | None = None) -> LakebaseKeyword:
-        """Over the pinned snapshot's chunks alone, in a table of their own.
-
-        BM25's statistics (document frequencies, average length) come from
-        every row its index covers. An index over all of `chunks` would shift
-        the evaluation's scores as soon as the refresh job (2.7) adds filings,
-        so the evaluation gets its own table, one per snapshot version.
-
-        The table is stamped with what it was built from (the chunks' ids and
-        a hash of their text, computed inside Postgres) and rebuilt when that
-        changes: re-chunking or a new parser (4.1, 4.4, 4.6) re-ingests the
-        same filings with new text. It copies from `chunks` on the
-        connection's search path (tests use a throwaway schema, which then
-        holds the table too).
-        """
+        """Over the pinned snapshot's chunks alone, in a table of their own."""
         from psycopg import sql
 
         kinds = list(config.SEARCH_KINDS if kinds is None else kinds)

@@ -1,16 +1,5 @@
 """Work out what kind of question this is.
 
-The order matters more than the cleverness. Most questions are settled by a
-rule that costs nothing, and only the genuinely ambiguous ones reach the
-model - which is the difference between one API call per question and three,
-and on a free tier that is the difference between working all day and being
-locked out by lunchtime.
-
-Every path returns an Intent. There is no failure mode where classification
-raises and takes the question down with it: a model that is unreachable, or
-whose reply does not fit `schemas.IntentResult` even when asked again (3.3),
-falls back to a route that still answers.
-
 Built for SEC filings (NEO, the SEC classifier, 2026-11-29). The classifier it
 replaced was the old document-chat app's: written for uploaded files, blind to
 the conversation, and run at temperature 1.0, it sent complete filing
@@ -173,13 +162,7 @@ def classify(
 
 
 def _fallback(has_index: bool, reason: str) -> Intent:
-    """Where a question goes when classification could not be done.
-
-    With documents indexed the safe default is to retrieve: an answer grounded
-    in the user's files and cited is recoverable if the routing was wrong,
-    whereas answering from memory when the files held the answer looks
-    authoritative and is not.
-    """
+    """Where a question goes when classification could not be done."""
     log.info("classification fell back: %s", reason)
     if has_index:
         return _intent(DOCUMENT_QUERY, "fallback", reason)

@@ -5,8 +5,6 @@
     python -m evaluation.evaluate --name "Hybrid (RRF)" --out hybrid_rrf --order 15 --fusion rrf
     python -m evaluation.evaluate --name "Answer at 0.3" --out temp_03 --answer-temperature 0.3 --answer-host bedrock
 
-Four steps, each resumable from its cache:
-
   1. answer   every case through the pipeline as it runs (answers.py caches each).
   2. retrieve score retrieval against the golden spans (metrics.py). Recall@5 is
               scored on the passages the answer model was given. Recall@10 and
@@ -25,9 +23,6 @@ Four steps, each resumable from its cache:
   4. write    evaluation/results/{out}.json: every metric as a mean with a 95%
               bootstrap interval, plus $/query and p50/p95 latency (1.7). The
               Results block of ROADMAP.md is re-rendered from it.
-
-Retrieval scores are free. The judge is about $1.10 for 89 cases, and answers
-about $0.04 on Groq.
 """
 
 from __future__ import annotations

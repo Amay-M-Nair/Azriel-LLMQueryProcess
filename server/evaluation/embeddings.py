@@ -2,8 +2,6 @@
 
     python -m evaluation.embeddings --answers 61a247df783e      (from server/)
 
-The same passages, searched the same way, embedded by each model:
-
 - **minilm**: today's `all-MiniLM-L6-v2` (fp32, 256 tokens, mean-pooled).
 - **bge**: `BAAI/bge-small-en-v1.5` (512 tokens, CLS-pooled), questions
   embedded as they are.
@@ -12,21 +10,6 @@ The same passages, searched the same way, embedded by each model:
 - **minilm_int8**: today's model run as the int8 ONNX export from 0.7, for
   both passages and questions. 0.7 kept it as Render's fallback if memory runs
   short, on condition that this comparison shows it costs no recall.
-
-The passages are 4.4's recursive chunks (the snapshot's text chunks), searched
-in memory with 4.4's `Index`: the store's pool, blend, similarity floor and
-keyword rescue, CompactBM25 for the keyword half, and each case's recorded
-4.3 filter and search query. Only the vectors differ, so the minilm row
-repeats 4.4's recursive row exactly. No language model is called. Passage
-vectors are cached in data/embeddings/ (minilm's in data/chunking/, 4.4's).
-
-Every row is searched with MiniLM's similarity floor (0.12), as measured.
-bge's cosines sit much higher, so there the floor removes almost nothing; each
-row reports how often it cut a top-10 short, and the cosines it saw. The
-winner's own floor (0.46) was set from those afterwards (NEO.md, 4.6).
-
-Writes evaluation/results/embeddings_<row>.json, four retrieval-only Results
-rows, with paired differences against minilm.
 """
 
 from __future__ import annotations

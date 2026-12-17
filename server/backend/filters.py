@@ -1,8 +1,5 @@
 """Search only the filings a question asks about (ROADMAP 4.3).
 
-The facets stage (`backend.facets`) reads the companies and fiscal periods a
-question names. `filters_for` turns them into the exact filings to search:
-
 - A period with a company, year and period is that filing: AAPL FY2026 is
   Apple's fiscal 2026 10-K, MSFT Q3 2026 its Q3 10-Q.
 - **Q4 has no filing of its own**, so it is that fiscal year's 10-K and Q3 10-Q:
@@ -12,18 +9,6 @@ question names. `filters_for` turns them into the exact filings to search:
 - A quarter with no year is the newest filing for that quarter.
 - A company with no year or period is every filing of that company.
 - A comparison names several periods; their filings are searched together.
-
-Fiscal years and periods are each company's own, as stored on every filing
-from its cover data (Apple's year ends in September, Microsoft's in June).
-
-When a period matches no filing in the store (a year the index does not hold),
-it is left out; when none of them matches anything, the search is not
-narrowed at all, as before 4.3, so a question about something not indexed
-still gets its nearest excerpts. One case is settled before the search
-instead (`outside_index`, NEO R3): when every period the question names is a
-fiscal year no stored filing of that company can report, even as a
-comparative or an outlook, the question is declined without searching. A store the reader has already narrowed (the
-UI's company, year or quarter) is not narrowed again: the reader's choice wins.
 """
 
 from __future__ import annotations
@@ -62,16 +47,7 @@ YEARS_AFTER_HELD = 1
 
 
 def outside_index(facets: QueryFacets | None, store) -> str | None:
-    """Why no stored filing can speak to the question, or None (NEO, R3).
-
-    Only when every period the question names has a company and a fiscal year,
-    the company is in the index, and the year is beyond anything its filings
-    report: more than one year after its newest (no outlook reaches that far)
-    or more than two years before its oldest (no comparative column reaches
-    back that far). Anything nearer, a period without a year, or a company the
-    index does not follow is left to the search and the answer model, as 4.3
-    leaves it. A store the reader narrowed is left alone, as `filters_for` does.
-    """
+    """Why no stored filing can speak to the question, or None (NEO, R3)."""
     if facets is None or not facets.periods:
         return None
     if not hasattr(store, "filings") or store.narrowed:

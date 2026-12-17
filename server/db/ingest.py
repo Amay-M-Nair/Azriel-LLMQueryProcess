@@ -8,20 +8,7 @@
     python -m db.ingest --reembed                  # re-embed stored chunks with config.EMBED_MODEL (4.6)
     ... --test                                     # the Neon test branch instead
 
-Every step but the last is the FAISS index's own (`ingestion.filings`): the
-same HTML-to-text loader, the same chunker, the same embedder, the same chunk
-names and metadata, filings in the same order. So Postgres holds exactly the
-chunks the baseline was measured on, with row ids in FAISS's order, which is
-what the parity check (2.6) compares.
-
-Each filing is written in one transaction - its row, then its chunks by binary
-COPY, so the vectors arrive as exact float32 - and a failure leaves none of it
-behind. A filing already stored with the same SHA-256 is skipped, so a rerun
-inserts nothing; one whose file changed is replaced. The schema migrations run
-first, so a fresh Neon branch needs nothing else.
-
-Lives in db/ rather than ingestion/ so the baseline is not marked stale before
-2.6 (see NEO.md, 2.2).
+Lives in db/, not ingestion/, so adding it does not mark the evaluation's results stale.
 """
 
 from __future__ import annotations
@@ -90,12 +77,6 @@ def snapshot_chunks(snapshot: dict, cache_dir: Path | None = None) -> list[Chunk
     """Every pinned filing's chunks, in ingest order, without embedding: the
     chunks the evaluation searches, for checks that need their text (2.3's
     real-data check, the memory tools).
-
-    Chunking 72 filings takes minutes, so the result is kept in
-    data/snapshot_chunks/, under a key made of the pinned filings' hashes and
-    the code that turns them into chunks (loader, chunker, chunk settings).
-    It replaces the FAISS index's metadata.json, which held the same chunks
-    (checked identical, field for field, when FAISS was retired: NEO, P5).
     """
     import hashlib
     import json

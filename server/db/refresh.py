@@ -5,24 +5,10 @@
     python -m db.refresh --test        # the Neon test branch instead
     python -m db.refresh --ticker AAPL --ticker MSFT
 
-For each company in `config.TRACKED_TICKERS`, EDGAR's listing (1.1) is compared
-with what `filings` already holds, by accession number, and each 10-K or 10-Q
-that is new, and filed no earlier than the newest one stored, goes through 2.4's
-ingest: fetch, parse, chunk, embed, store, then reindex the keyword search.
-EDGAR's recent listing reaches back years, so "not stored" alone would pull in
-history from before the index began.
-
 It writes to the live index only, and never touches the pinned snapshot: its
 filings are already stored, and the refresh only inserts. The evaluation reads
 the snapshot's filings alone (and its own keyword table), so a refresh never
-moves a score.
-
-A failure on one company is logged and the others carry on; the run exits 1 if
-any company failed. Every run appends what it found and added to
-data/refresh_log.jsonl, for whatever runs it on a schedule (9.4).
-
-Lives in db/ rather than ingestion/ (where ROADMAP.md names it), as 2.4 does,
-so that adding it does not mark the evaluation's results stale.
+moves a score. Lives in db/, not ingestion/, so adding it does not mark the results stale.
 """
 
 from __future__ import annotations

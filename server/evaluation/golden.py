@@ -1,21 +1,5 @@
 """The golden set (ROADMAP 1.4): hand-verified questions over the pinned snapshot.
 
-Every case says which passages answer it as **text spans**: an accession
-number plus character offsets into that filing's text, with the quoted text
-itself alongside. Offsets are what retrieval is scored against (a chunk is
-relevant if it overlaps a span), and they survive re-chunking and the move to
-Postgres, because they point into the filing rather than into an index. The
-quote is what makes them survive a change of parser too: if 4.1 changes the
-text, each span can be found again by its quote.
-
-Offsets are into `document_loader.html_text` of the pinned filing, the text
-1.3 indexes. `TEXT_VERSION` names it, and `check` fails if a quote is no
-longer at its offsets.
-
-Two files, one schema:
-  evaluation/golden_candidates.jsonl   drafted, not yet checked by a person
-  evaluation/golden.jsonl              approved by hand; this is the golden set
-
     python -m evaluation.golden check                          # validate both files against the filings
     python -m evaluation.golden search AAPL FY2026 "net sales" # find passages to quote
     python -m evaluation.golden locate drafts.jsonl            # fill in offsets from quotes

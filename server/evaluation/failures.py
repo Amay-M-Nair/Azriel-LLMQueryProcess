@@ -3,9 +3,6 @@
     python -m evaluation.failures                    (the 5.4 run, refusal_path)
     python -m evaluation.failures --run hyde_full
 
-Reads a full run's results file and its cached answer records; no model is
-called. Writes evaluation/results/failure_taxonomy.json.
-
 **A failure** is
 - an answerable case that was declined, or answered with answer_correctness
   under CORRECTNESS_CUT, or that states none of the reference's figures, or (a
@@ -25,14 +22,6 @@ three ways as NEO's 5.x review proposed):
 5. `wrong_refusal`: every piece of evidence was given, and the answer declined.
 6. `generation`: every piece of evidence was given, and the answer is wrong;
    or an unanswerable case answered.
-
-**The hand check** is evaluation/failure_review.json: a verdict per tagged case
-(real, incomplete, not_a_failure) and whether a wrong figure was stated as the
-answer (critical). Cases tagged but not reviewed are listed as unchecked.
-
-Flags say which later phase owns the fix: `q4` (a fourth quarter, the year less
-nine months: 6.1), `derived` (a figure worked out from others: 6.1's calculator),
-`summary` (6.1's sub-questions, R4 case 6).
 """
 
 from __future__ import annotations

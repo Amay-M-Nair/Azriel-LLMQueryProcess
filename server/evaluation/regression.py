@@ -2,20 +2,6 @@
 
     python -m evaluation.regression --set baseline    # thresholds from results/baseline.json
     python -m evaluation.regression                   # check that run against them
-
-The rule, set once from a run and changed only on purpose:
-
-  floors    each quality metric's floor is the lower end of that run's 95%
-            bootstrap interval. Falling below it is more than resampling the
-            questions would explain.
-  ceilings  $/query may grow by half and p95 latency may double before it
-            fails: latency moves with the network and the machine.
-  same set  a run on another snapshot, or with cases left ungraded, fails:
-            its numbers are not comparable.
-
-tests/test_regression.py runs the check, and tests/test_roadmap.py already
-fails when the pipeline changes after the last run, so a change has to be
-re-measured, and the new numbers have to clear the floors.
 """
 
 from __future__ import annotations

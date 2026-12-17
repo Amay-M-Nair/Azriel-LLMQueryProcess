@@ -138,16 +138,7 @@ def process(
     on_stage: Callable[[str], None] | None = None,
     length: str = prompts.DEFAULT_LENGTH,
 ) -> Plan:
-    """Preprocess, classify, route, and prepare the answer.
-
-    No model is called for the answer here - the caller streams it - but
-    classification and rewriting may each spend one call, and the trace
-    records how many were spent.
-
-    `on_stage` is called with a short description before each step. Deciding
-    how to answer takes several seconds, most of it classification, and a
-    caller with no way to say what is happening can only show dead air.
-    """
+    """Preprocess, classify, route, and prepare the answer."""
     history = history or []
     say = on_stage or (lambda _message: None)
     query = preprocess(question)

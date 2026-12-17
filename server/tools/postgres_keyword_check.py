@@ -2,23 +2,9 @@
 
     python -m tools.postgres_keyword_check     # from server/, needs TEST_DATABASE_URL and the pinned filings
 
-The roadmap names pg_search (ParadeDB). Neon has deprecated it: the extension
-is still listed, but creating it is refused, and Neon's replacement for BM25
-is its own `lakebase_text` (`lakebase_bm25` indexes over a tsvector). This
-records the pg_search refusal, then checks lakebase_text instead.
-
-It loads Apple's 1,808 real chunks into a throwaway schema on the Neon *test*
-branch, indexes them, and runs the answerable golden questions about Apple
-through it and through our BM25 over the same chunks: how far the two agree,
-how each does on the golden spans (keyword search alone, top 10), how long
-the query takes inside Postgres, and the index's size. The schema is dropped
-afterwards, and any extension this run created.
-
 A comparison for the record, not a switch: lakebase_text tokenizes with
 Postgres's English text search (stemming, its own stopwords) and scores with
 its own BM25, so adopting it would be its own Results row, never parity (2.6).
-
-Writes evaluation/results/postgres_keyword_check.json.
 """
 
 from __future__ import annotations

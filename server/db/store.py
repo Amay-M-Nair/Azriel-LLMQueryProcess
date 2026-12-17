@@ -1,15 +1,5 @@
 """Search over the chunks in Postgres (ROADMAP 2.2).
 
-`PgVectorStore` answers the questions the pipeline asks of the FAISS
-`VectorStore` - `len(store)`, `store.sources`, `store.total_words` and
-`store.search(...)` - with the same answers, plus filters by company, form,
-fiscal year, fiscal period, section and filing.
-
-Search is an exact scan (no vector index), and ranks by inner product
-(`<#>`), the metric FAISS's `IndexFlatIP` uses. The vectors are unit length, so
-it equals the cosine similarity, without the division `<=>` would add. Ties are
-broken by row id, which is ingest order: the order FAISS holds the chunks in.
-
 The keyword half of hybrid search is a `KeywordIndex` (db/keyword.py), BM25
 over the same chunks, kept in memory and loaded from Postgres at startup, or
 lakebase_text inside Postgres (NEO D4). The two signals are fused one of two
@@ -49,10 +39,6 @@ CHUNK_COLUMNS = ("id, chunk_id, accession, ticker, form, fiscal_year, fiscal_per
 class Filters:
     """Each field, when not empty, keeps only chunks whose value is one of
     those listed; the fields combine with AND.
-
-    Lists rather than single values, because some questions span filings: a
-    Q4 question needs that year's 10-K and its Q3 10-Q (fiscal_years=(2025,),
-    fiscal_periods=("FY", "Q3")), a year-over-year one two fiscal years.
     """
 
     tickers: tuple[str, ...] = ()
@@ -110,13 +96,7 @@ class PgVectorStore:
                  fusion: str | None = None):
         """`conn` must have pgvector's types registered (`db.connection.connect`
         does that). Without `keyword`, search ranks by meaning alone.
-
-        `fusion` ("blend" or "rrf") is how the two halves of a hybrid search
-        combine; by default `config.HYBRID_FUSION`, read at each search.
-
-        The store holds only chunks of `kinds` (default `config.SEARCH_KINDS`),
-        unless `scope` names kinds itself: from 4.2 Neon also holds table
-        chunks, which search leaves out until they are adopted (NEO, 4.2)."""
+        """
         self.conn = conn
         scope = scope or Filters()
         if not scope.kinds:
@@ -191,13 +171,7 @@ class PgVectorStore:
         min_similarity: float | None = None,
         filters: Filters | None = None,
     ) -> list[tuple[Chunk, float]]:
-        """Rank chunks by meaning, and by keyword overlap when a query is given.
-
-        The same contract as `VectorStore.search`: the score returned is
-        always the cosine similarity, while the keyword signal only changes
-        the order; `min_similarity` drops chunks unlike the question unless
-        their keyword score rescues them.
-        """
+        """Rank chunks by meaning, and by keyword overlap when a query is given."""
         total = self.count(filters)
         if total == 0:
             return []
@@ -292,12 +266,6 @@ def blend(cosine: np.ndarray, ids: np.ndarray, raw: np.ndarray):
 def rrf(cosine: np.ndarray, ids: np.ndarray, raw: np.ndarray):
     """Reciprocal rank fusion (Cormack, Clarke and Buettcher, 2009) over the
     same pool `blend` re-orders (ROADMAP 4.5).
-
-    The pool arrives best first by meaning, so a chunk's rank by meaning is
-    its place in it (ties already broken by id). Its rank by keywords is its
-    place among the chunks with a keyword match; a chunk with none gets no
-    keyword term. Each chunk scores 1/(K + rank) summed over the two lists,
-    K = `config.RRF_K`. Ties keep the order by meaning.
 
     Returns what `blend` returns, so the similarity floor and its keyword
     rescue (`lexical`, the keyword score over the pool's best) work unchanged.

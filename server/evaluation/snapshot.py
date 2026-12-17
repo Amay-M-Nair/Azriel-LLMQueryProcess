@@ -1,21 +1,9 @@
 """The pinned snapshot (ROADMAP 1.2): exactly which filings the evaluation runs on.
 
-The live index follows EDGAR as new filings arrive. The evaluation does not:
-it runs on the filings listed in evaluation/snapshot.json, pinned by
-accession number and SHA-256, so a score moves only when the code does.
-
-A snapshot holds, per company, its three newest *complete* fiscal years: a
-year counts once its 10-K and all three of its 10-Qs are filed. A year still
-in progress is left out rather than half-included, so every company
-contributes the same shape: 3 x (Q1, Q2, Q3, FY) = 12 filings.
-
     python -m evaluation.snapshot                  # fetch the pinned filings, check every hash
     python -m evaluation.snapshot --fresh          # ... into an empty folder, proving it reproduces
     python -m evaluation.snapshot --build          # re-pick from EDGAR (default companies)
     python -m evaluation.snapshot --build AAPL KO  # ... for these companies
-
-Rebuilding writes a new `version` only if the pinned filings changed. Every
-evaluation result records the version it ran on.
 """
 
 from __future__ import annotations

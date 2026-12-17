@@ -4,15 +4,6 @@ Two prompts, two contracts. A retrieval answer is bound to the excerpts and
 must cite them; a direct answer has nothing to cite and must not pretend
 otherwise. Keeping them apart is what stops a general question picking up
 citation machinery that has nothing behind it.
-
-Both come back as a `schemas.Answer` (ROADMAP 3.3): claims, each with the
-excerpts it rests on, or a decline. The schema holds the contract the prompts
-state - a retrieval answer's claims each cite one of its excerpts, a direct
-answer's cite none - and a reply that breaks it is shown back to the model
-once before the answer fails.
-
-Nothing here decides *which* path a question takes - that is the router's
-job - and nothing here touches Streamlit.
 """
 
 from backend import refusal
@@ -44,10 +35,6 @@ def build_prompt(
     figure come from?" retrieves the right excerpts and still reads as a
     non-sequitur, because the model writing the answer never saw what it was
     being asked about.
-
-    It is kept in its own block, and the system prompt says plainly that it is
-    not evidence. Given a conversation and sources run together, a model will
-    cite the conversation.
     """
     blocks = []
     for index, (chunk, _score) in enumerate(retrieved, start=1):

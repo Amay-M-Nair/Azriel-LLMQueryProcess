@@ -2,26 +2,12 @@
 
     python -m evaluation.chunking --answers 61a247df783e      (from server/)
 
-Three ways of cutting the pinned filings into passages, searched the same way:
-
 - **recursive**: today's chunks, 160 words with 40 overlapping, cut anywhere.
 - **section-aware**: the same splitter, run inside each 4.1 section, so no
   chunk spans two sections.
 - **parent-child**: small chunks (48 words, 8 overlapping) are searched, and
   each match hands the model the recursive chunk holding most of it, so the
   model sees as much text as today while the search matches finer passages.
-
-Each variant is embedded with MiniLM, the model 4.4 was measured with
-(cached in data/chunking/), and searched in
-memory with the store's own hybrid search: the same pool, blend, similarity
-floor and keyword rescue, with CompactBM25 for the keyword half and each
-case's recorded 4.3 filter. Only the cutting differs between the variants, so
-they compare fairly; their absolute numbers can differ a little from Neon's,
-whose keyword half is lakebase_text. No model is called.
-
-Every answerable case is searched with the query its cached answer recorded.
-Writes evaluation/results/chunking_{recursive,section,parent_child}.json,
-three retrieval-only Results rows, with paired differences against recursive.
 """
 
 from __future__ import annotations

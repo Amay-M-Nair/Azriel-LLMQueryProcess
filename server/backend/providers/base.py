@@ -106,9 +106,6 @@ class Provider(ABC):
         `sources` is how many numbered excerpts the prompt holds, for an
         `Answer` (see `schemas`). Not streamed: a reply is only usable once it
         is whole, and Groq's strict mode sends it whole anyway.
-
-        This default asks for the JSON in the system prompt and hopes. A
-        provider with a schema mode overrides it.
         """
         raw = self.complete(f"{system}\n\n{schema_instruction(schema)}", prompt)
         return validate_reply(schema, raw, sources)

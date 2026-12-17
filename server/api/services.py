@@ -9,9 +9,6 @@
   minutes one cheap query checks whether the chunks changed (an ingest or the
   2.7 refresh), and the index is rebuilt if they did.
 - The answer provider (Groq by default), metered per question by the pipeline.
-
-The query embedder is loaded at start, not on the first question, so the
-first visitor does not wait for it.
 """
 
 from __future__ import annotations

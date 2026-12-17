@@ -1,16 +1,5 @@
 """Read what a filing question is about: companies, fiscal periods, the figure.
 
-"What was Apple's net income for fiscal 2026?" is about AAPL, fiscal 2026, the
-whole year, net income. ROADMAP 4.3 filters the search on exactly that, so a
-question about fiscal 2026 stops retrieving fiscal 2025's excerpts. This reads
-it, as a validated `schemas.QueryFacets`, from the standalone question (after
-the rewrite), on the cheap model at temperature 0.
-
-Built after 3.3 at the owner's request (NEO), ahead of 4.3. For now the facets
-are only recorded, on the trace and in the evaluation's answer records, where
-they are scored against the golden set's `about`. Nothing is filtered on them
-until 4.3, so they cannot change an answer yet.
-
 Like classifying and rewriting, it never takes the question down: a reply
 that does not validate, or a call that fails, leaves the facets unknown.
 """

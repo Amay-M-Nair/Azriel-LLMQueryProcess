@@ -1,17 +1,8 @@
 """Review drafted golden-set cases by hand (ROADMAP 1.4).
 
-    ../.venv/Scripts/streamlit.exe run evaluation/review_app.py      (from server/)
-
-One candidate at a time: the question, the proposed answer, and each cited
-passage highlighted inside its filing's text, so it can be checked against
-the source in seconds. Approve it (optionally correcting the answer), reject
-it with a reason, or skip it for later.
-
   approved   -> evaluation/golden.jsonl, with your name and today's date
   rejected   -> evaluation/golden_rejected.jsonl, with your reason
   candidates -> evaluation/golden_candidates.jsonl is never modified here
-
-Everything is written the moment you click, so closing the page loses nothing.
 """
 
 from __future__ import annotations

@@ -1,36 +1,4 @@
-"""Exact evaluation metrics, from scratch in NumPy (ROADMAP 1.5).
-
-Retrieval is scored against the golden set's **evidence**, not against chunks.
-A golden case lists the spans of filing text that answer it; a retrieved
-chunk *covers* a span when they overlap enough (`covers`). Scoring at the
-level of evidence is what lets the numbers survive a change of chunking: a
-smaller chunk size cannot score better just by cutting one answer into more
-pieces, because each span counts once however many chunks cover it.
-
-For one question, with `k` retrieved chunks in rank order:
-
-  recall@k   the share of the question's spans covered by the top k chunks.
-  RR         1 / the rank of the first chunk that covers any span (0 if none);
-             MRR is its mean over questions.
-  nDCG@k     each rank earns a gain of 1 if its chunk covers a span that no
-             higher-ranked chunk covered, discounted by log2(rank + 1); divided
-             by the best possible, every span covered in the first ranks. A
-             second chunk on the same span earns nothing, so nDCG cannot
-             exceed 1.
-
-Questions with no spans (the unanswerable ones) have no retrieval score:
-there is nothing to find, and how well a system declines is measured
-separately (5.4).
-
-Across questions, each metric is reported as a mean with a bootstrap 95%
-confidence interval: resample the questions with replacement, recompute the
-mean, and take the 2.5th and 97.5th percentiles. Two configurations run on
-the same questions are compared with a paired bootstrap of their difference,
-which is what decides whether an ablation row is an improvement or noise.
-
-Cohen's kappa measures agreement between two raters beyond what chance alone
-would produce. 7.5 uses it to calibrate the RAGAS judge against hand labels.
-"""
+"""Exact evaluation metrics, from scratch in NumPy (ROADMAP 1.5)."""
 
 from __future__ import annotations
 
@@ -60,14 +28,7 @@ class Range:
 # --- Matching chunks to evidence ---------------------------------------------------------
 
 def covers(chunk: Range, span: Range, min_coverage: float = DEFAULT_MIN_COVERAGE) -> bool:
-    """Does this chunk hold enough of this span to count as having found it?
-
-    The overlap is measured against the shorter of the two. A chunk that
-    holds at least `min_coverage` of a short span (a table row) has found it.
-    A chunk that lies mostly inside a long span (a paragraph longer than a
-    chunk) has found part of it, and that is a hit too. A chunk that only
-    grazes the edge of a span, as overlapping windows do, has not.
-    """
+    """Does this chunk hold enough of this span to count as having found it?"""
     if chunk.accession != span.accession:
         return False
     overlap = min(chunk.end, span.end) - max(chunk.start, span.start)
@@ -148,13 +109,7 @@ def score_question(retrieved: Sequence[Range], spans: Sequence[Range], ks: Seque
 def bootstrap_ci(values: Sequence[float], statistic: Callable[[np.ndarray], float] = np.mean,
                  resamples: int = DEFAULT_RESAMPLES, confidence: float = 0.95,
                  seed: int = DEFAULT_SEED) -> tuple[float, float, float]:
-    """(statistic, low, high): a percentile bootstrap interval over the items.
-
-    NaN items (questions a metric does not apply to) are dropped first.
-    `values` may be 2-D, (items x columns), when the statistic needs several
-    numbers per item, such as two raters' labels for kappa; whole rows are
-    resampled together.
-    """
+    """(statistic, low, high): a percentile bootstrap interval over the items."""
     data = np.asarray(values, dtype=float)
     if data.ndim == 1:
         data = data[~np.isnan(data)]

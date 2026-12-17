@@ -1,23 +1,5 @@
 """RAGAS with DeepSeek on AWS Bedrock as the judge, every grade cached (ROADMAP 1.6).
 
-Five RAGAS metrics, scored per answer from 0 to 1:
-
-  faithfulness        are the answer's claims supported by the retrieved passages?
-  answer_relevancy    does the answer address the question that was asked?
-  context_precision   are the passages that matter ranked above the ones that do not?
-  context_recall      do the passages hold what the reference answer needs?
-  answer_correctness  does the answer agree with the golden reference answer?
-
-Grades are cached at two levels, both under data/judge_cache/:
-  scores.jsonl   one line per (answer, metric, judge): a rerun of the same
-                 answers costs no calls at all.
-  calls/{model}/ RAGAS's own cache of each judge call, so a metric interrupted
-                 halfway resumes without repeating calls. One per judge model:
-                 RAGAS keys it by prompt alone.
-
-A throttled call is waited out. Any other failure is recorded and not cached,
-so the next run tries it again.
-
     python -m evaluation.judge --ping           # one tiny call: is the judge reachable?
     python -m evaluation.judge                  # grade 5 answered cases, one per type
     python -m evaluation.judge --ids a b c      # these cases

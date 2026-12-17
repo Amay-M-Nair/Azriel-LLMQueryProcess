@@ -7,22 +7,9 @@
     python -m evaluation.retrieval_only rerank-int8  (5.1: the same, int8)
     ... --answers 2bd778d97b6f                     (which cached answer set to read)
 
-Every answerable golden case is searched again with the exact query its
-cached answer searched with (the record's `search_query`), once as search runs
-today and once with the change, and both are scored against the golden spans
-as the evaluation scores retrieval. No model is called: the filters variant
-reads the facets the cached answer recorded. The rrf and rerank variants
-search both ways within the filter each cached answer recorded (4.3), as the
-pipeline does. The rerank variants also time the reranker: seconds per
-question and per (question, passage) pair, on RERANKER_THREADS threads.
-
 Recall@5 comes from a top-5 search (what the answer model would be given), the
 rest from a top-10 search, as in `evaluation.evaluate`. As a check, the
 unchanged search's top 5 must equal the passages the cached answers were given.
-
-Writes evaluation/results/{table_chunks,facet_filters_retrieval,hybrid_rrf_retrieval,
-reranker_retrieval,reranker_int8_retrieval}.json, a
-retrieval-only Results row with its paired differences, overall and by type.
 """
 
 from __future__ import annotations
