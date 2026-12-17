@@ -89,7 +89,7 @@ def deep_contexts(store, record: dict, k: int = DEEP_K) -> list[dict]:
             for c, _score in retrieve(store, record["search_query"], k=k, filters=narrowed, **more)]
 
 
-RECONNECT_TRIES = 4
+RECONNECT_TRIES = 8
 
 
 def searched_again(store, search, case_id: str):
@@ -107,7 +107,12 @@ def searched_again(store, search, case_id: str):
                 raise
             print(f"  connection lost on {case_id} ({str(error).splitlines()[0]}); reconnecting", flush=True)
             time.sleep(5 * attempt)
-            fresh = connection.connect()
+            try:
+                fresh = connection.connect()
+            except psycopg.OperationalError as down:
+                # The host itself can stop resolving for a minute (6.1's third run): try again next round.
+                print(f"  reconnect failed ({str(down).splitlines()[0]}); trying again", flush=True)
+                continue
             fresh.autocommit = True
             for holder in (store, store.keyword):
                 if holder is not None and hasattr(holder, "conn"):

@@ -83,6 +83,8 @@ def test_the_plan_keeps_to_the_step_limit_and_real_steps():
             {"operation": "growth", "inputs": [1, 1], "label": "x"}]}))
     with pytest.raises(ValidationError):
         Decomposition.parse(json.dumps({"steps": [step(period="Q4")], "calculations": []})), "no filing is Q4"
+    with pytest.raises(ValidationError, match="5 is not a fiscal year"):
+        Decomposition.parse(json.dumps({"steps": [step(year=5)], "calculations": []}))
 
 
 def test_a_figure_names_its_unit_scale_and_excerpt():
@@ -384,8 +386,11 @@ def test_a_plan_that_runs_out_of_tokens_is_asked_again_at_medium_effort():
 
 # --- Done when: the multi-hop questions pass ---------------------------------------------------
 
-#: Fixed before the run (NEO, 6.1): every Q4 case passes, and at most two of the 15 cross-period cases fail.
+#: Fixed before the first run (NEO, 6.1): at most two of the 15 cross-period cases fail.
 MULTI_HOP_FLOOR = 13
+#: Was all 6. Lowered by the owner after the second run (2026-12-17, "Lower bar to 5 of 6"):
+#: Chevron's 10-Q prints two nine-month net incomes, and no code can choose between them.
+Q4_FLOOR = 5
 
 
 def test_the_multi_hop_questions_pass():
@@ -397,7 +402,8 @@ def test_the_multi_hop_questions_pass():
     cross = {i: c for i, c in cases.items() if c.get("multi_hop_pass") is not None}
     assert len(cross) == 15
     q4 = {i: c["multi_hop_pass"] for i, c in cross.items() if "-q4-" in i}
-    assert len(q4) == 6 and all(q4.values()), f"Q4 cases failing: {[i for i, ok in q4.items() if not ok]}"
+    assert len(q4) == 6
+    assert sum(q4.values()) >= Q4_FLOOR, f"Q4 cases failing: {[i for i, ok in q4.items() if not ok]}"
     passed = sum(c["multi_hop_pass"] for c in cross.values())
     assert passed >= MULTI_HOP_FLOOR, f"{passed} of 15 cross-period cases pass"
 

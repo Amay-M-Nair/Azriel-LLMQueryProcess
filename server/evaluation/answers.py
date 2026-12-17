@@ -88,7 +88,8 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
     if (config.MULTI_QUERY or config.HYDE) and config.EXPANSION_POOL != "rrf":
         settings["expansion_pool"] = config.EXPANSION_POOL
     if config.DECOMPOSE:
-        settings["decompose"] = {"max_steps": config.DECOMPOSE_MAX_STEPS, "summaries": config.DECOMPOSE_SUMMARIES}
+        settings["decompose"] = {"max_steps": config.DECOMPOSE_MAX_STEPS, "summaries": config.DECOMPOSE_SUMMARIES,
+                                 "retry_effort": config.DECOMPOSE_RETRY_EFFORT}
     if config.DECLINE_OUTSIDE_INDEX:
         settings["decline_outside_index"] = True
     if config.CHEAP_HOST:

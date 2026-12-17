@@ -48,6 +48,7 @@ EXPANSION_POOL = "union"
 DECOMPOSE = True
 DECOMPOSE_MAX_STEPS = 4
 DECOMPOSE_SUMMARIES = True     # summaries split too, one sub-question per part
+DECOMPOSE_RETRY_EFFORT = "medium"  # the planner asked again at this effort when high runs out of tokens
 
 # Cosine similarity below this counts as "not related", so the model is not handed noise.
 # On the search model's scale: 0.12 for MiniLM, 0.46 for bge-small (NEO, 4.6).

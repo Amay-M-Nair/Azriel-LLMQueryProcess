@@ -257,7 +257,7 @@ P6 (XBRL facts) stays an open proposal; this builds 6.1 as ROADMAP.md words it.
 **Answers on the 27 alone, before the full run** (scratch runs, answers on Bedrock, no judge; R5's free figure check), three rounds:
 1. Multi-hop pass 7 → 12 of 15, Q4 0 → 5 of 6. The answers stated only the result ("grew 13.0%"), so figure recall fell, and Apple Services' reference headline is the dollar change ($14,143 million), which the plan had not worked out. Fix: each change worked out both ways; the answer told to state the figures read.
 2. 13 of 15, but **the reader took Chevron's third quarter (3,539) as its nine months and the answer stated Q4 net income as $8,760 million** (reference $2,770 million), a confident wrong figure. Fix: the Q4 plausibility check, the reader at medium effort, and its prompt names the three-month/nine-month trap.
-3. 11 of 15: Chevron right (12,299 − 9,529 = 2,770, both inputs stated), but the planner swapped "Microsoft Cloud" for the Intelligent Cloud segment (two cases), and the reader took Walmart's **six** months (355,702, 50% of the year) as nine, which the first check's 40% floor let through. Fix: the planner keeps the figure the question names; the floor rose to 60%.
+3. 11 of 15: Chevron right (12,299 − 9,529 = 2,770, both inputs stated), but the planner swapped "Microsoft Cloud" for the Intelligent Cloud segment (two cases), and the reader took 355,702 (50% of the year) as Walmart's nine months, which the first check's 40% floor let through. (Corrected after the third full run: 355,702 is the **Walmart U.S. segment's** nine-month revenue, not a six-month column.) Fix: the planner keeps the figure the question names; the floor rose to 60%.
 - **Run-to-run variation is large:** the plan and the figures are rewritten every run, and Bedrock is not repeatable at temperature 0 (R6), so a case passes in one round and fails in the next. The full run is the measure.
 - **A conflict in the filing itself:** Chevron's Q3 2025 10-Q prints "Net Income (Loss) Attributable to Chevron Corporation" for the nine months as **9,617** in one table and **9,529** in the income statement (the golden reference uses 9,529). The reader took 9,617 in round 1. Nothing in the code can choose between the two; P6 (XBRL facts) would.
 - **STELARA** failed in every round: the worldwide figures are not among any step's 20 (a search miss, as in 5.5).
@@ -321,9 +321,35 @@ P6 (XBRL facts) stays an open proposal; this builds 6.1 as ROADMAP.md words it.
   - `cvx-q4-net-income-fy2025`: the filing's own conflict again. The reader took the 10-Q's 9,617, so Q4 = $2,682 million (reference $2,770 million from 9,529). Both inputs are stated and cited.
   - `jnj-stelara-decline-fy2025`: the search miss, as in every round. Neither year's figure is among the steps' 20, and the answer declines.
 - **So the bar stands at 13 of 15 with Q4 5 of 6** once the planner fix is counted. The only case between that and "all 6 Q4" is Chevron, which the filing's two printed nine-month figures decide, not the route. That is the owner's call: whether the bar counts a Q4 that is right by one of the filing's own figures.
+- **The owner lowered the bar (2026-12-17, "Lower bar to 5 of 6"): at least 5 of the 6 Q4 cases, and still at least 13 of the 15 cross-period cases** (`Q4_FLOOR`, `MULTI_HOP_FLOOR` in `tests/test_decompose.py`). The planner's retry effort is now a setting (`config.DECOMPOSE_RETRY_EFFORT` = "medium") and part of the answer fingerprint. So the third full run answers every question again, rather than reusing the second run's answers. It also serves as the routed row 6.2 measures against.
+- **A crash found on its first try:** at question 9 (`aapl-iphone-followup-fy2025`, "And how did that compare with the year before?") the plan gave a sub-question fiscal year **5**. `SubQuestion` had no year check, so the plan validated, and the search step's `AskedPeriod` raised. Fixed: `SubQuestion` uses the same 1990–2100 check as a facet, so such a plan is asked again (3.3) and otherwise falls back to retrieval. The run was restarted (the schema change gives a new fingerprint anyway).
 - **Off the route:** `jpm-ceo-pay-fy2025` declines now ("The filing does not say Jamie Dimon's total compensation for 2025") instead of "$200,000". `aapl-smartphone-share-fy2026` declines, which makes unanswerable 12 of 12. Both are run-to-run variation, not this round's changes.
 - **Time:** p95 rose 38.7 → 47.8 s (a re-ask adds an answer call on the questions it fires on; run-to-run variation on Bedrock does the rest). 6.2 measures the effort levels behind that.
 - Judge: 491 calls, no errors (30 grades from cache).
+
+**The third full run** (row 37, `results/split_route.json`, answers `06b1e92e68be`, every question answered again; the scoring step was restarted twice when Neon stopped resolving, see below). **Not met even on the lowered bar: multi-hop pass 12 of 15, Q4 4 of 6.** 27 questions took the split route.
+
+| n=89 | 5.4 | Second run | Third run | Third − 5.4 [95%] |
+|---|---|---|---|---|
+| Multi-hop pass (n=15) | 7 | 12 | 12 | Q4 0 → 4 of 6 |
+| Answer correctness | 0.621 | 0.647 | 0.639 | +0.018 [−0.021, +0.059] |
+| Figure recall (n=79) | 0.581 | 0.642 | **0.649** | **+0.068 [+0.000, +0.140]** |
+| Recall@20 | 0.757 | 0.766 | 0.760 | +0.004 [−0.027, +0.034] |
+| Context recall | 0.911 | 0.949 | **0.948** | **+0.036 [+0.002, +0.079]** |
+| Faithfulness | 0.978 | 0.994 | 0.968 | −0.009 [−0.049, +0.031] |
+| Answer relevancy | 0.867 | 0.861 | 0.864 | −0.003 [−0.034, +0.026] |
+| Unanswerable declined | 11/12 | 12/12 | 10/12 | |
+| Answerable wrongly declined | 4/89 | 2/89 | 2/89 | |
+| $/query | $0.00151 | $0.00222 | $0.00218 | |
+| p50 / p95 | 18.7 s / 24.7 s | 21.9 s / 47.8 s | 18.6 s / 31.3 s | |
+
+- **JPM Q4 passes** (the planner's retry was not needed this time: no plan ran out of tokens).
+- **Walmart Q4 failed, having passed in the second run.** The planner wrote the nine-month step as "Walmart's total revenues for the nine months ended October 31, 2025" (second run: "total revenue for the nine months …"). Its search did not return the consolidated income statement (522,507), only segment tables. The reader took the Walmart U.S. segment's 355,702, **the plausibility check withheld the result** (50% of the year), and the answer declined. No wrong figure was stated; a search miss that turns on the planner's wording.
+- Chevron Q4 and STELARA fail as before.
+- **Run-to-run variation decides the bar now:** across the two runs, every case but Chevron and STELARA has passed at least once, but never all in one run.
+- Off the route: `jpm-ceo-pay-fy2025` and `aapl-smartphone-share-fy2026` answered again (unanswerable 10 of 12), as in the first run; the second run's 12 of 12 was variation.
+- Invalid replies 6 of 266 (4 answer re-asks for unstated worked figures, 2 HyDE). Judge: 433 calls, no errors.
+- **Two fixes on the way:** a sub-question's fiscal year is checked (above), and the scorer's reconnect retries a reconnect that fails (`evaluate.searched_again`, `RECONNECT_TRIES` 4 → 8): Neon's host stopped resolving for a minute twice during scoring.
 
 ### Phase 6 — Versions checked (2026-12-15)
 Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is not edited. Phase 6 touches the model calls (Groq, and Bedrock through the openai SDK) and the schemas.
