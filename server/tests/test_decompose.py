@@ -83,8 +83,6 @@ def test_the_plan_keeps_to_the_step_limit_and_real_steps():
             {"operation": "growth", "inputs": [1, 1], "label": "x"}]}))
     with pytest.raises(ValidationError):
         Decomposition.parse(json.dumps({"steps": [step(period="Q4")], "calculations": []})), "no filing is Q4"
-    with pytest.raises(ValidationError, match="5 is not a fiscal year"):
-        Decomposition.parse(json.dumps({"steps": [step(year=5)], "calculations": []}))
 
 
 def test_a_figure_names_its_unit_scale_and_excerpt():

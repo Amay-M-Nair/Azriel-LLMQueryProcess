@@ -351,6 +351,10 @@ P6 (XBRL facts) stays an open proposal; this builds 6.1 as ROADMAP.md words it.
 - Invalid replies 6 of 266 (4 answer re-asks for unstated worked figures, 2 HyDE). Judge: 433 calls, no errors.
 - **Two fixes on the way:** a sub-question's fiscal year is checked (above), and the scorer's reconnect retries a reconnect that fails (`evaluate.searched_again`, `RECONNECT_TRIES` 4 → 8): Neon's host stopped resolving for a minute twice during scoring.
 
+**Back to the second run's build (2026-12-17, owner: "no get back to prev build where all metrics were better").** The third run's changes to what answers are made are reversed: the planner's retry effort is a fixed "medium" again (not a setting, not in the fingerprint), and `SubQuestion` has no fiscal-year check again. `results/split_route.json` and row 37 are the second run's again (answers `ba1ea861d58e`; the restored code gives that fingerprint with `--answer-host bedrock`, so the row and the build agree). Kept: the owner's lowered bar (`Q4_FLOOR` = 5), the scorer's reconnect retry (scoring only; not in the fingerprint), and these notes.
+- **6.1 stands at 12 of 15 with Q4 4 of 6, not met.** The third run's numbers above stay as a record: they measured run-to-run variation on nearly the same build.
+- **Known again:** a plan that gives a sub-question an impossible fiscal year (the third run's year 5) raises in the search step and stops that question. The check was the fix; it is off with the revert.
+
 ### Phase 6 — Versions checked (2026-12-15)
 Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is not edited. Phase 6 touches the model calls (Groq, and Bedrock through the openai SDK) and the schemas.
 

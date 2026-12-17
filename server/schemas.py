@@ -304,9 +304,6 @@ class SubQuestion(Reply):
     fiscal_period: FilingPeriod | None = Field(
         description="The filing to search: FY for the 10-K, Q1-Q3 for a 10-Q, or null.")
 
-    # The same check as a facet's: a plan once gave fiscal year 5 for a follow-up (6.1's third run).
-    plausible_year = field_validator("fiscal_year")(AskedPeriod.plausible_year.__func__)
-
     @field_validator("question")
     @classmethod
     def one_line(cls, value: str) -> str:

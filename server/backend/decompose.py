@@ -43,7 +43,7 @@ from utils import config, logs, prompts
 log = logs.get(__name__)
 
 PLANNED = "planned by the model"
-PLANNED_SHORTER = "planned by the model again at lower effort, after high effort ran out of tokens"
+PLANNED_SHORTER = "planned by the model at medium effort, after high effort ran out of tokens"
 READ = "read by the model"
 
 
@@ -149,9 +149,9 @@ def plan(question: str, facets: QueryFacets | None, why: str, provider: Provider
         except OutOfTokens as exc:
             # High effort can think past the token cap (6.1's second full run:
             # jpm-q4-net-income lost its plan this way). Once more, thinking less.
-            log.info("planning ran out of tokens; asking again at %s effort: %s", config.DECOMPOSE_RETRY_EFFORT, logs.redact(exc))
+            log.info("planning ran out of tokens; asking again at medium effort: %s", logs.redact(exc))
             staged, reason = copy.copy(staged), PLANNED_SHORTER
-            staged.reasoning_effort = config.DECOMPOSE_RETRY_EFFORT
+            staged.reasoning_effort = "medium"
             reply = staged.complete_validated(system, user, Decomposition)
     except InvalidReply as exc:
         log.info("the plan did not validate: %s", exc)
