@@ -332,6 +332,16 @@ Rules, in order:
    not evidence. Never cite it, and never treat something said earlier as
    though it came from the excerpts.
 
+8. Every claim is atomic: one fact, and at most one figure. Where a sentence
+   would hold two figures, two periods or two items (revenue in two years, an
+   amount and its growth rate, two segments, a list of line items), write one
+   claim for each, each with its own citations. A comparison is one claim for
+   each side and one for the difference. A claim stands alone: it names its
+   company, its period and what it measures ("Apple's net sales were $391,035
+   million in fiscal 2024."), so it can be checked against its excerpts
+   without the claims around it. Atomic claims are not extra claims: say only
+   what the question needs, and leave out figures it did not ask for.
+
 {length}"""
 
 DIRECT_SYSTEM = """You are answering from your own knowledge.

@@ -1,0 +1,44 @@
+{
+  "split_route": {
+    "run": "split_route",
+    "configuration": "Split route (6.1)",
+    "answers_set": "ba1ea861d58e",
+    "answers": 101,
+    "answered": 87,
+    "claims": 202,
+    "claims_per_answer": 2.32183908045977,
+    "compound_claims": 55,
+    "compound_by_figures": 55,
+    "compound_by_sentences": 0,
+    "compound_claim_rate": 0.2722772277227723,
+    "answers_with_a_compound_claim": 20,
+    "worst": [
+      {
+        "case_id": "aapl-fiscal-year-definition",
+        "claims": 1,
+        "rate": 1.0
+      },
+      {
+        "case_id": "aapl-iphone-followup-fy2025",
+        "claims": 1,
+        "rate": 1.0
+      },
+      {
+        "case_id": "cvx-oil-equivalent-definition",
+        "claims": 1,
+        "rate": 1.0
+      },
+      {
+        "case_id": "cvx-opec-followup-fy2025",
+        "claims": 1,
+        "rate": 1.0
+      },
+      {
+        "case_id": "cvx-production-outlook-2026",
+        "claims": 1,
+        "rate": 1.0
+      }
+    ],
+    "date": "2026-12-18"
+  }
+}

@@ -203,7 +203,8 @@ class HypotheticalPassage(Reply):
 class Claim(Reply):
     """One statement in an answer, and the excerpts it rests on."""
 
-    text: str = Field(description="One factual statement, without citation markers.")
+    text: str = Field(description="One atomic factual statement: one fact and at most one figure, naming its "
+                                  "company, period and measure, without citation markers.")
     citations: list[int] = Field(description="The numbers of the excerpts that support this statement.")
 
     @field_validator("text")

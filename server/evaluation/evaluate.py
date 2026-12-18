@@ -38,7 +38,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from evaluation import answers, figures, golden, judge, metrics
+from evaluation import answers, claims, figures, golden, judge, metrics
 from evaluation import snapshot as snap
 from ingestion.pipeline import retrieve
 from utils import config, logs
@@ -230,6 +230,11 @@ def build_result(name: str, order: int, cases: list[golden.GoldenCase], records:
     out_metrics["figure_recall"] = with_ci([figure_scores[c.id]["figure_recall"] for c in answerable])
     out_metrics["multi_hop_pass"] = with_ci([figure_scores[c.id].get("multi_hop_pass") for c in answerable
                                              if c.type.value == figures.MULTI_HOP_TYPE])
+    # 7.1: how many claims an answer makes, and the share that state two or more figures.
+    for c in cases:
+        per_case[c.id].update(claims.scores(records[c.id]))
+    out_metrics["claims_per_answer"] = with_ci([per_case[c.id]["claims"] for c in answerable])
+    out_metrics["compound_claim_rate"] = with_ci([per_case[c.id]["compound_claim_rate"] for c in answerable])
     cost = answers.summarize([records[c.id] for c in cases])
     out_metrics["cost_per_query"] = cost["cost_per_query"]
     out_metrics["p50_seconds"] = cost["p50_seconds"]
@@ -258,7 +263,7 @@ def build_result(name: str, order: int, cases: list[golden.GoldenCase], records:
         "refusals": refused,
         "answer_models": dict(answer_models),
         "answer_hosts": answer_hosts(records),
-        "by_type": by_type(answerable, per_case, retrieval_names + ["figure_recall", "declined"]
+        "by_type": by_type(answerable, per_case, retrieval_names + ["figure_recall", "compound_claim_rate", "declined"]
                            + (list(judge.METRICS) if grades else [])),
         "per_case": per_case,
     }
