@@ -36,7 +36,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 3 Structured outputs | 3/3 | complete |
 | 4 Parsing and hybrid retrieval | 6/6 | complete |
 | 5 Reranking, expansion, refusal | 5/5 | complete |
-| 6 Routing and cost | 0/3 | 6.1 Decompose route |
+| 6 Routing and cost | 2/3 | 6.1 Decompose route |
 | 7 Verification | 0/5 | 7.1 Claim decomposition |
 | 8 Safety and tracing | 0/3 | 8.1 Adversarial set |
 | 9 React frontend and deployment | 0/6 | 9.1 React app |
@@ -84,6 +84,10 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Refusal path (5.4) | 0.522 [0.423–0.622] | 0.447 [0.358–0.538] | 0.471 [0.388–0.554] | 0.978 [0.949–1.000] |  | 91.7% [75.0%–100.0%] · 4.5% of answerable declined | $0.0015 | 24.7s | 2026-12-14 · 07bcc8d · v1 |
 | Split route (retrieval only) | 0.475 [0.377–0.574] | 0.436 [0.348–0.525] | 0.450 [0.368–0.532] |  |  |  |  |  | 2026-12-14 · c3b1fcd · v1 |
 | Split route (6.1) | 0.541 [0.439–0.640] | 0.463 [0.374–0.551] | 0.487 [0.406–0.568] | 0.994 [0.985–1.000] |  | 100.0% [100.0%–100.0%] · 2.2% of answerable declined | $0.0022 | 47.8s | 2026-12-16 · 83e324a · v1 |
+| All 120b (6.2) | 0.525 [0.427–0.623] | 0.451 [0.362–0.540] | 0.481 [0.399–0.562] | 0.981 [0.953–0.999] |  | 100.0% [100.0%–100.0%] · 2.2% of answerable declined | $0.0024 | 40.5s | 2026-12-18 · 530a5b2 · v1 |
+| Answer on 20b (6.2) | 0.503 [0.401–0.603] | 0.463 [0.372–0.555] | 0.474 [0.391–0.559] | 0.967 [0.941–0.989] |  | 100.0% [100.0%–100.0%] · 1.1% of answerable declined | $0.0014 | 42.7s | 2026-12-18 · 530a5b2 · v1 |
+| Lower effort (6.2) | 0.506 [0.407–0.604] | 0.455 [0.366–0.544] | 0.471 [0.390–0.552] | 0.989 [0.970–1.000] |  | 100.0% [100.0%–100.0%] · 4.5% of answerable declined | $0.0017 | 26.5s | 2026-12-18 · 530a5b2 · v1 |
+| Higher effort (6.2) | 0.510 [0.412–0.608] | 0.451 [0.362–0.541] | 0.471 [0.391–0.553] | 0.982 [0.965–0.995] |  | 91.7% [75.0%–100.0%] · 1.1% of answerable declined | $0.0039 | 81.3s | 2026-12-18 · 993e228 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -323,11 +327,11 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
   - Sub-questions with per-period filters, under a step limit.
   - `calculator.py` for growth, margins, and Q4 flow figures (annual minus nine months).
   - *Done when:* the multi-hop questions pass.
-- [ ] **6.2 Model choice**
+- [x] **6.2 Model choice**
   - 20b vs 120b per route, each with its own effort.
   - Ablations: all-120b vs routed, effort levels, temperature 1.0 vs 0.3.
   - *Done when:* the rows show $/query, p95 and quality.
-- [ ] **6.3 Router accuracy**
+- [x] **6.3 Router accuracy**
   - Confusion matrix, plus the cost of each wrong route.
   - *Done when:* both are reported.
 

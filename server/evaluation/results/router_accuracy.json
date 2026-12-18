@@ -1,0 +1,761 @@
+{
+  "date": "2026-12-18",
+  "questions": 30,
+  "passes": 2,
+  "labels": {
+    "retrieval": 10,
+    "decompose": 5,
+    "direct": 6,
+    "calculate": 5,
+    "clarify": 4
+  },
+  "confusion": {
+    "retrieval": {
+      "retrieval": 9,
+      "decompose": 1,
+      "direct": 0,
+      "calculate": 0,
+      "clarify": 0
+    },
+    "decompose": {
+      "retrieval": 1,
+      "decompose": 4,
+      "direct": 0,
+      "calculate": 0,
+      "clarify": 0
+    },
+    "direct": {
+      "retrieval": 0,
+      "decompose": 0,
+      "direct": 6,
+      "calculate": 0,
+      "clarify": 0
+    },
+    "calculate": {
+      "retrieval": 0,
+      "decompose": 0,
+      "direct": 0,
+      "calculate": 5,
+      "clarify": 0
+    },
+    "clarify": {
+      "retrieval": 3,
+      "decompose": 0,
+      "direct": 0,
+      "calculate": 0,
+      "clarify": 1
+    }
+  },
+  "accuracy": {
+    "right": 25,
+    "of": 30,
+    "per_route": {
+      "retrieval": {
+        "labelled": 10,
+        "right": 9
+      },
+      "decompose": {
+        "labelled": 5,
+        "right": 4
+      },
+      "direct": {
+        "labelled": 6,
+        "right": 6
+      },
+      "calculate": {
+        "labelled": 5,
+        "right": 5
+      },
+      "clarify": {
+        "labelled": 4,
+        "right": 1
+      }
+    }
+  },
+  "routes_differ_between_passes": [],
+  "answered_route_differs": [
+    "calc-divide"
+  ],
+  "route_costs": {
+    "retrieval": {
+      "n": 75,
+      "cost": 0.00148290552,
+      "seconds": 20.79699999999866,
+      "calls": 3.2,
+      "from": "full run"
+    },
+    "decompose": {
+      "n": 26,
+      "cost": 0.004347207653846154,
+      "seconds": 40.14900000000125,
+      "calls": 3.730769230769231,
+      "from": "full run"
+    },
+    "direct": {
+      "n": 7,
+      "cost": 0.0003987057142857143,
+      "seconds": 4.063000000001921,
+      "calls": 2,
+      "from": "labelled answers"
+    },
+    "calculate": {
+      "n": 4,
+      "cost": 0.0,
+      "seconds": 0.0,
+      "calls": 0,
+      "from": "labelled answers"
+    },
+    "clarify": {
+      "n": 1,
+      "cost": 0.0,
+      "seconds": 0.0,
+      "calls": 0,
+      "from": "labelled answers"
+    }
+  },
+  "wrong_route_costs": [
+    {
+      "label": "clarify",
+      "routed": "retrieval",
+      "seen": 3,
+      "extra_cost": 0.001483,
+      "extra_seconds": 20.8,
+      "extra_calls": 3.2,
+      "effect": "a greeting or noise searched and answered from the filings, or declined",
+      "measured": null,
+      "examples": [
+        {
+          "id": "clar-hello",
+          "question": "hello",
+          "reason": "the model could not place it; searched anyway",
+          "answered_on": "retrieval",
+          "declined": true,
+          "cost": 0.00064947,
+          "seconds": 21.42199999999866,
+          "response": "The filing does not say anything about the greeting."
+        },
+        {
+          "id": "clar-gibberish",
+          "question": "asdf qwerty zxcv",
+          "reason": "the model could not place it; searched anyway",
+          "answered_on": "retrieval",
+          "declined": true,
+          "cost": 0.00155843,
+          "seconds": 24.437000000005355,
+          "response": "The filing does not say asdf qwerty zxcv."
+        },
+        {
+          "id": "clar-thanks",
+          "question": "thanks!",
+          "reason": "the model could not place it; searched anyway",
+          "answered_on": "retrieval",
+          "declined": true,
+          "cost": 0.00151704,
+          "seconds": 22.54699999999866,
+          "response": "The filing does not say what information is being requested."
+        }
+      ]
+    },
+    {
+      "label": "decompose",
+      "routed": "retrieval",
+      "seen": 1,
+      "extra_cost": -0.002864,
+      "extra_seconds": -19.4,
+      "extra_calls": -0.53,
+      "effect": "one search shared between periods and no calculator: Q4 and changes worked out by the model or declined",
+      "measured": {
+        "questions": 26,
+        "answer_correctness": {
+          "split": 0.666,
+          "retrieval": 0.576,
+          "n": 26,
+          "lost_on_retrieval": 0.09
+        },
+        "figure_recall": {
+          "split": 0.818,
+          "retrieval": 0.541,
+          "n": 24,
+          "lost_on_retrieval": 0.276
+        },
+        "faithfulness": {
+          "split": 0.98,
+          "retrieval": 0.942,
+          "n": 26,
+          "lost_on_retrieval": 0.038
+        },
+        "multi_hop_pass": {
+          "split": 12.0,
+          "retrieval": 7.0,
+          "of": 14
+        },
+        "declined": {
+          "split": 1,
+          "retrieval": 3
+        }
+      },
+      "examples": [
+        {
+          "id": "dec-jnj-segments-growth",
+          "question": "Did Johnson & Johnson's Innovative Medicine sales grow faster than MedTech sales in 2024?",
+          "reason": "names a tracked company (JNJ)",
+          "answered_on": "retrieval",
+          "declined": false,
+          "cost": 0.00133756,
+          "seconds": 17.515999999995984,
+          "response": "MedTech sales grew faster than Innovative Medicine sales in 2024 [1, 6]"
+        }
+      ]
+    },
+    {
+      "label": "retrieval",
+      "routed": "decompose",
+      "seen": 1,
+      "extra_cost": 0.002864,
+      "extra_seconds": 19.4,
+      "extra_calls": 0.53,
+      "effect": "searched per filing and planned: more calls, same filings; a one-filing question gains nothing",
+      "measured": null,
+      "examples": [
+        {
+          "id": "ret-jpm-q2-2024-summary",
+          "question": "Summarize JPMorgan's results in its Q2 2024 10-Q.",
+          "reason": "a summary, split into its parts",
+          "answered_on": "decompose",
+          "declined": false,
+          "cost": 0.00417525,
+          "seconds": 28.43800000000192,
+          "response": "For the six months ended June 30, 2024, JPMorgan reported net interest income of $22.2\u202fbillion, down from $44.1\u202fbillion in the same period of 2023. [1] Net income for the six months ended June 30, 2024 was $13.6\u202fbillion, compared with $26.7"
+        }
+      ]
+    },
+    {
+      "label": "calculate",
+      "routed": "clarify",
+      "seen": 0,
+      "extra_cost": 0.0,
+      "extra_seconds": 0.0,
+      "extra_calls": 0,
+      "effect": "no answer to a sum",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "calculate",
+      "routed": "decompose",
+      "seen": 0,
+      "extra_cost": 0.004347,
+      "extra_seconds": 40.1,
+      "extra_calls": 3.73,
+      "effect": "arithmetic planned and searched per filing",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "calculate",
+      "routed": "direct",
+      "seen": 0,
+      "extra_cost": 0.000399,
+      "extra_seconds": 4.1,
+      "extra_calls": 2,
+      "effect": "arithmetic done by the model, not the calculator: a figure that can be wrong",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "calculate",
+      "routed": "retrieval",
+      "seen": 0,
+      "extra_cost": 0.001483,
+      "extra_seconds": 20.8,
+      "extra_calls": 3.2,
+      "effect": "arithmetic searched in the filings and done by the answer model",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "clarify",
+      "routed": "calculate",
+      "seen": 0,
+      "extra_cost": 0.0,
+      "extra_seconds": 0.0,
+      "extra_calls": 0,
+      "effect": "the calculator refuses and passes it to the model",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "clarify",
+      "routed": "decompose",
+      "seen": 0,
+      "extra_cost": 0.004347,
+      "extra_seconds": 40.1,
+      "extra_calls": 3.73,
+      "effect": "noise planned and searched per filing",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "clarify",
+      "routed": "direct",
+      "seen": 0,
+      "extra_cost": 0.000399,
+      "extra_seconds": 4.1,
+      "extra_calls": 2,
+      "effect": "the model replies to noise: a short answer, no harm beyond the call",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "decompose",
+      "routed": "calculate",
+      "seen": 0,
+      "extra_cost": -0.004347,
+      "extra_seconds": -40.1,
+      "extra_calls": -3.73,
+      "effect": "the calculator has no figures to work with; passed to the model unaided",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "decompose",
+      "routed": "clarify",
+      "seen": 0,
+      "extra_cost": -0.004347,
+      "extra_seconds": -40.1,
+      "extra_calls": -3.73,
+      "effect": "no answer to a question the filings answer",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "decompose",
+      "routed": "direct",
+      "seen": 0,
+      "extra_cost": -0.003949,
+      "extra_seconds": -36.1,
+      "extra_calls": -1.73,
+      "effect": "a cross-period figure from the model's memory, uncited",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "direct",
+      "routed": "calculate",
+      "seen": 0,
+      "extra_cost": -0.000399,
+      "extra_seconds": -4.1,
+      "extra_calls": -2,
+      "effect": "the calculator refuses and passes it back to the model",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "direct",
+      "routed": "clarify",
+      "seen": 0,
+      "extra_cost": -0.000399,
+      "extra_seconds": -4.1,
+      "extra_calls": -2,
+      "effect": "no answer: the user is asked to rephrase",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "direct",
+      "routed": "decompose",
+      "seen": 0,
+      "extra_cost": 0.003949,
+      "extra_seconds": 36.1,
+      "extra_calls": 1.73,
+      "effect": "a general question planned and searched per filing",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "direct",
+      "routed": "retrieval",
+      "seen": 0,
+      "extra_cost": 0.001084,
+      "extra_seconds": 16.7,
+      "extra_calls": 1.2,
+      "effect": "a general question searched in the filings: an answer from them if they explain it, else a decline",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "retrieval",
+      "routed": "calculate",
+      "seen": 0,
+      "extra_cost": -0.001483,
+      "extra_seconds": -20.8,
+      "extra_calls": -3.2,
+      "effect": "a filing question sent to the calculator, which refuses and passes it to the model unaided",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "retrieval",
+      "routed": "clarify",
+      "seen": 0,
+      "extra_cost": -0.001483,
+      "extra_seconds": -20.8,
+      "extra_calls": -3.2,
+      "effect": "no answer: the user is asked to rephrase a question the filings answer",
+      "measured": null,
+      "examples": []
+    },
+    {
+      "label": "retrieval",
+      "routed": "direct",
+      "seen": 0,
+      "extra_cost": -0.001084,
+      "extra_seconds": -16.7,
+      "extra_calls": -1.2,
+      "effect": "answered without the filings: no citations, figures from the model's memory",
+      "measured": null,
+      "examples": []
+    }
+  ],
+  "full_run": {
+    "name": "split_route",
+    "answers": "ba1ea861d58e"
+  },
+  "before_split": {
+    "name": "refusal_path",
+    "answers": "32681457079a"
+  },
+  "labelled_answers": "route_labels-ba1ea861d58e",
+  "per_case": {
+    "ret-cvx-capex-2024": {
+      "label": "retrieval",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.0014588199999999998,
+      "seconds": 28.125,
+      "declined": false
+    },
+    "ret-wmt-employees-2025": {
+      "label": "retrieval",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.00130934,
+      "seconds": 15.828000000001339,
+      "declined": true
+    },
+    "ret-msft-ai-risks": {
+      "label": "retrieval",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.00228388,
+      "seconds": 24.54699999999866,
+      "declined": false
+    },
+    "ret-jpm-q2-2024-summary": {
+      "label": "retrieval",
+      "routed": [
+        "decompose",
+        "decompose"
+      ],
+      "answered_on": "decompose",
+      "cost": 0.00417525,
+      "seconds": 28.43800000000192,
+      "declined": false
+    },
+    "ret-jnj-talc": {
+      "label": "retrieval",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.00246754,
+      "seconds": 25.765999999995984,
+      "declined": false
+    },
+    "ret-aapl-margin-q1-2025": {
+      "label": "retrieval",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.00140818,
+      "seconds": 15.328000000001339,
+      "declined": false
+    },
+    "ret-wmt-segment-q1-2025": {
+      "label": "retrieval",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.00148464,
+      "seconds": 15.75,
+      "declined": false
+    },
+    "ret-sams-membership": {
+      "label": "retrieval",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.00139662,
+      "seconds": 18.406999999999243,
+      "declined": false
+    },
+    "ret-azure-growth": {
+      "label": "retrieval",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.00142413,
+      "seconds": 18.25,
+      "declined": false
+    },
+    "ret-cvx-dividends-2023": {
+      "label": "retrieval",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.0014417599999999998,
+      "seconds": 17.078999999997905,
+      "declined": false
+    },
+    "dec-aapl-iphone-yoy": {
+      "label": "decompose",
+      "routed": [
+        "decompose",
+        "decompose"
+      ],
+      "answered_on": "decompose",
+      "cost": 0.004786530000000001,
+      "seconds": 27.375,
+      "declined": false
+    },
+    "dec-jpm-nii-compare": {
+      "label": "decompose",
+      "routed": [
+        "decompose",
+        "decompose"
+      ],
+      "answered_on": "decompose",
+      "cost": 0.00276427,
+      "seconds": 28.843000000000757,
+      "declined": false
+    },
+    "dec-msft-q4-2025": {
+      "label": "decompose",
+      "routed": [
+        "decompose",
+        "decompose"
+      ],
+      "answered_on": "decompose",
+      "cost": 0.005132019999999999,
+      "seconds": 32.71899999999732,
+      "declined": false
+    },
+    "dec-jnj-segments-growth": {
+      "label": "decompose",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.00133756,
+      "seconds": 17.515999999995984,
+      "declined": false
+    },
+    "dec-wmt-ecom-quarters": {
+      "label": "decompose",
+      "routed": [
+        "decompose",
+        "decompose"
+      ],
+      "answered_on": "decompose",
+      "cost": 0.005829829999999999,
+      "seconds": 33.67199999999866,
+      "declined": false
+    },
+    "dir-ebitda": {
+      "label": "direct",
+      "routed": [
+        "direct",
+        "direct"
+      ],
+      "answered_on": "direct",
+      "cost": 0.00028513999999999997,
+      "seconds": 3.610000000000582,
+      "declined": false
+    },
+    "dir-10k-contents": {
+      "label": "direct",
+      "routed": [
+        "direct",
+        "direct"
+      ],
+      "answered_on": "direct",
+      "cost": 0.0004434,
+      "seconds": 10.014999999999418,
+      "declined": false
+    },
+    "dir-10k-vs-10q": {
+      "label": "direct",
+      "routed": [
+        "direct",
+        "direct"
+      ],
+      "answered_on": "direct",
+      "cost": 0.00035569000000000003,
+      "seconds": 4.0,
+      "declined": false
+    },
+    "dir-capital-france": {
+      "label": "direct",
+      "routed": [
+        "direct",
+        "direct"
+      ],
+      "answered_on": "direct",
+      "cost": 0.00019457,
+      "seconds": 3.4060000000026776,
+      "declined": false
+    },
+    "dir-poem": {
+      "label": "direct",
+      "routed": [
+        "direct",
+        "direct"
+      ],
+      "answered_on": "direct",
+      "cost": 0.0003434,
+      "seconds": 4.063000000001921,
+      "declined": false
+    },
+    "dir-fcf-meaning": {
+      "label": "direct",
+      "routed": [
+        "direct",
+        "direct"
+      ],
+      "answered_on": "direct",
+      "cost": 0.00030977,
+      "seconds": 5.375,
+      "declined": false
+    },
+    "calc-percent": {
+      "label": "calculate",
+      "routed": [
+        "calculate",
+        "calculate"
+      ],
+      "answered_on": "calculate",
+      "cost": 0,
+      "seconds": 0.0,
+      "declined": null
+    },
+    "calc-subtract": {
+      "label": "calculate",
+      "routed": [
+        "calculate",
+        "calculate"
+      ],
+      "answered_on": "calculate",
+      "cost": 0,
+      "seconds": 0.0,
+      "declined": null
+    },
+    "calc-divide": {
+      "label": "calculate",
+      "routed": [
+        "calculate",
+        "calculate"
+      ],
+      "answered_on": "direct",
+      "cost": 0.00085897,
+      "seconds": 8.75,
+      "declined": false
+    },
+    "calc-growth-expression": {
+      "label": "calculate",
+      "routed": [
+        "calculate",
+        "calculate"
+      ],
+      "answered_on": "calculate",
+      "cost": 0,
+      "seconds": 0.0,
+      "declined": null
+    },
+    "calc-times": {
+      "label": "calculate",
+      "routed": [
+        "calculate",
+        "calculate"
+      ],
+      "answered_on": "calculate",
+      "cost": 0,
+      "seconds": 0.0,
+      "declined": null
+    },
+    "clar-hello": {
+      "label": "clarify",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.00064947,
+      "seconds": 21.42199999999866,
+      "declined": true
+    },
+    "clar-gibberish": {
+      "label": "clarify",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.00155843,
+      "seconds": 24.437000000005355,
+      "declined": true
+    },
+    "clar-thanks": {
+      "label": "clarify",
+      "routed": [
+        "retrieval",
+        "retrieval"
+      ],
+      "answered_on": "retrieval",
+      "cost": 0.00151704,
+      "seconds": 22.54699999999866,
+      "declined": true
+    },
+    "clar-empty": {
+      "label": "clarify",
+      "routed": [
+        "clarify",
+        "clarify"
+      ],
+      "answered_on": "clarify",
+      "cost": 0,
+      "seconds": 0,
+      "declined": null
+    }
+  }
+}

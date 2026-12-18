@@ -368,6 +368,91 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
 - **Checked:** the provider, judge, evaluation, HyDE, structured and facets tests (110 passed), and one live facets call on Bedrock (`openai.gpt-oss-20b`, valid reply, usage recorded). The judge's own path is the same client, so it was not called live.
 - **Still open for 6.2:** Bedrock's prices in `config.PRICES` (D10, D13) are third-party figures, never checked on AWS's pricing page. 6.2 reports $/query, so they are checked there.
 
+### 6.2 — Model choice (2026-12-18; done)
+Four full runs on the 6.1 build (row 37, answers `ba1ea861d58e`), each changing one thing, all with `--answer-host bedrock` and the DeepSeek judge. Rows 38–41 (`results/model_all_120b.json`, `model_answer_20b.json`, `effort_low.json`, `effort_high.json`).
+- **All 120b** (`--all-120b`): every stage on 120b, including the small ones (classify, rewrite, facets, HyDE) that run on 20b today.
+- **Answer on 20b** (`--stage answer=20b:medium --cheap-host bedrock`): the answer on the small model on both routes.
+- **Lower effort** (`--stage answer=120b:low --stage decompose=120b:medium --stage figures=120b:low`).
+- **Higher effort** (`--stage answer=120b:high --stage figures=120b:high`; the planner is already high).
+- **Temperature** is R6's three runs (0, 0.3, 1.0; rows 23–25). They answer this item's "temperature 1.0 vs 0.3" for the answer stage: 0 stays (D8).
+- **Built:** `evaluate.py` takes `--stage STAGE=MODEL:EFFORT` (repeatable), `--all-120b`, `--cheap-host bedrock` and `--max-tokens`. Tests: `tests/test_model_choice.py` (6.2).
+
+**Prices checked on AWS (2026-12-18, Standard tier, US East N. Virginia).** gpt-oss-20b $0.07 in / $0.30 out per million tokens, as `config.PRICES` had. gpt-oss-120b **$0.15 / $0.60**, not the tracker's 0.18 / 0.72: every earlier row overstated its 120b calls by 20%. `config.PRICES` is corrected and `PRICES_CHECKED` is 2026-12-18. The recorded costs in rows 37–41 were made at the old price and stay as recorded; the table below recomputes them from each answer's stored token usage at AWS's price. This closes "Still open for 6.2" in *Phase 6 — Versions checked*. (The Phase 6 review's "20b has no Bedrock twin" is out of date: `openai.gpt-oss-20b` is on Bedrock and is what `--cheap-host bedrock` uses.)
+
+| Run | $/question (AWS price) | p50 / p95 | Correctness | Faithfulness | Figure recall | Multi-hop | Unanswerable declined | Answerable wrongly declined | Invalid replies |
+|---|---|---|---|---|---|---|---|---|---|
+| **6.1 build (row 37)** | **0.00187** | 21.9s / 47.8s | 0.647 | 0.994 | 0.642 | 12/15 | 12/12 | 2/89 | 2 |
+| All 120b | 0.00203 (+9%) | 19.1s / 40.5s | 0.635 | 0.981 | 0.630 | 12/15 | 12/12 | 2/89 | 3 |
+| Answer on 20b | 0.00131 (−30%) | 18.8s / 42.7s | 0.662 | 0.967 | 0.662 | 12/15 | 12/12 | 1/89 | 13 |
+| Lower effort | 0.00147 (−21%) | 16.2s / 26.5s | 0.640 | 0.989 | 0.595 | 10/15 | 12/12 | 4/89 | 8 |
+| Higher effort | 0.00331 (+77%) | 22.8s / 81.3s | 0.633 | 0.982 | 0.664 | 12/15 | 11/12 | 1/89 | 5 |
+
+**Per route** ($/question at AWS's price, p50 / p95 seconds):
+
+| Run | Retrieval (74–75) | Decompose (26–27) |
+|---|---|---|
+| 6.1 build | 0.00126, 20.8 / 32.4 | 0.00364, 40.1 / 52.4 |
+| All 120b | 0.00137, 17.4 / 25.1 | 0.00382, 34.3 / 56.0 |
+| Answer on 20b | **0.00068**, 17.6 / 24.9 | 0.00306, 32.6 / 46.9 |
+| Lower effort | 0.00109, **14.6 / 20.9** | 0.00253, 23.1 / 27.1 |
+| Higher effort | 0.00177, 21.0 / 34.4 | 0.00754, 56.7 / 87.1 |
+
+**Paired against row 37** (bootstrap 95%, the run minus the build; only intervals clear of zero listed, the rest are ties). For scale: two runs of nearly the same build (6.1's second and third) differed by 0.008 in correctness and 0.026 in faithfulness.
+- **All 120b:** ties overall (correctness −0.012 [−0.042, +0.017]). On the split route, figure recall −0.124 [−0.253, −0.005]. 120b in the small stages buys nothing.
+- **Answer on 20b:** faithfulness **−0.028 [−0.053, −0.006]**, from the retrieval route (−0.036 [−0.067, −0.008]). Correctness and figure recall tie. Invalid replies rise from 2 to 13 (all recovered by the retry), and three tries of this run stopped on a 20b answer that ran out of tokens before the fourth got through.
+- **Lower effort:** ties on the retrieval route (correctness −0.016 [−0.054, +0.019]). On the split route, figure recall **−0.176 [−0.313, −0.059]**, multi-hop 12 → 10, and two more answerable questions declined. Low effort saves its time on the split path and loses its quality there too.
+- **Higher effort:** faithfulness −0.013 [−0.028, −0.000], everything else a tie, at +77% cost and +70% p95. Summaries reason for a long time at high effort: answer replies up to 19,742 tokens (median 1,180). With the build's cap of 8,192, `jpm-results-summary-fy2025` failed four times. With `--max-tokens` raised to 16,384, then 32,768, then 65,536, `jpm-q3-summary-2025` and `wmt-q3-summary-2026` each failed several more times before finishing. A failed call's tokens are not recorded, so the real cost of high effort is above the row's. The cap is not in the answer fingerprint: the model never sees it, and an unfinished reply is never cached. The build keeps 8,192.
+- **Latency is rough:** in row 37 and the lower-effort run the small stages went half to Groq and half to Bedrock (the busy-host fallback). In the all-120b, 20b-answer and higher-effort runs nearly all calls were on Bedrock. p95 differences of a few seconds are not reliable.
+
+**Result: the build stays as it is** (120b medium for the answer and figure reader, 120b high for the planner, 20b low for the small stages, answer temperature 0). No setting wins on quality. Two trade-offs are open for the owner:
+- **20b answers on the retrieval route:** −46% on that route's cost, for −0.036 faithfulness. Faithfulness is what Phase 7 is about, so it is not taken here.
+- **Low effort on the retrieval route only** (split path stays at medium): the retrieval route tied at low effort with p95 32.4s → 20.9s. It is a per-route setting the stage table cannot express today (stages, not routes, have efforts), and it would need a run to confirm.
+
+### 6.3 — Router accuracy (2026-12-18; done)
+**Built:** `python -m evaluation.router_accuracy` (`evaluation/router_accuracy.py`), on the 6.1 build (answers `ba1ea861d58e`). It writes `results/router_accuracy.json`. Tests: `tests/test_router_accuracy.py` (6.3).
+- It routes R7's 30 labelled questions (`evaluation/route_labels.jsonl`) twice. Both passes gave the same route for all 30, so the matrix is not one lucky draw.
+- It answers each once, on Bedrock with no judge (`data/answer_cache/route_labels-ba1ea861d58e/`), for the cost and time of the routes the golden set never takes.
+- A route's cost: retrieval and decompose from the 6.1 full run (75 and 26 questions); direct, calculate and clarify from the labelled answers.
+
+**Confusion matrix** (rows: the label; columns: the route the build took). **25 of 30 right.**
+
+| label \ routed | retrieval | decompose | direct | calculate | clarify |
+|---|---|---|---|---|---|
+| retrieval (10) | **9** | 1 | 0 | 0 | 0 |
+| decompose (5) | 1 | **4** | 0 | 0 | 0 |
+| direct (6) | 0 | 0 | **6** | 0 | 0 |
+| calculate (5) | 0 | 0 | 0 | **5** | 0 |
+| clarify (4) | 3 | 0 | 0 | 0 | **1** |
+
+**What each route costs** (Bedrock prices as recorded; see 6.2 for the 120b price correction):
+
+| Route | $/question | Median seconds | Model calls | From |
+|---|---|---|---|---|
+| retrieval | 0.00148 | 20.8 | 3.2 | full run, 75 |
+| decompose | 0.00435 | 40.1 | 3.7 | full run, 26 |
+| direct | 0.00040 | 4.1 | 2 | labelled, 7 |
+| calculate | 0 | 0 | 0 | labelled, 4 |
+| clarify | 0 | 0 | 0 | labelled, 1 |
+
+**The cost of each wrong route.** Every one of the 20 off-diagonal cells has a cost in the JSON (the difference of the two routes' rows above, and what goes wrong). The three that happened:
+- **clarify → retrieval, 3 times** (`hello`, `asdf qwerty zxcv`, `thanks!`). Only the empty question reached clarify; the classifier sends greetings and noise to search ("could not place it; searched anyway"). Each costs **$0.0015 and 21 s** it did not need. All three were declined ("The filing does not say anything about the greeting."), so the harm is cost, wait and an odd reply, not a wrong answer.
+- **decompose → retrieval, once** (`dec-jnj-segments-growth`, "Did J&J's Innovative Medicine sales grow faster than MedTech sales in 2024?"). It **saves** $0.0029 and 19 s, but this is the costly mistake. On the 26 golden questions the build splits, the retrieval answers (5.4's run, the last build before the split) against the split answers (6.1's run):
+
+  | | Split (6.1) | Retrieval (5.4) | Lost on retrieval |
+  |---|---|---|---|
+  | Answer correctness | 0.666 | 0.576 | 0.090 |
+  | Figure recall (24 with figures) | 0.818 | 0.541 | 0.276 |
+  | Faithfulness | 0.980 | 0.942 | 0.038 |
+  | Multi-hop pass | 12 of 14 | 7 of 14 | 5 |
+  | Declined | 1 | 3 | +2 |
+
+  The 5.4 build also lacks 6.1's other changes (the calculator, the per-filing searches), so this is the loss of the whole split path, an upper bound for one missed split.
+- **retrieval → decompose, once** (`ret-jpm-q2-2024-summary`, "Summarize JPMorgan's results in its Q2 2024 10-Q."). It costs **$0.0029 and 19 s more**. This is a disagreement between the label and the build, not a slip: 6.1 splits summaries on purpose (`DECOMPOSE_SUMMARIES`). The labels were written before that and are left as they are, so it counts as wrong.
+
+**Also seen:** `calc-divide` ("Divide 14143 by 109158.") was routed to calculate on both passes but answered on direct: the calculator does not parse "Divide X by Y", so the model answered it ($0.00086, 8.8 s, instead of $0 and no wait). A calculator gap, not a routing error.
+
+**For later (not done here):** a greeting rule before the classifier would remove all three clarify misses; the J&J miss went to retrieval with the reason "names a tracked company (JNJ)", so a comparison of two segments within one year does not trigger a split today.
+
 ### 5.5 — The failure taxonomy (2026-12-15; done, Phase 5 complete)
 **Built:** `python -m evaluation.failures [--run refusal_path]` (`evaluation/failures.py`). It reads a full run's results and cached answer records, calls no model, and writes `results/failure_taxonomy.json`. The hand check is `evaluation/failure_review.json`, merged in by the tool. Tests: `tests/test_failures.py` (5.5).
 - **A failure:**

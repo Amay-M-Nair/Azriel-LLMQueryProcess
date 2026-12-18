@@ -85,4 +85,7 @@ def test_the_rows_show_cost_latency_and_quality():
     for row in ROWS:
         metrics = json.loads((RESULTS / f"{row}.json").read_text(encoding="utf-8"))["metrics"]
         for name in ("cost_per_query", "p95_seconds", "answer_correctness", "faithfulness", "multi_hop_pass"):
-            assert metrics.get(name, {}).get("value") is not None, f"{row} has no {name}"
+            value = metrics.get(name)
+            if isinstance(value, dict):  # quality metrics carry a CI; cost and p95 are plain numbers
+                value = value.get("value")
+            assert value is not None, f"{row} has no {name}"

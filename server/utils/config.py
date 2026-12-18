@@ -163,13 +163,14 @@ OLLAMA_MODEL = "llama3.2:3b"     # fits comfortably in 4 GB of VRAM
 # --- What a call costs (1.7) -------------------------------------------------
 # USD per 1M tokens, checked on the date below. Reasoning tokens are billed as output. A model
 # missing here is unpriced: its question's cost is unknown, never $0.
-PRICES_CHECKED = "2026-11-27"
+PRICES_CHECKED = "2026-12-18"
 PRICES: dict[str, dict[str, float]] = {
     "openai/gpt-oss-120b": {"input": 0.15, "cached_input": 0.075, "output": 0.60},
     "openai/gpt-oss-20b": {"input": 0.075, "cached_input": 0.037, "output": 0.30},
-    # Bedrock (NEO D10): third-party tracker rates, not yet checked on AWS's page. The higher of the
-    # listed rates, so a fallback is never under-costed; no cached tokens are reported.
-    "openai.gpt-oss-120b": {"input": 0.18, "cached_input": 0.18, "output": 0.72},
+    # Bedrock: AWS's pricing page, Standard tier, US East (N. Virginia), checked 2026-12-18 (6.2).
+    # 120b was 0.18/0.72 before (a tracker's rate), so earlier rows overstate its calls by 20%.
+    # No cached tokens are reported.
+    "openai.gpt-oss-120b": {"input": 0.15, "cached_input": 0.15, "output": 0.60},
     "openai.gpt-oss-20b": {"input": 0.07, "cached_input": 0.07, "output": 0.30},
 }
 OLLAMA_HOST = "http://localhost:11434"
