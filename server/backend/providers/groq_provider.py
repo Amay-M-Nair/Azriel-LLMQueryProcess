@@ -75,7 +75,7 @@ class GroqProvider(Provider):
         api_key: str | None = None,
         reasoning_effort: str = config.GROQ_REASONING_EFFORT,
         temperature: float = config.GROQ_TEMPERATURE,
-        max_tokens: int = config.GROQ_MAX_TOKENS,
+        max_tokens: int | None = None,
     ):
         self.model = model
         # A key passed in wins over the environment: someone typed it into
@@ -83,7 +83,8 @@ class GroqProvider(Provider):
         self.api_key = (api_key or "").strip() or None
         self.reasoning_effort = reasoning_effort
         self.temperature = temperature
-        self.max_tokens = max_tokens
+        # Read when made, not at import, so a run can raise the cap (6.2).
+        self.max_tokens = max_tokens or config.GROQ_MAX_TOKENS
         self.last_usage = None
 
     # --- configuration ---------------------------------------------------

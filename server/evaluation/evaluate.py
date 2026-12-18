@@ -364,6 +364,32 @@ def judge_all(cases, records) -> tuple[dict[str, dict], str, judge.GradeReport]:
     return report.scores(), name, report
 
 
+MODELS = {"120b": config.GROQ_MODEL, "20b": config.GROQ_CHEAP_MODEL}
+EFFORTS = ("low", "medium", "high")
+
+
+def stage_setting(text: str) -> tuple[str, str, str]:
+    """"answer=20b:medium" -> ("answer", model, "medium"), for `--stage`."""
+    try:
+        stage, rest = text.split("=", 1)
+        model, effort = rest.split(":", 1)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not STAGE=MODEL:EFFORT") from None
+    if stage not in config.GROQ_STAGES:
+        raise argparse.ArgumentTypeError(f"unknown stage {stage!r}; one of {', '.join(config.GROQ_STAGES)}")
+    if model not in MODELS or effort not in EFFORTS:
+        raise argparse.ArgumentTypeError(f"{text!r}: the model is 120b or 20b, the effort low, medium or high")
+    return stage, MODELS[model], effort
+
+
+def staged(stages: dict, settings: list[tuple[str, str, str]], all_120b: bool = False) -> dict:
+    """The stage table for this run: every stage on 120b first if asked, then each `--stage`."""
+    out = {stage: ((config.GROQ_MODEL if all_120b else model), effort) for stage, (model, effort) in stages.items()}
+    for stage, model, effort in settings:
+        out[stage] = (model, effort)
+    return out
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--name", default="Baseline (current pipeline)", help="the Results row's label")
@@ -377,6 +403,17 @@ def main(argv: list[str]) -> int:
                         help="how hybrid search fuses its halves (4.5); the answer fingerprint records it")
     parser.add_argument("--answer-host", choices=("bedrock",),
                         help="answer every gpt-oss-120b call on Bedrock, not Groq first (4.5)")
+    parser.add_argument("--cheap-host", choices=("bedrock",),
+                        help="every gpt-oss-20b call on Bedrock, not Groq first (6.2); the fingerprint records it")
+    parser.add_argument("--stage", action="append", default=[], type=stage_setting, metavar="STAGE=MODEL:EFFORT",
+                        help="one stage's model (120b or 20b) and effort for this run, e.g. answer=20b:medium "
+                             "or decompose=120b:medium; repeatable (6.2); the fingerprint records the stages")
+    parser.add_argument("--max-tokens", type=int,
+                        help="raise the reply cap (reasoning included); high effort can need more than the default."
+                             " Not in the answer fingerprint: the model never sees the cap, so it only decides"
+                             " whether a long reply finishes, and an unfinished one is never cached")
+    parser.add_argument("--all-120b", action="store_true",
+                        help="every stage on gpt-oss-120b, each at its own effort (6.2)")
     parser.add_argument("--answer-temperature", type=float,
                         help="the answer stage's temperature for this run (NEO, R6; 6.2); "
                              "the answer fingerprint records it")
@@ -395,6 +432,10 @@ def main(argv: list[str]) -> int:
         config.GROQ_STAGE_TEMPERATURES = {**config.GROQ_STAGE_TEMPERATURES, "answer": args.answer_temperature}
     config.HYBRID_FUSION = args.fusion
     config.ANSWER_HOST = args.answer_host
+    config.CHEAP_HOST = args.cheap_host
+    if args.max_tokens is not None:
+        config.GROQ_MAX_TOKENS = args.max_tokens
+    config.GROQ_STAGES = staged(config.GROQ_STAGES, args.stage, args.all_120b)
     logs.setup()
     snapshot = snap.load()
     with answers.open_store(snapshot, args.keyword) as store:
