@@ -36,6 +36,14 @@ RERANKER_THREADS = 2       # as on a 2-vCPU instance (D12)
 MULTI_QUERY = False
 MULTI_QUERY_COUNT = 3
 
+# XBRL facts (NEO P6, 7.3): the exact figures of the filings the question names, given to the answer as
+# excerpts after the passages. FACT_K for a question; FACT_STEP_K for each part of a split question;
+# FACT_CANDIDATES the rows the database text search returns for scoring.
+FACTS = True
+FACT_K = 12
+FACT_STEP_K = 6
+FACT_CANDIDATES = 400
+
 # Claim checking (7.2): after the answer, gpt-oss-20b checks each claim against the excerpts it cites.
 # Off until 7.4 turns it into the verdict; `python -m evaluation.claim_check` runs it on cached answers.
 CLAIM_CHECK = False

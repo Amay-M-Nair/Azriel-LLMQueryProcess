@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Protocol
 
-from backend import calculator, claim_check, decompose, facets, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, refusal, router
+from backend import calculator, claim_check, decompose, facets, facts, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, refusal, router
 from backend.decompose import Split
 from backend.facets import Facets
 from backend.filters import FacetFilter
@@ -72,6 +72,7 @@ class QueryTrace:
     notes: list[str] = field(default_factory=list)
     answer: Answer | None = None                      # the structured answer, once generated (3.3)
     checked: claim_check.Checked | None = None        # each claim checked against its citations (7.2), when on
+    fact_hits: list[facts.FactHit] = field(default_factory=list)   # XBRL facts given beside the passages (NEO P6), when on
     invalid: list[dict] = field(default_factory=list)  # one per reply that did not validate (3.3)
 
     def record_invalid(self, event: dict) -> None:
@@ -269,6 +270,9 @@ def process(
                 downgraded_from=trace.intent.name,
             )
         else:
+            _add_facts(trace, store, [(trace.filter.filters, trace.search_query,
+                                       [p.fiscal_period for p in (trace.facets.result.periods if trace.facets.result else [])],
+                                       config.FACT_K)])
             trace.api_calls += 1
             say(f"Writing from {len(trace.retrieved)} excerpts")
             return Plan(
@@ -288,6 +292,34 @@ def process(
             query.original, history, provider=provider, length=length
         )),
     )
+
+
+def _add_facts(trace: QueryTrace, store, searches: list[tuple]) -> None:
+    """Add the XBRL facts that fit the question (NEO P6) after the passages, as excerpts the answer can cite.
+
+    `searches` is each (filters, question, fiscal periods asked, how many facts). No model is called, and a
+    store with no database behind it, a question that names no filing, or a failed lookup adds none.
+    """
+    conn = getattr(store, "conn", None)
+    if not config.FACTS or conn is None:
+        return
+    seen = {h.id for h in trace.fact_hits}
+    with trace.timed("facts"):
+        for filters, question, periods, k in searches:
+            accessions = filters.accessions if filters is not None and filters.accessions else ()
+            if not accessions:
+                continue
+            try:
+                found = facts.search(conn, accessions, question, facts.wants_durations(question, periods), k)
+            except Exception:  # noqa: BLE001 - the facts only add to the answer; a failed lookup must not sink it
+                log.warning("looking up facts failed", exc_info=True)
+                trace.notes.append("the XBRL facts could not be looked up")
+                return
+            for hit in found:
+                if hit.id not in seen:
+                    seen.add(hit.id)
+                    trace.fact_hits.append(hit)
+                    trace.retrieved.append((hit.as_chunk(), hit.score))
 
 
 def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
@@ -312,6 +344,8 @@ def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
         trace.answer = Answer(claims=[], declined=True, decline_reason=refusal.NOTHING_FOUND)
         trace.notes.append("nothing in the filings matched any part; declined without an answer call")
         return Plan(trace, answer=trace.answer.text())
+    _add_facts(trace, store, [(s.filter.filters, s.sub.question, [s.sub.fiscal_period], config.FACT_STEP_K)
+                              for s in trace.split.steps])
     if trace.split.plan.calculations:
         say("Reading the figures")
         with trace.timed("figures"):

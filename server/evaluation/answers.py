@@ -41,6 +41,10 @@ def fusion_settings() -> dict:
     return {"fusion": {"method": config.HYBRID_FUSION, "k": config.RRF_K}}
 
 
+#: Bumped when the facts' wording or scoring changes, so answers written with the old ones are not reused.
+FACTS_VERSION = "1"
+
+
 def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
     """A short hash of everything that decides what an answer will be.
 
@@ -89,6 +93,9 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         settings["expansion_pool"] = config.EXPANSION_POOL
     if config.DECOMPOSE:
         settings["decompose"] = {"max_steps": config.DECOMPOSE_MAX_STEPS, "summaries": config.DECOMPOSE_SUMMARIES}
+    if config.FACTS:
+        settings["facts"] = {"version": FACTS_VERSION, "k": config.FACT_K, "step_k": config.FACT_STEP_K,
+                             "candidates": config.FACT_CANDIDATES}
     if config.DECLINE_OUTSIDE_INDEX:
         settings["decline_outside_index"] = True
     if config.CHEAP_HOST:
@@ -124,7 +131,7 @@ def answer(case: golden.GoldenCase, store: PgVectorStore, cache_dir: Path, provi
         "response": response,
         "contexts": [
             {"chunk_id": c.chunk_id, "accession": c.accession, "start_char": c.start_char,
-             "end_char": c.end_char, "text": c.text, "score": score}
+             "end_char": c.end_char, "text": c.text, "score": score, "kind": c.kind}
             for c, score in plan.sources
         ],
         "intent": trace.intent.name if trace.intent else None,

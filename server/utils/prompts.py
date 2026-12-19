@@ -251,6 +251,9 @@ excerpt prints it, and the numbers of the excerpts that print it.
   negative. scale is how the excerpt or its table heading scales it ("in
   millions" is millions; a figure with no scale is units). unit is USD for
   money, shares for share counts, percent for a percentage, other otherwise.
+- An excerpt that begins "XBRL fact" states one figure exactly, for one period
+  and segment: when one gives the figure the step asks for, take it from there
+  (its value is in the unit it names) and cite it.
 - If no excerpt prints the figure, give value, unit and scale null and no
   citations. Never estimate or work a figure out."""
 
@@ -409,6 +412,14 @@ Rules, in order:
    million in fiscal 2024."), so it can be checked against its excerpts
    without the claims around it. Atomic claims are not extra claims: say only
    what the question needs, and leave out figures it did not ask for.
+
+9. Some excerpts are XBRL facts, the filing's own tagged figures: "XBRL fact from
+   the AAPL 10-K for fiscal 2026 full year. Total net sales, the fiscal year
+   ended September 26, 2026. ... Value: $478,834 million." Each states one figure
+   exactly, for one period and, if it names one, one segment. Use a fact when it
+   is the figure the question asks for, and cite it like any excerpt. Read its
+   period and segment first: a fact for another period or segment is not the
+   figure asked for, and a 10-K lists earlier years beside its own.
 
 {length}"""
 

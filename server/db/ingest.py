@@ -149,14 +149,27 @@ def tables_of(source: Source) -> tuple[list, list[Chunk]]:
     return found, chunks
 
 
+def facts_of(source: Source) -> list:
+    """The filing's XBRL facts (NEO P6): each figure as tagged, with its exact period, unit and segment."""
+    import hashlib
+
+    from ingestion import facts as facts_
+
+    content = source.path.read_bytes()
+    if hashlib.sha256(content).hexdigest() != source.record["sha256"]:
+        raise ValueError(f"{source.path.name} is not the pinned file (its hash differs)")
+    found, _skipped = facts_.extract(content.decode("utf-8", errors="replace"))
+    return found
+
+
 def stored(conn: psycopg.Connection) -> dict[str, str]:
     """accession -> sha256 of every filing in the database."""
     return dict(conn.execute("SELECT accession, sha256 FROM filings").fetchall())
 
 
 def write(conn: psycopg.Connection, source: Source, chunks: Sequence[Chunk], vectors: np.ndarray,
-          replace: bool, tables: Sequence = ()) -> None:
-    """The filing, its chunks (text, then table) and its tables, in one transaction."""
+          replace: bool, tables: Sequence = (), facts: Sequence = ()) -> None:
+    """The filing, its chunks (text, then table), its tables and its XBRL facts, in one transaction."""
     r = source.record
     if len(vectors) != len(chunks):
         raise ValueError(f"{len(vectors)} vectors for {len(chunks)} chunks")
@@ -173,6 +186,7 @@ def write(conn: psycopg.Connection, source: Source, chunks: Sequence[Chunk], vec
         )
         copy_chunks(conn, r["cik"], chunks, vectors)
         copy_tables(conn, r["accession"], tables)
+        copy_facts(conn, r["accession"], facts)
 
 
 def copy_chunks(conn: psycopg.Connection, cik: str, chunks: Sequence[Chunk], vectors: np.ndarray) -> None:
@@ -197,6 +211,16 @@ def copy_tables(conn: psycopg.Connection, accession: str, tables: Sequence) -> N
         for t in tables:
             copy.write_row((accession, t.index, t.section or None, t.caption or None, t.start_char, t.end_char,
                             json.dumps(t.data(), ensure_ascii=False)))
+
+
+def copy_facts(conn: psycopg.Connection, accession: str, facts: Sequence) -> None:
+    """A filing's XBRL facts (NEO P6), one row each."""
+    with conn.cursor() as cur, cur.copy(
+            "COPY facts (accession, concept, label, period_start, period_end, duration, unit, value, decimals,"
+            " dimensions, in_table) FROM STDIN") as copy:
+        for f in facts:
+            copy.write_row((accession, f.concept, f.label, f.start, f.end, f.duration, f.unit, f.value, f.decimals,
+                            f.dimensions, f.in_table))
 
 
 def ingest(conn: psycopg.Connection, sources: Iterable[Source],
@@ -229,10 +253,11 @@ def ingest(conn: psycopg.Connection, sources: Iterable[Source],
             chunks = chunks_of(source)
             found, table_chunks = tables_of(source)
             chunks += table_chunks
+            facts = facts_of(source)
             say(f"embedding {len(chunks)} chunks of {name} ({len(table_chunks)} of them table chunks)")
             vectors = embed([c.text for c in chunks])
             replace = r["accession"] in have
-            write(conn, source, chunks, vectors, replace, found)
+            write(conn, source, chunks, vectors, replace, found, facts)
             have[r["accession"]] = r["sha256"]
             (report.replaced if replace else report.inserted).append(name)
             report.chunks += len(chunks)
@@ -290,6 +315,39 @@ def label_sections(conn: psycopg.Connection, cache_dir: Path | None = None,
             counts[c.section] = counts.get(c.section, 0) + 1
         say(f"{source_name(record)}: {len(chunks)} chunks")
     return counts
+
+
+# --- XBRL facts for filings already stored (NEO P6) -------------------------------------
+
+def add_facts(conn: psycopg.Connection, cache_dir: Path | None = None,
+              on_progress: Callable[[str], None] | None = None) -> dict[str, int]:
+    """Add the XBRL facts of every stored filing that has none yet, from its cached file.
+
+    Nothing else about a filing changes: no chunk, vector or table is touched. Each filing's
+    facts go in one transaction, so a rerun resumes where an interrupted one stopped.
+    """
+    from utils import config
+
+    say = on_progress or (lambda _message: None)
+    root = Path(cache_dir or config.FILINGS_DIR)
+    if not conn.autocommit:
+        conn.commit()
+        conn.autocommit = True
+    todo = conn.execute(
+        "SELECT accession, ticker, form, fiscal_year, fiscal_period, primary_document, sha256 FROM filings f"
+        " WHERE NOT EXISTS (SELECT 1 FROM facts x WHERE x.accession = f.accession)"
+        " ORDER BY ticker, fiscal_year, fiscal_period").fetchall()
+    added = {"filings": 0, "facts": 0}
+    for accession, ticker, form, year, period, document, sha256 in todo:
+        record = {"accession": accession, "ticker": ticker, "form": form, "fiscal_year": year,
+                  "fiscal_period": period, "sha256": sha256}
+        found = facts_of(Source(record, root / ticker / str(year) / period / document))
+        with conn.transaction():
+            copy_facts(conn, accession, found)
+        added["filings"] += 1
+        added["facts"] += len(found)
+        say(f"{source_name(record)}: {len(found)} facts")
+    return added
 
 
 # --- Tables for filings already stored (4.2) -------------------------------------------
@@ -474,6 +532,8 @@ def main(argv: list[str] | None = None) -> int:
     what.add_argument("--status", action="store_true", help="report what is stored, change nothing")
     what.add_argument("--tables", action="store_true",
                       help="add the tables and table chunks of stored filings that have none (4.2)")
+    what.add_argument("--facts", action="store_true",
+                      help="add the XBRL facts of stored filings that have none (NEO P6)")
     what.add_argument("--reembed", action="store_true",
                       help="re-embed stored chunks not yet embedded with config.EMBED_MODEL, in place (4.6)")
     what.add_argument("--sections", action="store_true",
@@ -499,6 +559,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{variable}: {added['tables']} tables and {added['chunks']} table chunks"
                       f" added to {added['filings']} filings")
                 print(status(conn))
+                return 0
+            if args.facts:
+                added = add_facts(conn, on_progress=lambda m: print(m, flush=True))
+                print(f"{variable}: {added['facts']} facts added to {added['filings']} filings")
                 return 0
             if args.reembed:
                 done = reembed(conn, embed=_reusing_snapshot_vectors(), on_progress=lambda m: print(m, flush=True))

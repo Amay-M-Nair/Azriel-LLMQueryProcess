@@ -54,6 +54,8 @@ class Chunk:
 
     @property
     def label(self) -> str:
+        if self.kind == "fact":                  # an XBRL fact (NEO P6) has no page
+            return self.source
         return f"{self.source} p.{self.page}"
 
 

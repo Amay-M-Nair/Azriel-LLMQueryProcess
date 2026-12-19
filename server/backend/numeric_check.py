@@ -53,7 +53,7 @@ SCALE_WORDS = {"thousand": THOUSAND, "million": MILLION, "billion": BILLION, "tr
 #: What a number counts, when it counts things: not dollars, and not a percentage.
 COUNT_WORDS = ("shares", "share", "employees", "employee", "people", "associates", "units", "unit", "clubs", "stores",
                "patients", "customers", "barrels", "locations", "countries", "members", "subscribers", "accounts")
-_DURATIONS = {"three months": "3M", "six months": "6M", "nine months": "9M"}
+_DURATIONS = {"three months": "3M", "six months": "6M", "nine months": "9M", "fiscal year ended": "FY"}
 
 _AFTER_UNITS = re.compile(r"^\s*(?:(thousand|million|billion|trillion)s?\b)?", re.IGNORECASE)
 _PERCENT_AFTER = re.compile(r"^\s*(?:%|percent\b|per cent\b|percentage\b)", re.IGNORECASE)

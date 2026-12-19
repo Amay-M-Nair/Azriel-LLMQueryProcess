@@ -35,6 +35,16 @@ def _without_split(request, monkeypatch):
         monkeypatch.setattr(config, "DECOMPOSE", False)
 
 
+@pytest.fixture(autouse=True)
+def _without_facts(request, monkeypatch):
+    """XBRL facts (NEO P6) are looked up in Neon and added to the excerpts. Tests of the other stages have no
+    facts table behind their stores, so they are off unless a test is marked `facts_on`."""
+    if "facts_on" not in request.keywords:
+        from utils import config
+
+        monkeypatch.setattr(config, "FACTS", False)
+
+
 @pytest.fixture(scope="session")
 def neon_admin():
     """One connection for creating and dropping schemas, shared: each new
