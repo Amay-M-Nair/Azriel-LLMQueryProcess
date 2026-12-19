@@ -37,7 +37,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 4 Parsing and hybrid retrieval | 6/6 | complete |
 | 5 Reranking, expansion, refusal | 5/5 | complete |
 | 6 Routing and cost | 2/3 | 6.1 Decompose route |
-| 7 Verification | 2/5 | 7.3 Numeric verifier |
+| 7 Verification | 3/5 | 7.4 Verdict |
 | 8 Safety and tracing | 0/3 | 8.1 Adversarial set |
 | 9 React frontend and deployment | 0/6 | 9.1 React app |
 <!-- status:end -->
@@ -91,6 +91,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Atomic claims (7.1) | 0.511 [0.413–0.607] | 0.438 [0.351–0.527] | 0.458 [0.377–0.541] | 0.972 [0.941–0.995] |  | 91.7% [75.0%–100.0%] · 1.1% of answerable declined | $0.0020 | 44.8s | 2026-12-19 · bbaf136 · v1 |
 | Claim check (7.2) |  |  |  |  | 6.9% [2.9%–11.6%] |  |  |  | 2026-12-19 · 0832728 · v1 |
 | Claim check, medium effort (7.2) |  |  |  |  | 8.5% [3.8%–14.1%] |  |  |  | 2026-12-19 · e45c1bf · v1 |
+| Numeric verifier (7.3) |  |  |  |  | 3.5% [0.0%–7.9%] |  |  |  | 2026-12-19 · 73ef173 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -345,7 +346,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
   - Split each answer into atomic claims, each with its citations.
 - [x] **7.2 Claim checking**
   - In production, gpt-oss-20b on Groq checks each claim against its cited chunks (decided in 0.7: local NLI does not fit). The fp32 NLI cross-encoder still runs offline in the evaluation, as a second opinion to compare against.
-- [ ] **7.3 Numeric verifier**
+- [x] **7.3 Numeric verifier**
   - Units, %, negatives in parentheses and fiscal periods normalised, then matched against the extracted tables.
   - A 10-Q table shows three-month and nine-month (year-to-date) columns side by side; a figure from the wrong column counts as unsupported.
 - [ ] **7.4 Verdict**

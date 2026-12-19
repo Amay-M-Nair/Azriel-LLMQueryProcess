@@ -528,6 +528,43 @@ Logged here, not in ROADMAP.md's table. Checked with `pip list --outdated`: groq
 
 **What this means for 7.4 (a proposal, not decided):** at about half precision and 5–9% noise the check is a *flag*, not a filter: the verdict "partly unsupported" can say "a claim could not be checked against its citation", and a claim is never removed or reworded because of it. 7.3's deterministic figure check could settle the checker's disagreements both ways: a claim flagged by the checker whose figure is in a cited excerpt (or the calculator) is probably a false alarm, and a figure in no cited excerpt is a flag the checker may have passed.
 
+### 7.3 — Numeric verifier (2026-12-19; built, measured on the 7.1 answers; off in the app until 7.4)
+**Built** (`backend/numeric_check.py`, `db/tables.py`, `utils/numbers.py`, `evaluation/numeric_check.py`; tests `tests/test_numeric_check.py`, 39). No model call, no cost.
+- **What it checks:** each figure a claim states must be printed in an excerpt the claim cites, read as the filing printed it:
+  - **Units and scale:** "$478.8 billion", "478,834 million" and a cell "478,834" under "(in millions)" are one figure, to the coarser rounding. A percentage matches only a percentage cell. A dollar claim does not match a cell whose column header says it counts shares (R4 case 1).
+  - **The column:** a claim about the three months does not match a nine-month column. The column's period is read from the table's header rows (stored by 4.2, read back by `db.tables.overlapping` from the chunk's accession and offsets): "3Q25" is a quarter; a group header ("Three Months Ended" over two columns) spans its columns; a 10-K's year columns are full years. Prose is read by sentence ("for the three and nine months ended" is both, so neither).
+  - **The row:** a figure printed only under a row label that shares no word with the claim is `wrong_row` (words are matched on their first six letters, so "repurchased" meets "Repurchase").
+  - **Worked results:** a figure is supported if it is the calculator's *result* (6.1) and the line's inputs are in the cited excerpts, if it is the difference or change between two neighbouring cells of a row the claim names, or the difference or change between two figures the claim itself states ("grew $3.5 billion, from $50.3 billion to $53.8 billion"). A number written in words ("eight percent") is read.
+  - **Where it is, when it is not in the cited excerpts:** `uncited` (printed in another retrieved excerpt: a wrong citation) or `not_found`.
+- **What it does not check:** that a row names the *measure* when its label has no content word (a "Total U.S." row for a claim about "Walmart U.S."), the column's *year* (the headers say too little without false alarms for fiscal years that are not the calendar year), or the direction of a change (signs are ignored, as in `utils.numbers`). Those stay with the 7.2 checker.
+- **One matcher (R9, in part):** `utils/numbers.py` holds the number reader and `same()`; `evaluation.figures` and `evaluation.golden` now use it, behaviour unchanged (the golden, evaluate and claim tests pass, and the 7.1 compound-claim count is the same 28). `backend/decompose.py` still has its own reader of the worked figures; not merged. The shared matcher now also skips abbreviated months ("Dec 28").
+- **Neon:** 7,310 tables stored (4.2). A cited excerpt's stored rows are used when at least half of the row lies in the chunk; otherwise its text lines are read without a column.
+
+**Measured on the 7.1 answers** (row 45, `results/numeric_check.json`, `python -m evaluation.numeric_check`, ~1 minute; 89 answers, 245 claims):
+
+| | |
+|---|---|
+| Claims with a figure / without | 216 / 29 (the 7.2 checker covers the 29) |
+| Supported / unsupported claims | 206 / 10 (3 answers have a flag) |
+| Unsupported-claim rate (per answer) | 3.5% [0.0%, 7.9%] |
+| Figures: found / calculator / derived | 213 / 19 / 1 |
+| Figures: uncited / not found / wrong unit | 8 / 1 / 1 |
+| Found in a table / in prose; column's period known | 100 / 113; 81 of 213 |
+| Planted figure changed (×1.15): caught | **152 of 158 (96%)** [93%, 99%] |
+| Planted citation moved to an excerpt without the figure | **162 of 162 (100%)** |
+| Planted unit ($ to shares, % to $): caught | 105 of 123 (85%) [79%, 91%]; 21 not readable |
+| Planted period (three months for nine, or back): caught | 16 of 23 (70%) [52%, 87%]; 11 not readable |
+
+- **All 10 flagged claims were read against their excerpts: 9 state something the cited excerpts do not.**
+  - **Eight Microsoft Intelligent Cloud claims** (`msft-intelligent-cloud-summary-fy2026`) cite excerpt 5, an overview; each figure is printed in excerpts 8, 2, 10 or 6. The 7.2 checker flagged the same eight.
+  - **The share count read as pay** (`jpm-ceo-pay-fy2025`, "$200,000", R4 case 1): the table's column is "Aggregate number of shares to be sold". The 7.2 checker passed it at both efforts. This is the case 7.3 was written for, and it is caught.
+  - **`aapl-buybacks-followup-q3-2026`, "53.4 million shares":** the sum of two table cells (26,468 + 26,920 thousand) that the model added itself. The arithmetic is right, but the figure is neither printed nor the calculator's (R4 case 2's rule), so it is flagged. It is the one flag a reader might call a false alarm.
+- **Against the 7.2 checker on the 216 claims with a figure:** both flag 8; the verifier alone flags 2 (the pay claim and the Apple sum); the checker alone flags 10 where the verifier finds every figure in its excerpts: 9 are the checker's false alarms in 7.2 (the JPMorgan 3Q25 column, rates worked out from the table, the Q4 claims), and **one is a real catch the verifier cannot make: Walmart "Walmart U.S." comparable sales 4.5%, printed in a "Total U.S." row** (a label with no content word). The checker's other 3 flags are claims with no figure: "advertising and cloud services" is real, two "partly" calls are not.
+- **How the misses happen (planted):** a changed figure is missed only when the new number is printed elsewhere in the cited excerpts in a row the claim also names (6 of 158). A moved period or a changed unit is missed when another matching cell has no known column or unit, which is most cells: a column's period is known for 81 of 213 figures, and most cells carry no unit.
+- **Found along the way, fixed:** an input figure of the calculator was accepted for any claim restating it (the planted-citation check showed it: 60%, now 100%); a "ratio-like row" rule treated "net yield on interest-earning assets" as unscaled; "for the three and nine months" read as nine; a one-group header rule gave every column of a JPMorgan table the nine-month group and flagged ten correct claims (removed).
+
+**For 7.4 (a proposal, not decided):** the verifier is authoritative on figures and the checker on claims with none. A verdict of "partly unsupported" would come from a claim the verifier flags, or a figure-less claim the checker flags: here 10 + 3 flagged claims against the checker's 21 alone. Of the 13, 10 are real; of the 21, 10 are real too, so this drops 9 false alarms and loses one real catch (Walmart "U.S." above). The alternative is to show a checker flag on a claim whose figures are all found as a weaker "check this" mark, which keeps the Walmart catch and the false alarms; the owner's call. This needs the stored tables at answer time, but `api/events.py` closes the Neon connection before the answer streams, so 7.4 must load the cited chunks' tables before that or keep the connection. 7.4's one full run reports the unsupported-claim rate before and after.
+
 ### 5.5 — The failure taxonomy (2026-12-15; done, Phase 5 complete)
 **Built:** `python -m evaluation.failures [--run refusal_path]` (`evaluation/failures.py`). It reads a full run's results and cached answer records, calls no model, and writes `results/failure_taxonomy.json`. The hand check is `evaluation/failure_review.json`, merged in by the tool. Tests: `tests/test_failures.py` (5.5).
 - **A failure:**

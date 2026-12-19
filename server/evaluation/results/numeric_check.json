@@ -1,0 +1,562 @@
+{
+  "configuration": "Numeric verifier (7.3)",
+  "order": 45,
+  "date": "2026-12-19",
+  "timestamp": 1797685364,
+  "commit": "73ef173bca6e1f404ae1dc74debe285d4735c1a3",
+  "uncommitted_changes": false,
+  "snapshot": "v1",
+  "answers": "068d7d69562a",
+  "answers_run": "atomic_claims",
+  "answers_checked": 89,
+  "claims": 245,
+  "claim_verdicts": {
+    "supported": 206,
+    "unsupported": 10,
+    "no_figures": 29
+  },
+  "figure_statuses": {
+    "found": 213,
+    "calculator": 19,
+    "not_found": 1,
+    "uncited": 8,
+    "wrong_unit": 1,
+    "derived": 1
+  },
+  "where_found": {
+    "table": 100,
+    "column known": 81,
+    "column unknown": 132,
+    "text": 113
+  },
+  "answers_with_a_flag": 3,
+  "metrics": {
+    "unsupported_claim_rate": {
+      "value": 0.03496503496503497,
+      "ci": [
+        0.0,
+        0.07925407925407925
+      ],
+      "n": 78
+    }
+  },
+  "agreement_with_checker": {
+    "supported/flagged": 10,
+    "supported/supported": 196,
+    "unsupported/flagged": 8,
+    "unsupported/supported": 2
+  },
+  "planted": {
+    "figure": {
+      "planted": 158,
+      "readable": 158,
+      "caught": 152,
+      "detection": {
+        "value": 0.9620253164556962,
+        "ci": [
+          0.930379746835443,
+          0.9873417721518988
+        ],
+        "n": 158
+      },
+      "missed": [
+        {
+          "claim": "Apple's Services net sales grew 13.0% from fiscal 2025 to fiscal 2026",
+          "twin": "Apple's Services net sales grew 14.9% from fiscal 2025 to fiscal 2026",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "JPMorgan Chase's net income declined by 2.4% from 2024 to 2025",
+          "twin": "JPMorgan Chase's net income declined by 2.8% from 2024 to 2025",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "MedTech segment pre\u2011tax restructuring expense for the Surgery franchise was $205\u202fmillion in fiscal 2025.",
+          "twin": "MedTech segment pre\u2011tax restructuring expense for the Surgery franchise was $236\u202fmillion in fiscal 2025.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Sam's Club U.S. comparable sales increased 2.9% in fiscal 2026.",
+          "twin": "Sam's Club U.S. comparable sales increased 3.3% in fiscal 2026.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Walmart International's eCommerce growth contributed $6.3 billion to its net sales increase in fiscal 2026.",
+          "twin": "Walmart International's eCommerce growth contributed $7.2 billion to its net sales increase in fiscal 2026.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Apple's Services net sales increased 12% in the third quarter of fiscal 2026 compared with the same quarter in fiscal 2025.",
+          "twin": "Apple's Services net sales increased 14% in the third quarter of fiscal 2026 compared with the same quarter in fiscal 2025.",
+          "statuses": [
+            "derived"
+          ]
+        }
+      ]
+    },
+    "unit": {
+      "planted": 144,
+      "readable": 123,
+      "caught": 105,
+      "detection": {
+        "value": 0.8536585365853658,
+        "ci": [
+          0.7886178861788617,
+          0.9105691056910569
+        ],
+        "n": 123
+      },
+      "missed": [
+        {
+          "claim": "Apple's total net sales were $478,834 million in fiscal 2026.",
+          "twin": "Apple's total net sales were 478,834 million shares in fiscal 2026.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Apple's total net sales were $124,300 million in the first quarter of fiscal 2025.",
+          "twin": "Apple's total net sales were 124,300 million shares in the first quarter of fiscal 2025.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Apple's Services net sales grew 13.0% from fiscal 2025 to fiscal 2026",
+          "twin": "Apple's Services net sales grew $13.0 from fiscal 2025 to fiscal 2026",
+          "statuses": [
+            "derived"
+          ]
+        },
+        {
+          "claim": "Microsoft's net income in fiscal 2026 was $133,749 million.",
+          "twin": "Microsoft's net income in fiscal 2026 was 133,749 million shares.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Microsoft's total revenue for the fiscal year ended June 30, 2026 was $331,839 million",
+          "twin": "Microsoft's total revenue for the fiscal year ended June 30, 2026 was 331,839 million shares",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Microsoft's net income was $133,749 million in fiscal 2026.",
+          "twin": "Microsoft's net income was 133,749 million shares in fiscal 2026.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "JPMorgan Chase's total net revenue in 2025 was $182.4\u202fbillion.",
+          "twin": "JPMorgan Chase's total net revenue in 2025 was 182.4\u202fbillion shares.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "JPMorgan's Commercial & Investment Bank segment reported total net revenue of $78,454 million in 2025 on a managed basis.",
+          "twin": "JPMorgan's Commercial & Investment Bank segment reported total net revenue of 78,454 million shares in 2025 on a managed basis.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "JPMorgan's Standardized CET1 capital ratio was 14.6% at the end of 2025.",
+          "twin": "JPMorgan's Standardized CET1 capital ratio was $14.6 at the end of 2025.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "JPMorgan Chase's return on tangible common equity was 20% in 2025.",
+          "twin": "JPMorgan Chase's return on tangible common equity was $20 in 2025.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "JPMorgan Chase's net income attributable to JPMorgan Chase & Co. for the year ended December 31, 2024 was $58,471 million",
+          "twin": "JPMorgan Chase's net income attributable to JPMorgan Chase & Co. for the year ended December 31, 2024 was 58,471 million shares",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "JPMorgan Chase's net income attributable to JPMorgan Chase & Co. for the year ended December 31, 2025 was $57,048 million",
+          "twin": "JPMorgan Chase's net income attributable to JPMorgan Chase & Co. for the year ended December 31, 2025 was 57,048 million shares",
+          "statuses": [
+            "found"
+          ]
+        }
+      ]
+    },
+    "duration": {
+      "planted": 34,
+      "readable": 23,
+      "caught": 16,
+      "detection": {
+        "value": 0.6956521739130435,
+        "ci": [
+          0.5217391304347826,
+          0.8695652173913043
+        ],
+        "n": 23
+      },
+      "missed": [
+        {
+          "claim": "Apple's total net sales for the nine months ended June 27, 2026 were $364,357 million.",
+          "twin": "Apple's total net sales for the three months ended June 27, 2026 were $364,357 million.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "JPMorgan Chase & Co.'s net income for the nine months ended September 30, 2025 was $44,023 million.",
+          "twin": "JPMorgan Chase & Co.'s net income for the three months ended September 30, 2025 was $44,023 million.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Walmart's net income attributable to Walmart for the three months ended October 31, 2025 (the third quarter of fiscal 2026) was $6,143 million.",
+          "twin": "Walmart's net income attributable to Walmart for the nine months ended October 31, 2025 (the third quarter of fiscal 2026) was $6,143 million.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Walmart's net sales in China were $6,110 million for the three months ended October 31, 2025, which is the third quarter of fiscal 2026.",
+          "twin": "Walmart's net sales in China were $6,110 million for the nine months ended October 31, 2025, which is the third quarter of fiscal 2026.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Walmart U.S. comparable sales grew 4.5% in the third quarter of fiscal 2026 (three months ended October 31, 2025).",
+          "twin": "Walmart U.S. comparable sales grew 4.5% in the third quarter of fiscal 2026 (nine months ended October 31, 2025).",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Comparable sales in Walmart U.S. increased 4.5% for the three months ended October\u202f31,\u202f2025.",
+          "twin": "Comparable sales in Walmart U.S. increased 4.5% for the nine months ended October\u202f31,\u202f2025.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Comparable sales in Walmart U.S. increased 4.0% for the nine months ended October\u202f31,\u202f2025.",
+          "twin": "Comparable sales in Walmart U.S. increased 4.0% for the three months ended October\u202f31,\u202f2025.",
+          "statuses": [
+            "found"
+          ]
+        }
+      ]
+    },
+    "citation": {
+      "planted": 162,
+      "readable": 162,
+      "caught": 162,
+      "detection": {
+        "value": 1.0,
+        "ci": [
+          1.0,
+          1.0
+        ],
+        "n": 162
+      },
+      "missed": []
+    }
+  },
+  "flagged": [
+    {
+      "case_id": "aapl-buybacks-followup-q3-2026",
+      "claim": 1,
+      "text": "Apple repurchased 53.4 million shares in the third quarter of fiscal 2026 (the three months ended June 27, 2026).",
+      "cites": [
+        4
+      ],
+      "problems": [
+        {
+          "figure": "53.4 million",
+          "status": "not_found",
+          "note": "",
+          "where": null
+        }
+      ]
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 1,
+      "text": "Intelligent Cloud revenue was $137,791 million in fiscal 2026.",
+      "cites": [
+        5
+      ],
+      "problems": [
+        {
+          "figure": "$137,791 million",
+          "status": "uncited",
+          "note": "printed in excerpt 8, which the claim does not cite",
+          "where": "Revenue | $ | 137,791 | $ | 106,265 | $ | 87,464"
+        }
+      ]
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 3,
+      "text": "Intelligent Cloud revenue grew 30% in fiscal 2026 versus fiscal 2025.",
+      "cites": [
+        5
+      ],
+      "problems": [
+        {
+          "figure": "30%",
+          "status": "uncited",
+          "note": "printed in excerpt 2, which the claim does not cite",
+          "where": "Revenue increased $31.5 billion or 30%."
+        }
+      ]
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 4,
+      "text": "Intelligent Cloud cost of revenue was $57,876 million in fiscal 2026.",
+      "cites": [
+        5
+      ],
+      "problems": [
+        {
+          "figure": "$57,876 million",
+          "status": "uncited",
+          "note": "printed in excerpt 8, which the claim does not cite",
+          "where": "Cost of revenue | 57,876 | 40,171 | 29,611"
+        }
+      ]
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 5,
+      "text": "Intelligent Cloud cost of revenue grew 44% in fiscal 2026 versus fiscal 2025.",
+      "cites": [
+        5
+      ],
+      "problems": [
+        {
+          "figure": "44%",
+          "status": "uncited",
+          "note": "printed in excerpt 10, which the claim does not cite",
+          "where": "Cost of revenue | 57,876 | 40,171 | 44%"
+        }
+      ]
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 6,
+      "text": "Intelligent Cloud operating expenses were $22,943 million in fiscal 2026.",
+      "cites": [
+        5
+      ],
+      "problems": [
+        {
+          "figure": "$22,943 million",
+          "status": "uncited",
+          "note": "printed in excerpt 8, which the claim does not cite",
+          "where": "Operating expenses | 22,943 | 21,505 | 20,040"
+        }
+      ]
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 7,
+      "text": "Intelligent Cloud operating expenses increased 7% in fiscal 2026 versus fiscal 2025.",
+      "cites": [
+        5
+      ],
+      "problems": [
+        {
+          "figure": "7%",
+          "status": "uncited",
+          "note": "printed in excerpt 6, which the claim does not cite",
+          "where": "Operating expenses increased $4.9 billion or 7% driven by continued investments "
+        }
+      ]
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 8,
+      "text": "Intelligent Cloud operating income was $56,972 million in fiscal 2026.",
+      "cites": [
+        5
+      ],
+      "problems": [
+        {
+          "figure": "$56,972 million",
+          "status": "uncited",
+          "note": "printed in excerpt 8, which the claim does not cite",
+          "where": "Operating income | $ | 56,972 | $ | 44,589 | $ | 37,813"
+        }
+      ]
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 10,
+      "text": "Intelligent Cloud operating income grew 28% in fiscal 2026 versus fiscal 2025.",
+      "cites": [
+        5
+      ],
+      "problems": [
+        {
+          "figure": "28%",
+          "status": "uncited",
+          "note": "printed in excerpt 2, which the claim does not cite",
+          "where": "Operating income increased $12.4 billion or 28%."
+        }
+      ]
+    },
+    {
+      "case_id": "jpm-ceo-pay-fy2025",
+      "claim": 1,
+      "text": "James Dimon's total compensation for 2025 was $200,000",
+      "cites": [
+        9,
+        19
+      ],
+      "problems": [
+        {
+          "figure": "$200,000",
+          "status": "wrong_unit",
+          "note": "the claim states usd; the filing prints count there (Aggregate number of shares to be sold(d) / 50% of the net is)",
+          "where": "James Dimon(a) | Aggregate number of shares to be sold(d) / 50% of the net is"
+        }
+      ]
+    }
+  ],
+  "known": {
+    "aapl-buybacks-followup-q3-2026": [
+      {
+        "claim": "Apple repurchased 53.4 million shares in the third quarter of fiscal 2026 (the three month",
+        "verdict": "unsupported",
+        "statuses": [
+          "not_found"
+        ]
+      }
+    ],
+    "msft-q4-revenue-fy2026": [
+      {
+        "claim": "Microsoft's total revenue for the fiscal year ended June 30, 2026 was $331,839 million",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Microsoft's total revenue for the nine months ended June 30, 2026 was $241,832 million",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Microsoft's revenue for the fourth quarter of fiscal 2026 (the quarter ended June 30, 2026",
+        "verdict": "supported",
+        "statuses": [
+          "calculator"
+        ]
+      }
+    ],
+    "jpm-ceo-pay-fy2025": [
+      {
+        "claim": "James Dimon's total compensation for 2025 was $200,000",
+        "verdict": "unsupported",
+        "statuses": [
+          "wrong_unit"
+        ]
+      }
+    ],
+    "jnj-darzalex-fy2025": [
+      {
+        "claim": "Johnson & Johnson's DARZALEX worldwide sales were $14,351 million in fiscal 2025.",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      }
+    ],
+    "jnj-employees-fy2025": [
+      {
+        "claim": "Johnson & Johnson had approximately 138,200 employees worldwide in fiscal 2025.",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      }
+    ],
+    "wmt-revenue-growth-fy2026": [
+      {
+        "claim": "Walmart's total revenues were $680,985 million in fiscal 2025.",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Walmart's total revenues were $713,163 million in fiscal 2026.",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Walmart's total revenues grew by $32,178 million in fiscal 2026 compared with fiscal 2025.",
+        "verdict": "supported",
+        "statuses": [
+          "calculator"
+        ]
+      },
+      {
+        "claim": "Walmart's total revenues grew by 4.7% in fiscal 2026 compared with fiscal 2025.",
+        "verdict": "supported",
+        "statuses": [
+          "calculator"
+        ]
+      }
+    ],
+    "cvx-q4-net-income-fy2025": [
+      {
+        "claim": "Chevron's net income attributable to Chevron Corporation for the year ended December 31, 2",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Chevron's net income attributable to Chevron Corporation for the nine months ended Septemb",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Chevron's net income for the fourth quarter of 2025 was $2,682 million",
+        "verdict": "supported",
+        "statuses": [
+          "calculator"
+        ]
+      }
+    ]
+  }
+}
