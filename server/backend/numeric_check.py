@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 
 from db.tables import StoredTable
 from schemas import Answer
-from utils import numbers
+from utils import config, numbers
 
 # --- The status of one figure ---------------------------------------------------------------
 
@@ -43,6 +43,7 @@ DERIVED = "derived"              # a difference or change between two cells of o
 WRONG_UNIT = "wrong_unit"        # only in a cell of another kind: shares, a percentage, dollars
 WRONG_COLUMN = "wrong_column"    # only in a column of another duration: nine months for three
 WRONG_ROW = "wrong_row"          # only in rows whose label shares no word with the claim
+WRONG_COMPANY = "wrong_company"  # only in the filings of a company the claim does not name
 UNCITED = "uncited"              # not in the cited excerpts, but in another retrieved one
 NOT_FOUND = "not_found"          # in none of the excerpts
 CALCULATOR_INPUTS = "calculator_inputs"   # a calculator result, whose inputs the cited excerpts do not hold
@@ -245,6 +246,7 @@ class Excerpt:
     start_char: int = -1
     end_char: int = -1
     tables: list[StoredTable] = field(default_factory=list)
+    ticker: str = ""                                      # the company whose filing it is from, when known
     places: list[Place] = field(init=False)
     rows: list[list[Place]] = field(init=False)           # the structured places, row by row
 
@@ -443,6 +445,13 @@ def initialism_of(label: str, claim: str) -> bool:
     return False
 
 
+def companies_in(text: str) -> set[str]:
+    """The tickers of the tracked companies a text names ("Apple" is AAPL, "J&J" is JNJ)."""
+    lowered = text.lower()
+    return {ticker for ticker, names in config.COMPANY_NAMES.items()
+            if any(re.search(rf"(?<![\w]){re.escape(name.lower())}(?![\w])", lowered) for name in names)}
+
+
 def row_named(claim: str, place: Place) -> bool:
     """The row a figure is printed in is one the claim names: they share a content word, the label is an
     acronym of words the claim spells out, or the label has no content word ("U.S.")."""
@@ -484,6 +493,15 @@ def check_figure(fig: ClaimFigure, claim: str, duration: str | None, cited: list
     cited_places = [p for e in cited for p in e.places]
     matches = [p for p in cited_places if agrees(fig, p)]
     right = [p for p in matches if unit_ok(fig, p) and duration_ok(duration, p)]
+    tickers = {e.n: e.ticker for e in cited}
+    named_companies = companies_in(claim)
+    if named_companies and right:
+        of_theirs = [p for p in right if not tickers.get(p.excerpt) or tickers[p.excerpt] in named_companies]
+        if not of_theirs:
+            other = tickers[right[0].excerpt]
+            return FigureCheck(fig, WRONG_COMPANY, right[0],
+                               f"printed only in {other}'s filing, and the claim names {', '.join(sorted(named_companies))}")
+        right = of_theirs
     named = [p for p in right if row_named(claim, p)]
     if named:
         return FigureCheck(fig, FOUND, max(named, key=lambda p: names_row(claim, p.label)))

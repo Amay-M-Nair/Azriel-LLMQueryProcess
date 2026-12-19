@@ -74,6 +74,33 @@ describe("apply", () => {
     const checked = apply({ ...declined, status: "done" }, { type: "verdict", verdict: "partly unsupported" });
     expect(verdictOf(checked)?.label).toBe("Partly unsupported");
   });
+
+  it("reads the verdict event: the answer's verdict, and each claim's mark and reasons", () => {
+    const event: AskEvent = {
+      type: "verdict",
+      verdict: "partly unsupported",
+      counts: { supported: 1, check: 1, unsupported: 1, unchecked: 0 },
+      claims: [
+        { n: 1, status: "supported", reasons: [], by: "both" },
+        { n: 2, status: "unsupported", reasons: ["$1,567 million is printed in excerpt 8, which this claim does not cite"], by: "verifier" },
+        { n: 3, status: "check", reasons: ["Read the passage before relying on it."], by: "checker" },
+      ],
+    };
+    const turn = apply({ ...newTurn(1, "q"), status: "done" }, event);
+    expect(turn.verdictInfo?.claims?.[1].status).toBe("unsupported");
+    expect(verdictOf(turn)).toMatchObject({ label: "Partly unsupported", tone: "warn" });
+    expect(verdictOf(turn)?.title).toContain("1 of 3");
+  });
+
+  it("calls an answer supported with a note when a claim is only marked check, and not checked when no check ran", () => {
+    const base = { ...newTurn(1, "q"), status: "done" as const };
+    const supported = apply(base, { type: "verdict", verdict: "supported", counts: { check: 1 }, claims: [
+      { n: 1, status: "check", reasons: [], by: "checker" }] });
+    expect(verdictOf(supported)).toMatchObject({ label: "Supported", tone: "good" });
+    expect(verdictOf(supported)?.title).toContain("marked \"check\"");
+    const unchecked = apply(base, { type: "verdict", verdict: "unchecked", reason: "neither check could run" });
+    expect(verdictOf(unchecked)).toMatchObject({ label: "Not checked", tone: "neutral", title: "neither check could run" });
+  });
 });
 
 describe("historyOf", () => {

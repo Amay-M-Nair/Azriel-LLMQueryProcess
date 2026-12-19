@@ -147,6 +147,8 @@ h1, h2, h3 { margin: 0; line-height: 1.25; }
 .answer-text p { margin: 0 0 10px; white-space: pre-wrap; }
 .answer-text.declined { color: var(--muted); font-style: italic; }
 .claim { }
+.claim.unsupported { background: var(--warn-soft); border-bottom: 2px solid var(--warn); border-radius: 2px; cursor: help; }
+.claim.check { border-bottom: 1px dotted var(--warn); cursor: help; }
 .cite {
   display: inline-flex; align-items: center; justify-content: center; min-width: 19px; height: 19px;
   padding: 0 5px; margin: 0 1px; border-radius: 5px; border: 1px solid var(--accent);

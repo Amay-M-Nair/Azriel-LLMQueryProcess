@@ -11,11 +11,11 @@ the app is exactly what gets measured.
 """
 
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Protocol
 
-from backend import calculator, claim_check, decompose, facets, facts, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, refusal, router
+from backend import calculator, claim_check, decompose, verdict as verdict_, facets, facts, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, refusal, router
 from backend.decompose import Split
 from backend.facets import Facets
 from backend.filters import FacetFilter
@@ -72,6 +72,7 @@ class QueryTrace:
     notes: list[str] = field(default_factory=list)
     answer: Answer | None = None                      # the structured answer, once generated (3.3)
     checked: claim_check.Checked | None = None        # each claim checked against its citations (7.2), when on
+    verdict: verdict_.Verdict | None = None            # the answer's verdict, both checks together (7.4), when on
     fact_hits: list[facts.FactHit] = field(default_factory=list)   # XBRL facts given beside the passages (NEO P6), when on
     invalid: list[dict] = field(default_factory=list)  # one per reply that did not validate (3.3)
 
@@ -139,8 +140,13 @@ def process(
     provider: Provider | None = None,
     on_stage: Callable[[str], None] | None = None,
     length: str = prompts.DEFAULT_LENGTH,
+    connect: Callable | None = None,
 ) -> Plan:
-    """Preprocess, classify, route, and prepare the answer."""
+    """Preprocess, classify, route, and prepare the answer.
+
+    `connect` lends a database connection after the answer is sent, for the verdict's table reads (7.4); the
+    API's connection is closed by then. Without it, the store's own is used if it has one.
+    """
     history = history or []
     say = on_stage or (lambda _message: None)
     query = preprocess(question)
@@ -148,6 +154,8 @@ def process(
     if provider is not None:
         provider = provider.metered(trace.usage.append, trace.record_invalid)
 
+    if connect is None and getattr(store, "conn", None) is not None:
+        connect = lambda: nullcontext(store.conn)  # noqa: E731 - the store's connection, while it is open
     has_index = bool(store is not None and len(store) > 0)
     sources = store.sources if has_index else []
 
@@ -229,7 +237,7 @@ def process(
         # A fourth quarter, a comparison or a summary: split into sub-questions,
         # each searched in its own filing (6.1). A plan that fails searches as one.
         if config.DECOMPOSE and (why := decompose.wanted(trace.intent, trace.facets.result)):
-            split = _split(trace, store, provider, why, say, length, history)
+            split = _split(trace, store, provider, why, say, length, history, connect)
             if split is not None:
                 return split
 
@@ -280,7 +288,7 @@ def process(
                 stream=_answering(trace, lambda: rag.answer(
                     query.original, trace.retrieved, provider=provider,
                     length=length, history=history,
-                ), provider),
+                ), provider, connect),
             )
 
     # --- Direct path ---
@@ -323,7 +331,7 @@ def _add_facts(trace: QueryTrace, store, searches: list[tuple]) -> None:
 
 
 def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
-           history: list[dict]) -> Plan | None:
+           history: list[dict], connect: Callable | None = None) -> Plan | None:
     """The split route (6.1): plan, search each step in its filing, read and work
     out the figures, and plan the answer. None when there is no plan: the
     question then takes the retrieval route as before, and the trace says why."""
@@ -359,7 +367,7 @@ def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
     return Plan(trace, stream=_answering(trace, lambda: rag.answer(
         query.original, trace.retrieved, provider=provider, length=length, history=history, worked=worked,
         figures=figures,
-    ), provider))
+    ), provider, connect))
 
 
 #: What the reader is told when no reply validated, even when asked again.
@@ -367,8 +375,8 @@ UNREADABLE = ("I could not put together a checked answer to that. "
               "Please try again, or rephrase the question.")
 
 
-def _answering(trace: QueryTrace, make_answer: Callable[[], Answer],
-               checker: Provider | None = None) -> Callable[[], Iterator[str]]:
+def _answering(trace: QueryTrace, make_answer: Callable[[], Answer], checker: Provider | None = None,
+               connect: Callable | None = None) -> Callable[[], Iterator[str]]:
     """The answer as a stream of text pieces, its generation timed as the "answer" stage.
 
     The answer is generated whole (Groq's strict mode does not stream, NEO
@@ -394,7 +402,13 @@ def _answering(trace: QueryTrace, make_answer: Callable[[], Answer],
             yield UNREADABLE
             return
         yield from trace.answer.pieces()
-        if config.CLAIM_CHECK and checker is not None and trace.retrieved:
+        if config.VERDICT and trace.retrieved:
+            with trace.timed("verdict"):
+                worked = [w.line for w in trace.split.worked if w.line] if trace.split else []
+                trace.verdict, trace.checked = verdict_.run(trace.answer, trace.retrieved, worked, checker, connect)
+            if trace.checked is not None:
+                trace.api_calls += trace.checked.model_calls
+        elif config.CLAIM_CHECK and checker is not None and trace.retrieved:
             with trace.timed("check"):
                 worked = [w.line for w in trace.split.worked if w.line] if trace.split else []
                 trace.checked = claim_check.check(

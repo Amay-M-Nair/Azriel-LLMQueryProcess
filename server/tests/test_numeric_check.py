@@ -320,3 +320,20 @@ def test_a_fact_is_labelled_by_the_whole_of_what_it_says():
             "January 31, 2026. Concept RevenueFromContractWithCustomerExcludingAssessedTax. Value: $130,423 million.")
     r = check("Walmart International net sales were $130.423 billion in fiscal 2026.", [1], [excerpt(1, text=fact)])
     assert r.verdict == "supported" and r.figures[0].evidence.duration == "FY"
+
+
+# --- The company (7.4) ------------------------------------------------------------------------------------------
+
+def test_a_figure_printed_only_in_another_companys_filing_is_not_the_named_companys():
+    apple = nc.Excerpt(1, "Total net sales | 478,834 | 416,161", "10-K", ticker="AAPL")
+    r = check("Microsoft's total net sales were $478,834 million.", [1], [apple])
+    assert r.figures[0].status == nc.WRONG_COMPANY and "AAPL" in r.figures[0].note and "MSFT" in r.figures[0].note
+    assert check("Apple's total net sales were $478,834 million.", [1], [apple]).verdict == "supported"
+    assert check("Total net sales were $478,834 million.", [1], [apple]).verdict == "supported", "no company named"
+    assert check("Apple and Microsoft each reported total net sales of $478,834 million.", [1], [apple]).verdict == "supported"
+
+
+def test_a_company_is_named_by_any_of_its_names():
+    assert nc.companies_in("J&J and Johnson & Johnson and JPMorgan, not Walmart's") == {"JNJ", "JPM", "WMT"}
+    assert nc.companies_in("Sam's Club U.S. sales") == set(), "a segment is not a company here"
+    assert nc.companies_in("the applesauce market") == set(), "whole words only"

@@ -44,6 +44,10 @@ FACT_K = 12
 FACT_STEP_K = 6
 FACT_CANDIDATES = 400
 
+# The verdict (7.4): after the answer is sent, both checks read it and the `verdict` event says whether it is
+# supported, partly unsupported or declined. It marks claims and never changes them.
+VERDICT = True
+
 # Claim checking (7.2): after the answer, gpt-oss-20b checks each claim against the excerpts it cites.
 # Off until 7.4 turns it into the verdict; `python -m evaluation.claim_check` runs it on cached answers.
 CLAIM_CHECK = False

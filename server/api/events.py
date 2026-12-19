@@ -46,7 +46,7 @@ def ask_events(question: str, history: list[dict], filters: Filters | None, serv
                 store = services.store(conn, filters)
                 plan = query_processor.process(
                     question, store=store, history=history, provider=services.provider,
-                    on_stage=lambda text: pending.put(("stage", text)),
+                    on_stage=lambda text: pending.put(("stage", text)), connect=services.connect,
                 )
             pending.put(("plan", plan))
         except BaseException as error:          # noqa: BLE001 - reported to the client below
@@ -97,6 +97,9 @@ def ask_events(question: str, history: list[dict], filters: Filters | None, serv
 
     if trace.answer is not None:
         yield line({"type": "answer", "answer": trace.answer.model_dump()})
+    if trace.verdict is not None:
+        # 7.4: supported / partly unsupported / declined, and a mark for each claim.
+        yield line(trace.verdict.as_event())
     yield line({
         "type": "done",
         "seconds": {stage: round(s, 3) for stage, s in trace.timings.items()},

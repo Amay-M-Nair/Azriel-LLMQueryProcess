@@ -51,13 +51,15 @@ KNOWN = checker.KNOWN
 
 # --- Reading an answer record ------------------------------------------------------------------
 
-def excerpts_of(conn, record: dict, forms: dict[str, str], cited: set[int]) -> list[nc.Excerpt]:
+def excerpts_of(conn, record: dict, forms: dict[str, str], cited: set[int],
+                tickers: dict[str, str] | None = None) -> list[nc.Excerpt]:
     """The answer's excerpts; the cited ones with their stored tables, the rest as text only."""
     out = []
     for n, c in enumerate(record["contexts"], start=1):
         start, end = int(c["start_char"]), int(c["end_char"])
         stored = tables.overlapping(conn, c["accession"], start, end) if n in cited else []
-        out.append(nc.Excerpt(n, c["text"], forms.get(c["accession"], ""), start, end, stored))
+        out.append(nc.Excerpt(n, c["text"], forms.get(c["accession"], ""), start, end, stored,
+                              (tickers or {}).get(c["accession"], "")))
     return out
 
 
@@ -154,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     config.CHEAP_HOST = "bedrock"                 # the 7.2 checker's settings key names its host
     snapshot = snap.load()
     forms = {f["accession"]: f["form"] for f in snapshot["filings"]}
+    tickers = {f["accession"]: f["ticker"] for f in snapshot["filings"]}
     run, records = claim_stats.load_records(args.run)
     records = {r["case_id"]: r for r in records}
     cases = [c for c in golden.load(golden.GOLDEN) if c.id in records]
@@ -171,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
         cited = {n for c in answer.claims for n in c.citations}
         for attempt in range(4):
             try:
-                excerpts = excerpts_of(conn, record, forms, cited)
+                excerpts = excerpts_of(conn, record, forms, cited, tickers)
                 break
             except psycopg.OperationalError:
                 conn = connect_with_retry()

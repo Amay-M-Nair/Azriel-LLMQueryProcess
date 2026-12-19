@@ -73,6 +73,9 @@ class FakeProvider(Provider):
             yield '{"question": "What were Apple\'s net sales in fiscal 2024?"}'
         elif self.stage == "facets":
             yield json.dumps(FACETS)
+        elif self.stage == "check":
+            yield json.dumps({"checks": [{"claim": 1, "verdict": "supported", "reason": ""},
+                                         {"claim": 2, "verdict": "unsupported", "reason": "it says nothing of services"}]})
         else:
             yield '{"intent": "document_query", "requires_retrieval": true}'
 
@@ -158,6 +161,27 @@ def test_ask_streams_stages_route_sources_tokens_then_done(client_for):
     assert done["api_calls"] == 2 and done["tokens"]["prompt_tokens"] == 20 and "answer" in done["seconds"]
     assert route["facets"] == FACETS, "what the question asks about, for the debug panel"
     assert done["invalid_replies"] == 0
+
+
+def test_the_verdict_event_follows_the_answer_with_a_mark_for_each_claim(client_for):
+    """7.4: after the answer, both checks read it. The made-up filings print no $478.8 billion, so the verifier
+    marks claim 1 unsupported although the model-checker passed it; claim 2 has no figure, so the checker decides."""
+    events = ask(client_for(VERDICT=True), question="What were Apple's total net sales in fiscal 2025?")
+    types = [e["type"] for e in events]
+    assert types.index("answer") < types.index("verdict") < types.index("done")
+    verdict = next(e for e in events if e["type"] == "verdict")
+    assert verdict["verdict"] == "partly unsupported"
+    assert [(c["n"], c["status"], c["by"]) for c in verdict["claims"]] == [(1, "unsupported", "verifier"),
+                                                                           (2, "unsupported", "checker")]
+    assert "$478.8 billion is not in the passages this claim cites" in verdict["claims"][0]["reasons"][0]
+    assert verdict["counts"] == {"supported": 0, "check": 0, "unsupported": 2, "unchecked": 0}
+    done = events[-1]
+    assert done["api_calls"] == 3 and "verdict" in done["seconds"], "the checker's one call, and its own stage"
+
+
+def test_there_is_no_verdict_event_when_it_is_off(client_for):
+    events = ask(client_for(VERDICT=False), question="What were Apple's total net sales in fiscal 2025?")
+    assert "verdict" not in [e["type"] for e in events]
 
 
 def test_filters_narrow_the_search(client_for):

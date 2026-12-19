@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import type { Source, Turn } from "../api";
+import type { ClaimMark, Source, Turn } from "../api";
 import { splitCitations } from "../citations";
 import { Badge } from "./Badge";
 import { SourceCard } from "./SourceCard";
@@ -85,13 +85,14 @@ function AnswerBody({
   onCite: (n: number) => void;
 }) {
   const cite = (n: number, key: string) => <Cite key={key} n={n} source={byN.get(n)} on={open.includes(n)} onClick={onCite} />;
+  const marks = new Map((turn.verdictInfo?.claims ?? []).map((m) => [m.n, m]));
 
   // The structured answer (3.3): one claim at a time, each with its citations.
   if (turn.answer && !turn.answer.declined && turn.answer.claims.length) {
     return (
       <div className="answer-text">
         {turn.answer.claims.map((claim, i) => (
-          <span key={i} className="claim">
+          <span key={i} className={claimClass(marks.get(i + 1)?.status)} title={claimTitle(marks.get(i + 1))}>
             {/[.!?:;)"”]$/.test(claim.text.trim()) ? claim.text.trim() : claim.text.trim() + "."}
             <CiteGroup numbers={claim.citations} cite={(n, j) => cite(n, `${i}-${j}`)} />{" "}
           </span>
@@ -110,6 +111,17 @@ function AnswerBody({
       ))}
     </div>
   );
+}
+
+/** A claim's look by its verdict mark (7.4): only an unsupported or "check" claim stands out. */
+function claimClass(status?: string): string {
+  return status === "unsupported" || status === "check" ? `claim ${status}` : "claim";
+}
+
+function claimTitle(mark?: ClaimMark): string | undefined {
+  if (!mark || (mark.status !== "unsupported" && mark.status !== "check")) return undefined;
+  const lead = mark.status === "unsupported" ? "Not found in the passages it cites." : "Check this against its passage.";
+  return [lead, ...mark.reasons].join(" ");
 }
 
 const SHOWN_CITES = 3;

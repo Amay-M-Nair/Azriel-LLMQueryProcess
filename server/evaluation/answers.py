@@ -134,6 +134,7 @@ def answer(case: golden.GoldenCase, store: PgVectorStore, cache_dir: Path, provi
              "end_char": c.end_char, "text": c.text, "score": score, "kind": c.kind}
             for c, score in plan.sources
         ],
+        "verdict": trace.verdict.as_event() if trace.verdict else None,
         "intent": trace.intent.name if trace.intent else None,
         "intent_method": trace.intent.method if trace.intent else None,
         "intent_reason": trace.intent.reason if trace.intent else None,

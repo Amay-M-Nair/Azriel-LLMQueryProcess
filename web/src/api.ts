@@ -54,6 +54,22 @@ export type DoneEvent = {
   notes: string[];
 };
 
+/** How one claim fared against the passages it cites (7.4): its mark, and why. */
+export type ClaimMark = {
+  n: number;                                              // the claim's number, from 1
+  status: "supported" | "check" | "unsupported" | "unchecked";
+  reasons: string[];
+  by: string;                                             // verifier, checker, both or none
+};
+
+export type VerdictEvent = {
+  type: "verdict";
+  verdict: string;                                        // supported, partly unsupported, declined or unchecked
+  counts?: Record<string, number>;
+  reason?: string;
+  claims?: ClaimMark[];
+};
+
 export type AskEvent =
   | { type: "stage"; text: string }
   | RouteEvent
@@ -61,8 +77,7 @@ export type AskEvent =
   | { type: "token"; text: string }
   | { type: "answer"; answer: Answer }
   | { type: "message"; text: string }
-  // Phase 7.4 adds a verdict event: supported / partly unsupported / declined.
-  | { type: "verdict"; verdict: string }
+  | VerdictEvent
   | DoneEvent
   | { type: "error"; message: string; retry_after?: number };
 
@@ -78,6 +93,7 @@ export type Turn = {
   answer?: Answer;
   message?: string;
   verdict?: string;
+  verdictInfo?: VerdictEvent;
   done?: DoneEvent;
   error?: { message: string; retry_after?: number };
 };
@@ -102,7 +118,7 @@ export function apply(turn: Turn, event: AskEvent): Turn {
     case "message":
       return { ...turn, message: event.text };
     case "verdict":
-      return { ...turn, verdict: event.verdict };
+      return { ...turn, verdict: event.verdict, verdictInfo: event };
     case "done":
       return { ...turn, done: event, status: "done" };
     case "error":

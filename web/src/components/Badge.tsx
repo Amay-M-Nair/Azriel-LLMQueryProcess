@@ -10,9 +10,31 @@ export function verdictOf(turn: Turn): { label: string; tone: Tone; title: strin
 
   if (turn.verdict) {
     const v = turn.verdict.toLowerCase();
-    if (v.startsWith("supported")) return { label: "Supported", tone: "good", title: "Every claim was checked against its passage." };
-    if (v.includes("unsupported")) return { label: "Partly unsupported", tone: "warn", title: "Some claims were not found in their passages." };
+    const counts = turn.verdictInfo?.counts ?? {};
+    const claims = turn.verdictInfo?.claims?.length ?? 0;
+    if (v.startsWith("supported")) {
+      const check = counts.check ?? 0;
+      return {
+        label: "Supported",
+        tone: "good",
+        title: check
+          ? `No claim was found missing from its passage. ${check} of ${claims} are marked "check": a second reading was not satisfied.`
+          : "Every claim was checked against the passages it cites.",
+      };
+    }
+    if (v.includes("unsupported")) {
+      const n = counts.unsupported ?? 0;
+      return {
+        label: "Partly unsupported",
+        tone: "warn",
+        title: n ? `${n} of ${claims} claims are marked unsupported: the passages they cite do not hold what they say.`
+                 : "Some claims were not found in their passages.",
+      };
+    }
     if (v.startsWith("declined")) return { label: "Declined", tone: "neutral", title: "The filings do not answer this." };
+    if (v.startsWith("unchecked")) {
+      return { label: "Not checked", tone: "neutral", title: turn.verdictInfo?.reason || "The claims could not be checked against their passages." };
+    }
     return { label: turn.verdict, tone: "neutral", title: "" };
   }
 
@@ -25,7 +47,7 @@ export function verdictOf(turn: Turn): { label: string; tone: Tone; title: strin
       return {
         label: "Cited",
         tone: "good",
-        title: "Every claim cites a passage. Checking each claim against its passage comes in Phase 7.",
+        title: "Every claim cites a passage. Checking each one against it is still running.",
       };
     }
     return { label: `${uncited} uncited`, tone: "warn", title: "Some claims cite no passage." };
