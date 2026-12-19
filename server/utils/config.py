@@ -36,6 +36,10 @@ RERANKER_THREADS = 2       # as on a 2-vCPU instance (D12)
 MULTI_QUERY = False
 MULTI_QUERY_COUNT = 3
 
+# Claim checking (7.2): after the answer, gpt-oss-20b checks each claim against the excerpts it cites.
+# Off until 7.4 turns it into the verdict; `python -m evaluation.claim_check` runs it on cached answers.
+CLAIM_CHECK = False
+
 # HyDE (5.3): the cheap model writes the passage a filing would answer with; searched beside the question.
 HYDE = True
 
@@ -110,7 +114,7 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
     "facets":    (GROQ_CHEAP_MODEL, "low"),
     "expand":    (GROQ_CHEAP_MODEL, "low"),
     "hyde":      (GROQ_CHEAP_MODEL, "low"),
-    "claims":    (GROQ_CHEAP_MODEL, "low"),
+    "check":     (GROQ_CHEAP_MODEL, "low"),     # 7.2: one call checks every claim of an answer
     "answer":    (GROQ_MODEL, "medium"),
     "decompose": (GROQ_MODEL, "high"),
     "figures":   (GROQ_MODEL, "medium"),  # low read a three-month column as nine months (NEO 6.1)
@@ -118,7 +122,7 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
 
 # Labelling stages and the answer run at temperature 0, so one question gets one answer (NEO D8).
 GROQ_STAGE_TEMPERATURES: dict[str, float] = {"classify": 0.0, "rewrite": 0.0, "facets": 0.0, "expand": 0.0,
-                                             "hyde": 0.0, "answer": 0.0,
+                                             "hyde": 0.0, "answer": 0.0, "check": 0.0,
                                              "decompose": 0.0, "figures": 0.0}
 
 # The companies the live index follows; the pinned snapshot is the same six, fixed.

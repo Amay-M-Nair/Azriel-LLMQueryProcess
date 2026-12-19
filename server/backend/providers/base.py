@@ -138,7 +138,7 @@ class Provider(ABC):
     def for_stage(self, stage: str) -> "Provider":
         """This provider, configured for one pipeline stage.
 
-        Stages are "classify", "rewrite", "answer", "decompose", "claims".
+        Stages are "classify", "rewrite", "answer", "decompose", "check", ...: `config.GROQ_STAGES`.
         A provider with one model and no per-stage settings returns itself;
         Groq returns a copy on the stage's model and reasoning effort.
         """

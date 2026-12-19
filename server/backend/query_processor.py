@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Protocol
 
-from backend import calculator, decompose, facets, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, refusal, router
+from backend import calculator, claim_check, decompose, facets, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, refusal, router
 from backend.decompose import Split
 from backend.facets import Facets
 from backend.filters import FacetFilter
@@ -71,6 +71,7 @@ class QueryTrace:
     usage: list[dict] = field(default_factory=list)   # one per model call: stage, model, tokens
     notes: list[str] = field(default_factory=list)
     answer: Answer | None = None                      # the structured answer, once generated (3.3)
+    checked: claim_check.Checked | None = None        # each claim checked against its citations (7.2), when on
     invalid: list[dict] = field(default_factory=list)  # one per reply that did not validate (3.3)
 
     def record_invalid(self, event: dict) -> None:
@@ -275,7 +276,7 @@ def process(
                 stream=_answering(trace, lambda: rag.answer(
                     query.original, trace.retrieved, provider=provider,
                     length=length, history=history,
-                )),
+                ), provider),
             )
 
     # --- Direct path ---
@@ -324,7 +325,7 @@ def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
     return Plan(trace, stream=_answering(trace, lambda: rag.answer(
         query.original, trace.retrieved, provider=provider, length=length, history=history, worked=worked,
         figures=figures,
-    )))
+    ), provider))
 
 
 #: What the reader is told when no reply validated, even when asked again.
@@ -332,13 +333,18 @@ UNREADABLE = ("I could not put together a checked answer to that. "
               "Please try again, or rephrase the question.")
 
 
-def _answering(trace: QueryTrace, make_answer: Callable[[], Answer]) -> Callable[[], Iterator[str]]:
+def _answering(trace: QueryTrace, make_answer: Callable[[], Answer],
+               checker: Provider | None = None) -> Callable[[], Iterator[str]]:
     """The answer as a stream of text pieces, its generation timed as the "answer" stage.
 
     The answer is generated whole (Groq's strict mode does not stream, NEO
     3.2), validated, kept on the trace, then sent piece by piece. One that
     never validates is not an error to the reader: they are told plainly,
     and the trace records it.
+
+    With `config.CLAIM_CHECK` and a `checker`, each claim is then checked against
+    the excerpts it cites (7.2), after the answer has been sent: the reader is
+    not kept waiting for it, and the check is timed as its own stage.
     """
     def run() -> Iterator[str]:
         with trace.timed("answer"):
@@ -354,6 +360,11 @@ def _answering(trace: QueryTrace, make_answer: Callable[[], Answer]) -> Callable
             yield UNREADABLE
             return
         yield from trace.answer.pieces()
+        if config.CLAIM_CHECK and checker is not None and trace.retrieved:
+            with trace.timed("check"):
+                trace.checked = claim_check.check(
+                    trace.answer, [claim_check.excerpt_of(chunk) for chunk, _ in trace.retrieved], checker)
+            trace.api_calls += trace.checked.model_calls
     return run
 
 

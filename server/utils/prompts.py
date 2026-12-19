@@ -280,6 +280,64 @@ WORKED_RETRY = ("The answer must state each of these figures as the calculator g
                 "Your reply left out or changed: {missing}.")
 
 
+# --- Claim checking (ROADMAP 7.2) --------------------------------------------
+
+# One call checks every claim of an answer against the excerpts it cites (NEO R8).
+# The checker never sees the question or the other excerpts: a claim is judged on
+# what it cites, as a reader following its citation would.
+CLAIM_CHECK_SYSTEM = """You check the claims of an answer about SEC filings (10-K annual and 10-Q
+quarterly reports) against the numbered excerpts each claim cites.
+
+For each claim, decide whether the excerpts it cites support it. Use only those
+excerpts. A fact that is true but is not in them is not supported, and a claim is
+judged on the excerpts it cites, never on the others.
+
+Verdicts:
+- supported: every fact and figure in the claim is stated by the cited excerpts,
+  or follows from figures they state by simple arithmetic (a sum, a difference,
+  a growth rate, a quarter taken as the year less nine months). A figure may be
+  rounded, or written in another unit (391,035 million is $391.0 billion).
+- partly: part of the claim is stated and part is not, or it is stated for a
+  slightly different item, period or company.
+- unsupported: the excerpts do not state it, or they say something different.
+
+Check each of these, because claims go wrong on them:
+- the figure, to the digit, and whether it rose or fell
+- the company, the fiscal year and the period (full year, a quarter, or the
+  nine months to date): a 10-Q table lists three-month and nine-month columns
+  side by side, and a figure from the wrong column is wrong
+- what the figure measures: net sales are not total revenues, U.S. sales are not
+  worldwide sales, one segment is not the company
+- the unit: a number of shares is not dollars, and a percentage is not an amount
+
+Give one check for every claim, in order, numbered as the claims are. The reason
+is one short sentence saying what is missing or wrong; leave it empty when the
+claim is supported."""
+
+CLAIM_CHECK_USER = """Excerpts:
+
+{excerpts}
+
+---
+
+Claims:
+
+{claims}"""
+
+
+def claim_check_prompt(claims: list[tuple[str, list[int]]], excerpts: dict[int, tuple[str, str]]) -> tuple[str, str]:
+    """The system and user halves of the check request.
+
+    `claims` is each claim's text and the excerpt numbers it cites; `excerpts`
+    maps an excerpt number to its (label, text). Only cited excerpts are shown,
+    under their own numbers, so a claim's "[3]" reads as it did in the answer.
+    """
+    shown = "\n\n".join(f"[{n}] Source: {label}\n{text}" for n, (label, text) in sorted(excerpts.items()))
+    listed = "\n".join(f"{i}. {text} (cites {', '.join(map(str, cites))})"
+                       for i, (text, cites) in enumerate(claims, start=1))
+    return CLAIM_CHECK_SYSTEM, CLAIM_CHECK_USER.format(excerpts=shown, claims=listed)
+
+
 # --- Answering -------------------------------------------------------------
 
 # The grounding contract, in the order the model should apply it. Since 3.3

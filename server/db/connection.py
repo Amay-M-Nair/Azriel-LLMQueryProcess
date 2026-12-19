@@ -18,6 +18,14 @@ LIVE = "DATABASE_URL"
 TEST = "TEST_DATABASE_URL"
 
 
+# Neon closes an idle or suspended connection without telling the client. Without
+# these, a query on such a socket waits forever (the 7.1 run hung for hours on one,
+# NEO 7.1): with them the dead socket raises within about a minute, and the callers
+# that reconnect (`evaluate.searched_again`) can do so.
+KEEPALIVES = {"keepalives": 1, "keepalives_idle": 20, "keepalives_interval": 5,
+              "keepalives_count": 3, "tcp_user_timeout": 45_000}
+
+
 class DatabaseNotConfigured(RuntimeError):
     pass
 
@@ -39,7 +47,7 @@ def connect(variable: str = LIVE, *, search_path: str | None = None,
     """
     options = f"-c search_path={search_path},public" if search_path else None
     try:
-        conn = psycopg.connect(url(variable), options=options, connect_timeout=15)
+        conn = psycopg.connect(url(variable), options=options, connect_timeout=15, **KEEPALIVES)
     except psycopg.OperationalError as error:
         # libpq echoes the connection string in some errors; never print the password.
         raise psycopg.OperationalError(redact(str(error))) from None

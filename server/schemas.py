@@ -288,6 +288,51 @@ class Answer(Reply):
         return [part if i == 0 else " " + part for i, part in enumerate(parts)]
 
 
+#: How well the excerpts a claim cites support it (ROADMAP 7.2).
+Support = Literal["supported", "partly", "unsupported"]
+SUPPORTS = ("supported", "partly", "unsupported")
+
+
+class ClaimCheck(Reply):
+    """The check of one claim against the excerpts it cites."""
+
+    claim: int = Field(description="The claim's number, from 1.")
+    verdict: Support = Field(description="supported, partly or unsupported.")
+    reason: str = Field(description="One short sentence on what is missing or wrong; empty when supported.")
+
+    @field_validator("claim")
+    @classmethod
+    def a_number(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("claim numbers start at 1")
+        return value
+
+    @model_validator(mode="after")
+    def says_why(self) -> "ClaimCheck":
+        if self.verdict != "supported" and not self.reason:
+            raise ValueError(f"claim {self.claim} is {self.verdict}: say what is missing or wrong")
+        return self
+
+
+class ClaimChecks(Reply):
+    """One check for every claim of an answer, in order (ROADMAP 7.2).
+
+    Validated with `context={"sources": n}` (how `parse` passes it), where for this reply `n` is the
+    number of claims: the checks must be claims 1..n, each once, in order.
+    """
+
+    checks: list[ClaimCheck] = Field(description="One check for each claim, in order.")
+
+    @field_validator("checks")
+    @classmethod
+    def one_for_each_claim(cls, value: list[ClaimCheck], info: ValidationInfo) -> list[ClaimCheck]:
+        claims = (info.context or {}).get("sources")
+        numbers = [c.claim for c in value]
+        if claims is not None and numbers != list(range(1, claims + 1)):
+            raise ValueError(f"there are {claims} claims: give one check for each, numbered 1 to {claims} in order")
+        return value
+
+
 #: The filing a sub-question is searched in (6.1). No filing reports Q4 alone.
 FilingPeriod = Literal["FY", "Q1", "Q2", "Q3"]
 
