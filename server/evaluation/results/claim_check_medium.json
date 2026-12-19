@@ -1,0 +1,417 @@
+{
+  "configuration": "Claim check, medium effort (7.2)",
+  "order": 44,
+  "date": "2026-12-19",
+  "timestamp": 1797680187,
+  "commit": "e45c1bf3d3a7a37d060c84ef4abceba0249b14f5",
+  "uncommitted_changes": false,
+  "snapshot": "v1",
+  "answers": "068d7d69562a",
+  "answers_run": "atomic_claims",
+  "checker": {
+    "stage": "check",
+    "model": "openai/gpt-oss-20b",
+    "effort": "medium",
+    "host": "bedrock",
+    "settings": "57285a51fa9f",
+    "prompt": "You check the claims of an answer about SEC filings (10-K annual and 10-Q\nquarterly reports) against the numbered excerpts each claim cites.\n\nFor each claim, decide whether the excerpts it cites support it. Use only those\nexcerpts. A fact that is true but is not in them is not supported, and a claim is\njudged on the excerpts it cites, never on the others.\n\nVerdicts:\n- supported: every fact and figure in the claim is stated by the cited excerpts,\n  or follows from figures they state by simple arithmetic (a sum, a difference,\n  a growth rate, a quarter taken as the year less nine months). A figure may be\n  rounded, or written in another unit (391,035 million is $391.0 billion).\n- partly: part of the claim is stated and part is not, or it is stated for a\n  slightly different item, period or company.\n- unsupported: the excerpts do not state it, or they say something different.\n\nCheck each of these, because claims go wrong on them:\n- the figure, to the digit, and whether it rose or fell\n- the company, the fiscal year and the period (full year, a quarter, or the\n  nine months to date): a 10-Q table lists three-month and nine-month columns\n  side by side, and a figure from the wrong column is wrong\n- what the figure measures: net sales are not total revenues, U.S. sales are not\n  worldwide sales, one segment is not the company\n- the unit: a number of shares is not dollars, and a percentage is not an amount\n\nSome claims state a result a calculator worked out from figures printed in the\nexcerpts (a quarter as the year less nine months, a change, a growth rate). Its\nlines follow the claims. Such a claim is supported when it states the result the\ncalculator gives and the excerpts it cites hold the figures the line was worked\nfrom. The calculator is not a source: a figure it was given that the cited\nexcerpts do not hold is not supported.\n\nGive one check for every claim, in order, numbered as the claims are. The reason\nis one short sentence saying what is missing or wrong; leave it empty when the\nclaim is supported."
+  },
+  "answers_checked": 89,
+  "unchecked": [],
+  "claims": 245,
+  "verdicts": {
+    "supported": 222,
+    "partly": 5,
+    "unsupported": 18
+  },
+  "answers_with_a_flag": 12,
+  "metrics": {
+    "unsupported_claim_rate": {
+      "value": 0.08549540347293157,
+      "ci": [
+        0.03838951310861423,
+        0.14082397003745317
+      ],
+      "n": 89
+    }
+  },
+  "cost": {
+    "per_answer": 0.0002246743820224719,
+    "unpriced_calls": 0,
+    "p50_seconds": 2.23,
+    "p95_seconds": 5.267999999999999,
+    "calls_in_total": 237,
+    "tokens_per_answer": 1945.4831460674156
+  },
+  "flagged": [
+    {
+      "case_id": "aapl-buybacks-followup-q3-2026",
+      "claim": 1,
+      "text": "Apple repurchased 53.4 million shares in the third quarter of fiscal 2026 (the three months ended June 27, 2026).",
+      "cites": [
+        4
+      ],
+      "verdict": "partly",
+      "reason": "Excerpt only lists purchases for two periods, not the entire quarter, so the 53.4\u202fmillion figure is not fully supported."
+    },
+    {
+      "case_id": "aapl-fiscal-year-definition",
+      "claim": 2,
+      "text": "Apple adds an extra week to the first fiscal quarter every five or six years to realign its fiscal quarters with calendar quarters.",
+      "cites": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "verdict": "partly",
+      "reason": "Excerpt 10 does not state the extra week rule."
+    },
+    {
+      "case_id": "aapl-sales-drivers-fy2026",
+      "claim": 5,
+      "text": "Apple's Services net sales increased in fiscal 2026 primarily due to higher net sales from advertising and cloud services.",
+      "cites": [
+        3
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt does not mention advertising or cloud services"
+    },
+    {
+      "case_id": "msft-cloud-growth-fy2026",
+      "claim": 3,
+      "text": "Microsoft Cloud revenue grew 26.9% from fiscal 2025 to fiscal 2026.",
+      "cites": [
+        1,
+        4
+      ],
+      "verdict": "partly",
+      "reason": "excerpt states 27% increase, not 26.9%."
+    },
+    {
+      "case_id": "msft-q4-revenue-fy2026",
+      "claim": 2,
+      "text": "Microsoft's total revenue for the nine months ended June 30, 2026 was $241,832 million",
+      "cites": [
+        11
+      ],
+      "verdict": "unsupported",
+      "reason": "The cited excerpt gives nine\u2011month revenue for the period ended March\u00a031,\u00a02026, not June\u00a030,\u00a02026."
+    },
+    {
+      "case_id": "msft-q4-revenue-fy2026",
+      "claim": 3,
+      "text": "Microsoft's revenue for the fourth quarter of fiscal 2026 (the quarter ended June 30, 2026) was $90,007 million",
+      "cites": [
+        2,
+        3,
+        11
+      ],
+      "verdict": "unsupported",
+      "reason": "The nine\u2011month figure cited refers to March\u00a031,\u00a02026, and the excerpt does not provide Q4 revenue; the calculation is based on a wrong period."
+    },
+    {
+      "case_id": "msft-azure-followup-fy2026",
+      "claim": 1,
+      "text": "The increase in Intelligent Cloud revenue was driven by growth in Azure and other cloud services.",
+      "cites": [
+        1,
+        2
+      ],
+      "verdict": "partly",
+      "reason": "Excerpt 1 cites Azure but not other cloud services for Intelligent Cloud; excerpt 2 refers to a different segment."
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 1,
+      "text": "Intelligent Cloud revenue was $137,791 million in fiscal 2026.",
+      "cites": [
+        5
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt 5 shows revenue for Productivity and Business Processes, not Intelligent Cloud."
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 3,
+      "text": "Intelligent Cloud revenue grew 30% in fiscal 2026 versus fiscal 2025.",
+      "cites": [
+        5
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt 5 gives revenue growth for Productivity and Business Processes, not Intelligent Cloud."
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 4,
+      "text": "Intelligent Cloud cost of revenue was $57,876 million in fiscal 2026.",
+      "cites": [
+        5
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt 5 shows cost of revenue for Productivity and Business Processes, not Intelligent Cloud."
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 5,
+      "text": "Intelligent Cloud cost of revenue grew 44% in fiscal 2026 versus fiscal 2025.",
+      "cites": [
+        5
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt 5 shows cost of revenue growth 12% for Productivity and Business Processes, not 44% for Intelligent Cloud."
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 6,
+      "text": "Intelligent Cloud operating expenses were $22,943 million in fiscal 2026.",
+      "cites": [
+        5
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt 5 shows operating expenses 31,100 million for Productivity and Business Processes, not 22,943 million for Intelligent Cloud."
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 7,
+      "text": "Intelligent Cloud operating expenses increased 7% in fiscal 2026 versus fiscal 2025.",
+      "cites": [
+        5
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt 5 shows operating expenses growth 9% for Productivity and Business Processes, not 7% for Intelligent Cloud."
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 8,
+      "text": "Intelligent Cloud operating income was $56,972 million in fiscal 2026.",
+      "cites": [
+        5
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt 5 does not provide operating income for Intelligent Cloud."
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 9,
+      "text": "Intelligent Cloud operating income increased by $12.4 billion in fiscal 2026 versus fiscal 2025.",
+      "cites": [
+        2
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt 2 refers to overall operating income, not specifically Intelligent Cloud."
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 10,
+      "text": "Intelligent Cloud operating income grew 28% in fiscal 2026 versus fiscal 2025.",
+      "cites": [
+        5
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt 5 does not provide operating income for Intelligent Cloud."
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "claim": 11,
+      "text": "Intelligent Cloud revenue growth was driven by Azure and other cloud services, which grew 41% in fiscal 2026.",
+      "cites": [
+        2
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt 2 does not state that Intelligent Cloud revenue growth was driven by Azure and other cloud services; it only states that Azure and other cloud services grew 41%."
+    },
+    {
+      "case_id": "jpm-segment-revenue-fy2025",
+      "claim": 1,
+      "text": "JPMorgan's Commercial & Investment Bank segment reported total net revenue of $78,454 million in 2025 on a managed basis.",
+      "cites": [
+        5,
+        19
+      ],
+      "verdict": "partly",
+      "reason": "The excerpts do not state 'on a managed basis'."
+    },
+    {
+      "case_id": "jpm-net-income-change-fy2025",
+      "claim": 4,
+      "text": "JPMorgan Chase's net income declined by 2.4% from 2024 to 2025",
+      "cites": [
+        5,
+        15
+      ],
+      "verdict": "unsupported",
+      "reason": "the excerpts do not state the 2.4% decline"
+    },
+    {
+      "case_id": "jnj-fiscal-year-definition",
+      "claim": 1,
+      "text": "Johnson & Johnson's fiscal year ends on the last day of December, such as December 31.",
+      "cites": [
+        4,
+        7
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt 7 shows the fiscal year ended December\u00a029, 2024, not December\u00a031."
+    },
+    {
+      "case_id": "cvx-q4-net-income-fy2025",
+      "claim": 3,
+      "text": "Chevron's net income for the fourth quarter of 2025 was $2,682 million",
+      "cites": [
+        1,
+        4,
+        6,
+        7,
+        9,
+        17
+      ],
+      "verdict": "unsupported",
+      "reason": "No Q4 net income figure provided in cited excerpts."
+    },
+    {
+      "case_id": "wmt-grocery-q3-2026",
+      "claim": 3,
+      "text": "Walmart U.S. grocery sales increased by $2,369 million in the three months ended October 31, 2025 compared with the same period in 2024",
+      "cites": [
+        1
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt does not state the $2,369 million increase."
+    },
+    {
+      "case_id": "wmt-grocery-q3-2026",
+      "claim": 4,
+      "text": "Walmart U.S. grocery sales increased by 3.4% in the three months ended October 31, 2025 compared with the same period in 2024",
+      "cites": [
+        1
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt does not state the 3.4% increase."
+    }
+  ],
+  "known": {
+    "aapl-buybacks-followup-q3-2026": [
+      [
+        "partly",
+        "Excerpt only lists purchases for two periods, not the entire quarter, so the 53.4\u202fmillion figure is not fully supported."
+      ]
+    ],
+    "msft-q4-revenue-fy2026": [
+      [
+        "supported",
+        ""
+      ],
+      [
+        "unsupported",
+        "The cited excerpt gives nine\u2011month revenue for the period ended March\u00a031,\u00a02026, not June\u00a030,\u00a02026."
+      ],
+      [
+        "unsupported",
+        "The nine\u2011month figure cited refers to March\u00a031,\u00a02026, and the excerpt does not provide Q4 revenue; the calculation is based on a wrong period."
+      ]
+    ],
+    "jpm-ceo-pay-fy2025": [
+      [
+        "supported",
+        ""
+      ]
+    ],
+    "jnj-darzalex-fy2025": [
+      [
+        "supported",
+        ""
+      ]
+    ],
+    "jnj-employees-fy2025": [
+      [
+        "supported",
+        ""
+      ]
+    ],
+    "wmt-revenue-growth-fy2026": [
+      [
+        "supported",
+        ""
+      ],
+      [
+        "supported",
+        ""
+      ],
+      [
+        "supported",
+        ""
+      ],
+      [
+        "supported",
+        ""
+      ]
+    ],
+    "cvx-q4-net-income-fy2025": [
+      [
+        "supported",
+        ""
+      ],
+      [
+        "supported",
+        ""
+      ],
+      [
+        "unsupported",
+        "No Q4 net income figure provided in cited excerpts."
+      ]
+    ]
+  },
+  "planted": {
+    "figure": {
+      "planted": 74,
+      "flagged": 74,
+      "detection": {
+        "value": 1.0,
+        "ci": [
+          1.0,
+          1.0
+        ],
+        "n": 74
+      },
+      "unflagged": [],
+      "other_claims_changed_verdict": 9,
+      "other_claims": 144
+    },
+    "period": {
+      "planted": 74,
+      "flagged": 71,
+      "detection": {
+        "value": 0.9594594594594594,
+        "ci": [
+          0.9054054054054054,
+          1.0
+        ],
+        "n": 74
+      },
+      "unflagged": [
+        {
+          "case_id": "aapl-net-income-fy2026",
+          "claim": "Apple's net income for fiscal 2025 was $132,175 million."
+        },
+        {
+          "case_id": "cvx-employees-fy2025",
+          "claim": "Chevron had 43,039 total employees at the end of 2024."
+        },
+        {
+          "case_id": "wmt-comp-sales-q3-2026",
+          "claim": "Walmart U.S. comparable sales grew 4.5% in the third quarter of fiscal 2025 (three months ended October 31, 2025)."
+        }
+      ],
+      "other_claims_changed_verdict": 7,
+      "other_claims": 149
+    }
+  }
+}

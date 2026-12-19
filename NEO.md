@@ -493,6 +493,41 @@ Logged here, not in ROADMAP.md's table. Checked with `pip list --outdated`: groq
   - **161 of 445 judge grades failed** with "Connection error" (Bedrock, mid-run). The result was completed by re-grading only those (265 judge calls, 284 from cache, 0 errors), reusing the run's saved per-question retrieval scores, as `evaluate` would on a rerun, without the 6-hour retrieval scoring. The row is written clean at `bbaf136`.
 - **Tests:** the full suite ran in 24 minutes: 720 passed; 20 failed or errored, all from Neon closing the connection except `test_the_multi_hop_questions_pass` (6.1, not met, as before). The Neon files were run again (61 passed), which ticked 2.2, 2.6 and 4.6 back. 7.1 is ticked; Phase 7 is 1 of 5.
 
+### 7.2 — Claim checking (2026-12-19; built, measured on the 7.1 answers; off in the app until 7.4)
+**Built** (`backend/claim_check.py`, `schemas.ClaimChecks`, `prompts.CLAIM_CHECK_SYSTEM`, stage `check`, `evaluation/claim_check.py`):
+- **One gpt-oss-20b call per answer (R8)** reads every claim beside the excerpts it cites, and says for each: `supported`, `partly` or `unsupported`, with a one-sentence reason. Stage `check`: 20b, low effort, temperature 0 (the unused `claims` stage became it: 7.1 split claims inside the answer call). Only the cited excerpts are shown, under their own numbers, labelled as the reranker's header labels them ("AAPL 10-K, fiscal 2026 full year | MD&A"). A reply must give one check for each claim, in order, and a reason unless supported; otherwise it is asked again (3.3).
+- **The calculator's lines go with the claims** on the split route (a Q4 figure is the year less nine months, which no one excerpt states; the checker verifies the calculator's inputs are in the cited excerpts). Added after the first run flagged all six Q4 claims "no Q4 figure in the excerpts".
+- **It never takes the question down:** a failed call or a reply that does not validate leaves the answer *unchecked* (`Checked.checks` is None, with the reason), which is not the same as supported.
+- **In the pipeline:** `config.CLAIM_CHECK = False`. When on, the check runs *after* the answer has streamed, as its own timed stage (`trace.checked`), so the reader does not wait for it. Nothing sends it to the API or the page until 7.4's `verdict` event.
+- **Neon keepalives** (`db/connection.py`, `KEEPALIVES`): the fix 7.1's run needed, now in the code. Checked: a connection opens with them.
+- **The answer fingerprint changed.** `prompts.py` and `schemas.py` are hashed into it, and 7.2 edited both, so the next full run (7.4) answers every question again. The 7.1 answers (`068d7d69562a`) stay in the cache and are what 7.2 measures.
+
+**Measured on the 7.1 build's answers** (no answer regenerated, no RAGAS; `python -m evaluation.claim_check`; Bedrock; rows 43 and 44, `results/claim_check.json`, `claim_check_medium.json`). There are no labels for "this claim is wrong" yet (7.5), so three measures, plus a hand reading of every flag.
+
+| 89 answers, 245 claims | Low effort (row 43, the stage's setting) | Medium effort (row 44) |
+|---|---|---|
+| Supported / partly / unsupported | 224 / 2 / 19 | 222 / 5 / 18 |
+| Answers with a flag | 12 of 89 | 12 of 89 |
+| Unsupported-claim rate (per answer) | 6.9% [2.9%, 11.6%] | 8.5% [3.8%, 14.1%] |
+| Planted figure changed (×1.15): flagged | **74 of 74** | 74 of 74 |
+| Planted fiscal year moved back one: flagged | **71 of 74 (96%)** | 71 of 74 |
+| Other claims whose verdict changed when one was planted | 13 of 144, 8 of 149 | 9 of 144, 7 of 149 |
+| Per answer: $ / p50 / p95 / tokens | $0.00017 / 1.9 s / 3.4 s / 1,750 | $0.00022 / 2.2 s / 5.3 s / 1,945 |
+
+- **Planted errors** (from a claim the checker found supported, one twin per answer): a changed figure is caught every time and a moved year nearly always. The three missed twins kept another date that still matched the excerpt, and the checker passed them ("the three months ended October 31, 2024 (the third quarter of fiscal 2026)"): it does not notice a claim that contradicts itself.
+- **Not repeatable on borderline claims.** Re-checking an answer with one claim changed flipped 5–9% of its *other* claims' verdicts, and the two low-effort runs (before and after the calculator lines) flagged 21 claims each with different members. Bedrock at temperature 0 is not byte-repeatable (R6). A single flag on a borderline claim is not evidence.
+- **Every one of the 21 flags in the final low run was read against its cited excerpts: 10 are real, 11 are false alarms.**
+  - **Real:** all 8 Microsoft Intelligent Cloud claims in `msft-intelligent-cloud-summary-fy2026` (cited to an overview excerpt that holds none of the segment figures: a miscitation, the figures may be right); Apple's Services "advertising and cloud services" (not in the cited excerpt); Walmart "Walmart U.S." comparable sales 4.5% (the excerpt gives total U.S., including fuel).
+  - **False alarms:** three JPMorgan 3Q25 figures read as nine-month (they are the 3Q25 column); a growth rate worked out from the table's figures and stated more precisely than the table prints it (JPMorgan −2.4% from 57,048 and 58,471, printed "(2)"; Apple iPhone 21.2% from 254,098 and 209,586); Walmart Q4 (both inputs are in the cited excerpts, the reason it gave is wrong); Apple Q4 (flagged though the calculator's line was given); "on a managed basis"; two "partly" calls on a cause given in full.
+  - Chevron's Q4 is flagged "no Q4 figure" when the real problem is the filing's two printed nine-month figures (6.1).
+- **The reasons cannot be trusted as facts.** The first run's reason for a Microsoft claim was "Excerpt 5 shows 12% growth, not 44%", about an excerpt with no table. The verdict held; the reason was made up. 7.4 must not show a reason to a reader as if it were a quote.
+- **Known failures:** the share count stated as pay (`jpm-ceo-pay-fy2025`, R4 case 1, "$200,000" cited to the trading-plan table) was passed as **supported** at both efforts. That is the unit error 7.3 exists for, and the checker does not catch it. The other R4 critical cases are answered correctly now (`jnj-darzalex`, `jnj-employees` state the right figures), and `msft-q4-revenue`, `jpm-q4` and `jnj-q4` are supported once the calculator's lines are given.
+- **Medium effort is not better:** the same detection, 13 of its 23 flags are low's, the new ones are mostly rounding pedantry (26.9% against a printed 27%) or doubtful, it still passes the pay claim, and costs 30% more and p95 5.3 s. Low stays.
+- **NLI as the second opinion** (fp32 `nli-deberta-v3-base`, each claim against each excerpt it cites, best entailment ≥ 0.5; 7.5 min on this CPU): **agreement with the checker 58%, kappa 0.11 [0.04, 0.19]**. It calls 98 claims unsupported that the checker accepts (it supports 53% of claims where the checker supports 91%), detects the changed figure 92% of the time but the moved year only 55%, and it *supported* the three JPMorgan 3Q25 figures the checker wrongly flagged. Claims here are numbers read from table rows, which an NLI model trained on sentences does not judge. It stays an offline curiosity, not a filter.
+- **Cost:** $0.00017 an answer on top of $0.00196 (+9%), about 2 s after the answer has streamed.
+
+**What this means for 7.4 (a proposal, not decided):** at about half precision and 5–9% noise the check is a *flag*, not a filter: the verdict "partly unsupported" can say "a claim could not be checked against its citation", and a claim is never removed or reworded because of it. 7.3's deterministic figure check could settle the checker's disagreements both ways: a claim flagged by the checker whose figure is in a cited excerpt (or the calculator) is probably a false alarm, and a figure in no cited excerpt is a flag the checker may have passed.
+
 ### 5.5 — The failure taxonomy (2026-12-15; done, Phase 5 complete)
 **Built:** `python -m evaluation.failures [--run refusal_path]` (`evaluation/failures.py`). It reads a full run's results and cached answer records, calls no model, and writes `results/failure_taxonomy.json`. The hand check is `evaluation/failure_review.json`, merged in by the tool. Tests: `tests/test_failures.py` (5.5).
 - **A failure:**

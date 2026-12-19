@@ -37,7 +37,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 4 Parsing and hybrid retrieval | 6/6 | complete |
 | 5 Reranking, expansion, refusal | 5/5 | complete |
 | 6 Routing and cost | 2/3 | 6.1 Decompose route |
-| 7 Verification | 1/5 | 7.2 Claim checking |
+| 7 Verification | 2/5 | 7.3 Numeric verifier |
 | 8 Safety and tracing | 0/3 | 8.1 Adversarial set |
 | 9 React frontend and deployment | 0/6 | 9.1 React app |
 <!-- status:end -->
@@ -89,6 +89,8 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Lower effort (6.2) | 0.506 [0.407–0.604] | 0.455 [0.366–0.544] | 0.471 [0.390–0.552] | 0.989 [0.970–1.000] |  | 100.0% [100.0%–100.0%] · 4.5% of answerable declined | $0.0017 | 26.5s | 2026-12-18 · 530a5b2 · v1 |
 | Higher effort (6.2) | 0.510 [0.412–0.608] | 0.451 [0.362–0.541] | 0.471 [0.391–0.553] | 0.982 [0.965–0.995] |  | 91.7% [75.0%–100.0%] · 1.1% of answerable declined | $0.0039 | 81.3s | 2026-12-18 · 993e228 · v1 |
 | Atomic claims (7.1) | 0.511 [0.413–0.607] | 0.438 [0.351–0.527] | 0.458 [0.377–0.541] | 0.972 [0.941–0.995] |  | 91.7% [75.0%–100.0%] · 1.1% of answerable declined | $0.0020 | 44.8s | 2026-12-19 · bbaf136 · v1 |
+| Claim check (7.2) |  |  |  |  | 6.9% [2.9%–11.6%] |  |  |  | 2026-12-19 · 0832728 · v1 |
+| Claim check, medium effort (7.2) |  |  |  |  | 8.5% [3.8%–14.1%] |  |  |  | 2026-12-19 · e45c1bf · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -341,7 +343,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 
 - [x] **7.1 Claim decomposition**
   - Split each answer into atomic claims, each with its citations.
-- [ ] **7.2 Claim checking**
+- [x] **7.2 Claim checking**
   - In production, gpt-oss-20b on Groq checks each claim against its cited chunks (decided in 0.7: local NLI does not fit). The fp32 NLI cross-encoder still runs offline in the evaluation, as a second opinion to compare against.
 - [ ] **7.3 Numeric verifier**
   - Units, %, negatives in parentheses and fiscal periods normalised, then matched against the extracted tables.
