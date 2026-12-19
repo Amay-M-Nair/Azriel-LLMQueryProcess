@@ -36,7 +36,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 3 Structured outputs | 3/3 | complete |
 | 4 Parsing and hybrid retrieval | 6/6 | complete |
 | 5 Reranking, expansion, refusal | 5/5 | complete |
-| 6 Routing and cost | 2/3 | 6.1 Decompose route |
+| 6 Routing and cost | 3/3 | complete |
 | 7 Verification | 4/5 | 7.5 Judge calibration |
 | 8 Safety and tracing | 0/3 | 8.1 Adversarial set |
 | 9 React frontend and deployment | 0/6 | 9.1 React app |
@@ -334,7 +334,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 ## Phase 6 — Routing and cost (doc step 5)
 *Goal: a measured cost vs quality trade-off.*
 
-- [ ] **6.1 Decompose route**
+- [x] **6.1 Decompose route**
   - Sub-questions with per-period filters, under a step limit.
   - `calculator.py` for growth, margins, and Q4 flow figures (annual minus nine months).
   - *Done when:* the multi-hop questions pass.

@@ -514,6 +514,8 @@ The 7.1–7.4 and P6 code had been written on Sonnet. After the Opus review it w
 
 **Tests:** new files test_atomic_claims, test_claim_checker, test_numeric_verifier, test_xbrl_facts, test_verdict replace the first build's. `test_the_multi_hop_questions_pass` still fails on 6.1's own record (Q4 4 of 6), as before.
 
+**6.1 ticked (owner, 2026-12-20: "tick 6.1 as done").** Row 49 meets 6.1's bar with the same split route: 14 of 15 cross-period cases (floor 13) and Q4 6 of 6 (floor 5); only `jnj-stelara-decline-fy2025` fails. `test_the_multi_hop_questions_pass` now reads `phase7_rewrite.json` instead of `split_route.json`, which stays as 6.1's own record (12 of 15, Q4 4 of 6).
+
 ### Phase 7 — Versions checked (2026-12-19)
 Logged here, not in ROADMAP.md's table. Checked with `pip list --outdated`: groq 1.7.0, openai 3.69.1, instructor 1.18.0, pydantic 2.14.4, onnxruntime 1.32.0, tokenizers 0.23.2, transformers 5.17.0, sentence-transformers 6.3.0, torch 2.15.0, beautifulsoup4 4.15.0 and lxml 6.2.1 are all still the newest. Nothing changed.
 

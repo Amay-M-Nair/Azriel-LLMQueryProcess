@@ -391,10 +391,16 @@ MULTI_HOP_FLOOR = 13
 Q4_FLOOR = 5
 
 
+#: The run the bar is read from. 6.1's own runs (split_route.json, row 42) reached 12 of 15 and Q4 4 of 6; the
+#: Phase 7 rewrite's full run (row 49) met it with the same split route, and the owner ticked 6.1 on it
+#: (2026-12-20, "tick 6.1 as done").
+MULTI_HOP_RUN = "phase7_rewrite.json"
+
+
 def test_the_multi_hop_questions_pass():
-    path = RESULTS / "split_route.json"
+    path = RESULTS / MULTI_HOP_RUN
     if not path.exists():
-        pytest.skip("run  python -m evaluation.evaluate --name \"Split route (6.1)\" --out split_route ...")
+        pytest.skip("run  python -m evaluation.evaluate --name \"Phase 7 rewrite (Opus)\" --out phase7_rewrite ...")
     result = json.loads(path.read_text(encoding="utf-8"))
     cases = result["per_case"]
     cross = {i: c for i, c in cases.items() if c.get("multi_hop_pass") is not None}
