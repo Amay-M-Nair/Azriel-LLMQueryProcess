@@ -538,7 +538,7 @@ Logged here, not in ROADMAP.md's table. Checked with `pip list --outdated`: groq
   - **Where it is, when it is not in the cited excerpts:** `uncited` (printed in another retrieved excerpt: a wrong citation) or `not_found`.
 - **What it does not check:** that a row names the *measure* when its label has no content word (a "Total U.S." row for a claim about "Walmart U.S."), the column's *year* (the headers say too little without false alarms for fiscal years that are not the calendar year), or the direction of a change (signs are ignored, as in `utils.numbers`). Those stay with the 7.2 checker.
 - **One matcher (R9, in part):** `utils/numbers.py` holds the number reader and `same()`; `evaluation.figures` and `evaluation.golden` now use it, behaviour unchanged (the golden, evaluate and claim tests pass, and the 7.1 compound-claim count is the same 28). `backend/decompose.py` still has its own reader of the worked figures; not merged. The shared matcher now also skips abbreviated months ("Dec 28").
-- **P6 (XBRL facts) was not built in this pass, and was not reported as deferred (owner's question, 2026-12-19).** The owner shelved P6 for 7.3 as the exact figures the verifier matches against. Claude proposed matching against the stored tables first and adding facts only if wrong figures still got through; the owner did not answer, and Claude went ahead on its own reading without recording the deferral. What facts would settle, from the numbers below: a column's period is known for only 81 of 213 found figures and most cells carry no unit (the planted period and unit checks are 70% and 85%, with 11 and 21 not readable); the column's year and the "Total U.S." row miss are not checked at all. The held filings carry the facts (the Apple Q3 2026 10-Q: 762 `ix:nonFraction` facts, 161 period contexts with exact start and end dates). Open: build it as 7.3's second part, or leave it to a later phase.
+- **P6 (XBRL facts) was not built in this pass, and was not reported as deferred (owner's question, 2026-12-19).** The owner shelved P6 for 7.3 as the exact figures the verifier matches against. Claude proposed matching against the stored tables first and adding facts only if wrong figures still got through; the owner did not answer, and Claude went ahead on its own reading without recording the deferral. What facts would settle, from the numbers below: a column's period is known for only 81 of 213 found figures and most cells carry no unit (the planted period and unit checks are 70% and 85%, with 11 and 21 not readable); the column's year and the "Total U.S." row miss are not checked at all. The held filings carry the facts (the Apple Q3 2026 10-Q: 762 `ix:nonFraction` facts, 161 period contexts with exact start and end dates). Built the same day at the owner's request ("build P6 and do an eval run"): see *P6 — XBRL facts* below.
 - **Neon:** 7,310 tables stored (4.2). A cited excerpt's stored rows are used when at least half of the row lies in the chunk; otherwise its text lines are read without a column.
 
 **Measured on the 7.1 answers** (row 45, `results/numeric_check.json`, `python -m evaluation.numeric_check`, ~1 minute; 89 answers, 245 claims):
@@ -565,6 +565,68 @@ Logged here, not in ROADMAP.md's table. Checked with `pip list --outdated`: groq
 - **Found along the way, fixed:** an input figure of the calculator was accepted for any claim restating it (the planted-citation check showed it: 60%, now 100%); a "ratio-like row" rule treated "net yield on interest-earning assets" as unscaled; "for the three and nine months" read as nine; a one-group header rule gave every column of a JPMorgan table the nine-month group and flagged ten correct claims (removed).
 
 **For 7.4 (a proposal, not decided):** the verifier is authoritative on figures and the checker on claims with none. A verdict of "partly unsupported" would come from a claim the verifier flags, or a figure-less claim the checker flags: here 10 + 3 flagged claims against the checker's 21 alone. Of the 13, 10 are real; of the 21, 10 are real too, so this drops 9 false alarms and loses one real catch (Walmart "U.S." above). The alternative is to show a checker flag on a claim whose figures are all found as a weaker "check this" mark, which keeps the Walmart catch and the false alarms; the owner's call. This needs the stored tables at answer time, but `api/events.py` closes the Neon connection before the answer streams, so 7.4 must load the cited chunks' tables before that or keep the connection. 7.4's one full run reports the unsupported-claim rate before and after.
+
+### P6 — XBRL facts (2026-12-19; built, measured on one full run; facts on in the build, the owner's call to keep)
+**Built** (owner: "build P6 and do an eval run, then we will think of 7.4"). `ingestion/facts.py`, migration `006_facts.sql`, `db/ingest.py` (`--facts`, and part of every ingest), `db/tables.py`, `backend/facts.py`, `backend/query_processor.py`, `utils/prompts.py`; tests `tests/test_facts.py` (29).
+- **The facts:** every figure the filing tags (`ix:nonFraction`), with its exact period (start and end dates), unit, scale, sign and segment (`ProductOrServiceAxis=IPhoneMember`), once each. A fact has no words of its own, so it takes the label of the table row it is printed in ("Total net sales"), else its concept read as words. **184,939 facts for the 84 stored filings (450 to ~7,000 a filing, JPMorgan's the largest), 53 MB; Neon went from 335 to 388 MB**, under the free plan's 512. Facts that cannot be read (a number written in words, a missing context) are skipped and counted: 1 to 17 a filing.
+- **Search** (no model call): the facts of the filings the question's filter already chose (4.3), found by the database's text search on label, concept and segment words (400 candidates), then scored: how much of the question they cover (idf-weighted, segment words most), a label made of the question's own words over one with many others ("Net income" over "adjustment included in net income"), the period asked about (three months, nine months, a year; a fourth quarter wants the year and the nine months), the filing's own period over its comparatives, and a segment's figure only when the question names the segment. About 1 s a search from this machine; the split route searches once per step.
+- **In the answer:** the top 12 facts (6 a step on a split question) are added *after* the 20 passages as numbered excerpts: "XBRL fact from the AAPL 10-K for fiscal 2026 full year. Total net sales, the fiscal year ended September 26, 2026. Concept …. Value: $478,834 million." (dates in words, so no day of the month is a figure). The answer prompt gets rule 9 (use a fact when it is the figure asked for; read its period and segment first), the figure reader is told the same, and a claim cites a fact like any excerpt. The retrieval metrics still read only the passages (a fact is never located in the filing). `config.FACTS`, `FACT_K` 12, `FACT_STEP_K` 6; in the answer fingerprint.
+- **In the verifier:** a fact is an excerpt like any other, and carries exact periods and units, which is what the verifier lacked.
+
+**Search alone first (R15)** (`python -m evaluation.facts_search`, no model call): on the 79 cases whose reference has figures the evidence prints (231 of 251 reference figures):
+
+| Share of the printed reference figures found in | k=6 | k=12 | k=24 |
+|---|---|---|---|
+| The answer model's 20 passages | 0.961 | 0.961 | 0.961 |
+| The top facts | 0.392 | 0.410 | 0.425 |
+| Either | 0.965 | 0.965 | 0.965 |
+
+- **Facts add almost nothing to what is found:** +0.004 [0.000, +0.013]. They hold 0.75 of table lookups' figures and 0.14 of text lookups' (a text fact is rarely tagged), so they do not replace the passages.
+- **So the answers' lost figure recall is not missing evidence.** Of the 251 reference figures, 157 are stated (0.63); 231 are printed in the evidence, of which 142 are stated (0.61). The 89 printed but not stated are mostly comparison figures the reference adds (the prior year's net income beside this year's) that a concise answer leaves out. Only 5 unstated figures are worked out rather than printed.
+- **Chevron's conflict is settled by the facts:** the nine-month net income is tagged **9,529** (the income statement's figure); the 9,617 of the other table is not tagged.
+
+**The full run** (row 46, `results/xbrl_facts.json`, `evaluate --name "XBRL facts (P6)" --out xbrl_facts --order 46 --answer-host bedrock`, answers `9e130fef3d4f`, commit `ac7a5df`, plus test files edited during the run), paired with the 7.1 build (row 42) on the 89 answerable cases, P6 minus 7.1. No Neon hang this time (the keepalives): answering 46 minutes, scoring retrieval about 15, judging 0 errors.
+
+| | 7.1 (row 42) | P6 | Difference [95%] |
+|---|---|---|---|
+| Answer correctness | 0.646 | 0.650 | +0.004 [−0.030, +0.038] |
+| Faithfulness | 0.972 | 0.985 | +0.012 [−0.017, +0.046] |
+| Answer relevancy | 0.880 | 0.897 | +0.017 [−0.003, +0.042] |
+| Context recall | 0.939 | 0.967 | +0.028 [−0.005, +0.071] |
+| Context precision | 0.570 | 0.517 | **−0.053 [−0.090, −0.017]** |
+| Figure recall (n=79) | 0.658 | 0.649 | −0.009 [−0.060, +0.042] |
+| Recall@5 / @20 | 0.511 / 0.773 | 0.513 / 0.788 | ties |
+| Multi-hop pass (n=15) | 13 | 12 | Q4 5 of 6 in both |
+| Unanswerable declined | 11/12 | 12/12 | |
+| Answerable wrongly declined | 1/89 | 0/89 | |
+| $/query | $0.00196 | $0.00213 | +9% |
+| p50 / p95 | 24.3 s / 44.8 s | 23.1 s / 45.7 s | the facts lookup is 1 to 4 s of it |
+| Claims citing a fact | 0 of 244 | 75 of 252 (30%) | |
+| Invalid replies | 5 of 270 | 4 of 267 | |
+
+- **A tie on every answer metric.** The one clear difference is context precision, which falls because the judge counts the 12 fact excerpts as more passages, most of which a question does not need (the same effect as the top-20 run's −0.045). It is the measure, not worse answers.
+- **What changed in a case:**
+  - **`cvx-q4-net-income-fy2025` now passes:** the answer cites fact [27] for the nine months (9,529) and states $2,770 million, the reference. This was the one Q4 case the filing's own conflict kept failing.
+  - **`jnj-q4-sales-fy2025` fails the figure check:** the reader took the full year as "94.2 billion" from text and the nine months as the exact 69,629 from a fact, so the result reads 24.57 billion against the reference's 24,564 million (inside the claim's own rounding, outside the check's), and the answer adds "The filing does not say fourth-quarter sales directly". Mixing a rounded and an exact input is new with facts.
+  - **`wmt-grocery-q3-2026` fails:** the facets read only Q3 FY2026 this run, so it took the retrieval route, not the split route, and answered the nine-month figures. Its claims cite passages, not facts: run-to-run variation (row 42's run had also differed from its neighbours by one or two cases).
+  - Multi-hop is therefore 12 of 15 against 13: one gained, two lost, none from the facts being wrong.
+- **Cost is the price of the longer prompt (+9%) and a Neon lookup (1 to 4 s a question).**
+
+**The verifier with facts** (`python -m evaluation.numeric_check --run xbrl_facts`, row 47): the facts are excerpts it reads exactly.
+
+| | 7.1 answers (row 45) | P6 answers (row 47) |
+|---|---|---|
+| Claims flagged | 10 of 216 with a figure | 9 of 226 |
+| Of those, real | 9 | 9 |
+| Column's period known, of the figures found | 81 of 213 | 98 of 212 |
+| Planted figure / citation caught | 96% / 100% | 96% / 100% |
+| Planted unit caught | 85% | 91% |
+| Planted period caught | 70% | **90%** [81%, 100%] |
+
+- **All 9 flags on the P6 answers are real:** five wrong citations (the figure is printed in an uncited excerpt: Microsoft's OpenAI gain, JPMorgan's ROTCE, two STELARA figures, Chevron's 0.78 million barrels), two figures the model worked out itself (iPhone's $44,512 million change, STELARA's 42.7%), and two scale slips (**JPMorgan's total assets and liabilities as "$42,889 billion" and "$28,837 billion"**, million written as billion, which the 7.1 answer had right).
+- **Found by these answers and fixed (the first pass flagged 15, 6 of them false alarms):** a row labelled with an acronym ("LCR", "Total HQLA", "ROTCE") is named by the words it stands for; "52- or 53‑week" is a period, not a figure; "U.S." does not end a sentence; a fact's whole text is its label. The 7.1 answers' result did not move (the same 10 flags).
+
+**For the owner:** the facts are on in the build (`config.FACTS = True`). On the tie rule (R14) a tie keeps what we had, which is off; the case for keeping them on is Chevron's Q4, the verifier's exact columns (70% to 90% on the period) and 7.4's verdict citing facts, against +9% cost, a Neon lookup a question and a lower context-precision reading. Turning them off is one setting, and the facts table and the verifier's use stay.
 
 ### 5.5 — The failure taxonomy (2026-12-15; done, Phase 5 complete)
 **Built:** `python -m evaluation.failures [--run refusal_path]` (`evaluation/failures.py`). It reads a full run's results and cached answer records, calls no model, and writes `results/failure_taxonomy.json`. The hand check is `evaluation/failure_review.json`, merged in by the tool. Tests: `tests/test_failures.py` (5.5).
@@ -1761,6 +1823,7 @@ Only the failures that matter most: an answer that states a wrong figure as if i
 - **P5. Remove the FAISS code.** *Agreed by the owner on 2026-11-29, for now rather than 4.1, and done: see D6.*
 - **P6. Answer figure questions from XBRL facts, and the text for the why** (Claude, 2026-12-09, from the honest review; for the owner's review).
   - **Shelved for 7.3 (owner, 2026-12-19: "lets shelf this idea for 7.3").** Not built in Phase 6; the 6.2 build (row 37's settings) is Phase 6's final build. Taken up in 7.3 as the exact figures the numeric verifier matches against, in place of or beside 4.2's JSONB tables.
+  - **Built 2026-12-19, measured: see *P6 — XBRL facts* in the notes. A tie on answers, Chevron's Q4 fixed, and the verifier's columns and units exact.**
   - **The gap:** every figure is read from 160-word text chunks, and figures are where the pipeline fails: figure recall 0.396, multi-hop pass 6 of 15, and R4's worst cases (a share count reported as pay, a figure multiplied out and cited as read, net sales for revenue, U.S. for worldwide). SEC filings tag their figures as XBRL facts (`us-gaap:Revenues`, `us-gaap:NetIncomeLoss`, … with the period, units and segment), and financial QA systems built for this answer figures from those facts and use the text to explain them.
   - **Already in hand:** the snapshot's filings are inline XBRL (`ingestion/document_loader.py` drops the hidden facts block today, as ROADMAP 1.3 says). The facts can be read from the files we hold, offline, with no new service; SEC's companyfacts API (`data.sec.gov/api/xbrl/companyfacts/`) is the same data as JSON.
   - **Shape:** at ingest, store each filing's facts in a `facts` table (ticker, concept, label, period start/end, fiscal year/period, value, unit, segment axis/member, accession). At query time, the facts (4.3's ticker and periods) pick candidate facts; the answer is given the matching facts beside the passages, marked as exact figures. Q4 flow figures are the FY fact minus the nine-month fact, which is 6.1's subtraction with exact inputs.

@@ -91,7 +91,9 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Atomic claims (7.1) | 0.511 [0.413–0.607] | 0.438 [0.351–0.527] | 0.458 [0.377–0.541] | 0.972 [0.941–0.995] |  | 91.7% [75.0%–100.0%] · 1.1% of answerable declined | $0.0020 | 44.8s | 2026-12-19 · bbaf136 · v1 |
 | Claim check (7.2) |  |  |  |  | 6.9% [2.9%–11.6%] |  |  |  | 2026-12-19 · 0832728 · v1 |
 | Claim check, medium effort (7.2) |  |  |  |  | 8.5% [3.8%–14.1%] |  |  |  | 2026-12-19 · e45c1bf · v1 |
-| Numeric verifier (7.3) |  |  |  |  | 3.5% [0.0%–7.9%] |  |  |  | 2026-12-19 · 73ef173 · v1 |
+| Numeric verifier (7.3) |  |  |  |  | 3.5% [0.0%–8.0%] |  |  |  | 2026-12-19 · 0f9199f · v1 |
+| XBRL facts (P6) | 0.513 [0.414–0.610] | 0.457 [0.369–0.547] | 0.480 [0.400–0.561] | 0.985 [0.968–0.997] |  | 100.0% [100.0%–100.0%] · 0.0% of answerable declined | $0.0021 | 45.7s | 2026-12-19 · ac7a5df · v1 |
+| Numeric verifier, with facts (7.3) |  |  |  |  | 3.3% [0.7%–6.6%] |  |  |  | 2026-12-19 · 0f9199f · v1 |
 <!-- results:end -->
 
 ## Model settings per stage

@@ -1,0 +1,538 @@
+{
+  "configuration": "Numeric verifier, with facts (7.3)",
+  "order": 47,
+  "date": "2026-12-19",
+  "timestamp": 1797696122,
+  "commit": "0f9199ffb566ad6e706457c8066ca9a5f73481ff",
+  "uncommitted_changes": true,
+  "snapshot": "v1",
+  "answers": "9e130fef3d4f",
+  "answers_run": "xbrl_facts",
+  "answers_checked": 89,
+  "claims": 252,
+  "claim_verdicts": {
+    "supported": 217,
+    "unsupported": 9,
+    "no_figures": 26
+  },
+  "figure_statuses": {
+    "found": 212,
+    "calculator": 21,
+    "not_found": 4,
+    "uncited": 5,
+    "derived": 2
+  },
+  "where_found": {
+    "table": 105,
+    "column known": 98,
+    "text": 107,
+    "column unknown": 114
+  },
+  "answers_with_a_flag": 6,
+  "metrics": {
+    "unsupported_claim_rate": {
+      "value": 0.03325462416371507,
+      "ci": [
+        0.007280598189689098,
+        0.06572215663124754
+      ],
+      "n": 77
+    }
+  },
+  "agreement_with_checker": {},
+  "planted": {
+    "figure": {
+      "planted": 174,
+      "readable": 174,
+      "caught": 167,
+      "detection": {
+        "value": 0.9597701149425287,
+        "ci": [
+          0.9310344827586207,
+          0.9885057471264368
+        ],
+        "n": 174
+      },
+      "missed": [
+        {
+          "claim": "Apple\u2019s Services net sales grew by 13.0% from fiscal 2025 to fiscal 2026.",
+          "twin": "Apple\u2019s Services net sales grew by 14.9% from fiscal 2025 to fiscal 2026.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Intelligent Cloud operating expenses increased 7% year over year.",
+          "twin": "Intelligent Cloud operating expenses increased 8% year over year.",
+          "statuses": [
+            "derived"
+          ]
+        },
+        {
+          "claim": "Sam's Club U.S. comparable sales increased 2.9% in fiscal 2026.",
+          "twin": "Sam's Club U.S. comparable sales increased 3.3% in fiscal 2026.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Walmart International's eCommerce growth contributed $6.3\u202fbillion to its net sales increase in fiscal 2026.",
+          "twin": "Walmart International's eCommerce growth contributed $7.2\u202fbillion to its net sales increase in fiscal 2026.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Walmart International comparable sales grew across international markets, supported by eCommerce growth of $6.3 billion in fiscal 2026.",
+          "twin": "Walmart International comparable sales grew across international markets, supported by eCommerce growth of $7.2 billion in fiscal 2026.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Walmart International net sales were partially offset by negative currency fluctuations of $2.8 billion in fiscal 2026.",
+          "twin": "Walmart International net sales were partially offset by negative currency fluctuations of $3.2 billion in fiscal 2026.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Chevron's net income attributable to Chevron Corporation was $12,299 million in fiscal 2025.",
+          "twin": "Chevron's net income attributable to Chevron Corporation was $14,144 million in fiscal 2025.",
+          "statuses": [
+            "found"
+          ]
+        }
+      ]
+    },
+    "unit": {
+      "planted": 161,
+      "readable": 126,
+      "caught": 115,
+      "detection": {
+        "value": 0.9126984126984127,
+        "ci": [
+          0.8650793650793651,
+          0.9603174603174603
+        ],
+        "n": 126
+      },
+      "missed": [
+        {
+          "claim": "Apple's total net sales were $478,834 million in fiscal 2026.",
+          "twin": "Apple's total net sales were 478,834 million shares in fiscal 2026.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Apple\u2019s Services net sales grew by 13.0% from fiscal 2025 to fiscal 2026.",
+          "twin": "Apple\u2019s Services net sales grew by $13.0 from fiscal 2025 to fiscal 2026.",
+          "statuses": [
+            "derived"
+          ]
+        },
+        {
+          "claim": "Microsoft's total revenue for the fiscal year ended June 30, 2026 was $331,839 million.",
+          "twin": "Microsoft's total revenue for the fiscal year ended June 30, 2026 was 331,839 million shares.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Intelligent Cloud cost of revenue increased 44% year over year.",
+          "twin": "Intelligent Cloud cost of revenue increased $44 year over year.",
+          "statuses": []
+        },
+        {
+          "claim": "Intelligent Cloud operating expenses increased 7% year over year.",
+          "twin": "Intelligent Cloud operating expenses increased $7 year over year.",
+          "statuses": []
+        },
+        {
+          "claim": "About 21 percent of Chevron's net oil-equivalent production in 2025 occurred in OPEC+ member countries.",
+          "twin": "About $21 percent of Chevron's net oil-equivalent production in 2025 occurred in OPEC+ member countries.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "The 2025 production was approximately 12 percent higher than in 2024.",
+          "twin": "The 2025 production was approximately $12 percent higher than in 2024.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "The reserve replacement ratio in 2025 was 158 percent.",
+          "twin": "The reserve replacement ratio in 2025 was $158 percent.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Return on average capital employed in 2025 was 6.6 percent.",
+          "twin": "Return on average capital employed in 2025 was $6.6 percent.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Return on average stockholders\u2019 equity in 2025 was 7.3 percent.",
+          "twin": "Return on average stockholders\u2019 equity in 2025 was $7.3 percent.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "JPMorgan Chase's liquidity coverage ratio for the firm for the three months ended September 30, 2025 was 110 percent",
+          "twin": "JPMorgan Chase's liquidity coverage ratio for the firm for the three months ended September 30, 2025 was $110 percent",
+          "statuses": [
+            "found"
+          ]
+        }
+      ]
+    },
+    "duration": {
+      "planted": 41,
+      "readable": 31,
+      "caught": 28,
+      "detection": {
+        "value": 0.9032258064516129,
+        "ci": [
+          0.8064516129032258,
+          1.0
+        ],
+        "n": 31
+      },
+      "missed": [
+        {
+          "claim": "JPMorgan Chase's net income for the nine months ended September 30, 2025 was $44,023 million.",
+          "twin": "JPMorgan Chase's net income for the three months ended September 30, 2025 was $44,023 million.",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Walmart's net sales in China were $6,110 million for the three months ended October 31, 2025 (the third quarter of fiscal 2026).",
+          "twin": "Walmart's net sales in China were $6,110 million for the nine months ended October 31, 2025 (the third quarter of fiscal 2026).",
+          "statuses": [
+            "found"
+          ]
+        },
+        {
+          "claim": "Johnson & Johnson's worldwide sales for the fiscal nine months ended September 28, 2025 were $69.6\u202fbillion.",
+          "twin": "Johnson & Johnson's worldwide sales for the fiscal three months ended September 28, 2025 were $69.6\u202fbillion.",
+          "statuses": [
+            "found"
+          ]
+        }
+      ]
+    },
+    "citation": {
+      "planted": 176,
+      "readable": 176,
+      "caught": 176,
+      "detection": {
+        "value": 1.0,
+        "ci": [
+          1.0,
+          1.0
+        ],
+        "n": 176
+      },
+      "missed": []
+    }
+  },
+  "flagged": [
+    {
+      "case_id": "aapl-iphone-followup-fy2025",
+      "claim": 3,
+      "text": "iPhone net sales increased by $44,512 million from fiscal 2025 to fiscal 2026.",
+      "cites": [
+        21,
+        22
+      ],
+      "problems": [
+        {
+          "figure": "$44,512 million",
+          "status": "not_found",
+          "note": "",
+          "where": null
+        }
+      ]
+    },
+    {
+      "case_id": "msft-openai-net-income-fy2026",
+      "claim": 2,
+      "text": "The net gain from OpenAI investments after tax was $1,567\u202fmillion in fiscal 2026.",
+      "cites": [
+        7
+      ],
+      "problems": [
+        {
+          "figure": "$1,567\u202fmillion",
+          "status": "uncited",
+          "note": "printed in excerpt 8, which the claim does not cite",
+          "where": "Net (gains) losses from investments in OpenAI, net of tax of $1,567, $(1,143), a"
+        }
+      ]
+    },
+    {
+      "case_id": "jpm-net-income-fy2025-text",
+      "claim": 2,
+      "text": "JPMorgan Chase's return on tangible common equity was 20% in fiscal 2025.",
+      "cites": [
+        7
+      ],
+      "problems": [
+        {
+          "figure": "20%",
+          "status": "uncited",
+          "note": "printed in excerpt 9, which the claim does not cite",
+          "where": "JPMorganChase reported net income of $57.0 billion for 2025, down 2%, earnings p"
+        }
+      ]
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "claim": 2,
+      "text": "STELARA sales in the United States declined by 42.7% from fiscal 2024 to fiscal 2025.",
+      "cites": [
+        21
+      ],
+      "problems": [
+        {
+          "figure": "42.7%",
+          "status": "not_found",
+          "note": "",
+          "where": null
+        }
+      ]
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "claim": 3,
+      "text": "STELARA sales in the United States were approximately $6.6\u202fbillion in fiscal 2024.",
+      "cites": [
+        3,
+        21
+      ],
+      "problems": [
+        {
+          "figure": "$6.6\u202fbillion",
+          "status": "uncited",
+          "note": "printed in excerpt 6, which the claim does not cite",
+          "where": "Price | (3.1) | 0.0"
+        }
+      ]
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "claim": 4,
+      "text": "STELARA sales in the United States fell by approximately $2.8\u202fbillion from fiscal 2024 to fiscal 2025.",
+      "cites": [
+        3,
+        21
+      ],
+      "problems": [
+        {
+          "figure": "$2.8\u202fbillion",
+          "status": "uncited",
+          "note": "printed in excerpt 6, which the claim does not cite",
+          "where": "Price | (3.1) | 0.0"
+        }
+      ]
+    },
+    {
+      "case_id": "cvx-opec-followup-fy2025",
+      "claim": 2,
+      "text": "That corresponds to approximately 0.78 million barrels per day of production from OPEC+ countries in 2025.",
+      "cites": [
+        1
+      ],
+      "problems": [
+        {
+          "figure": "0.78 million",
+          "status": "uncited",
+          "note": "printed in excerpt 10, which the claim does not cite",
+          "where": "1 Includes foreign currency effects: | $ | (408) | $ | 395 | $ | 376"
+        }
+      ]
+    },
+    {
+      "case_id": "jpm-q3-summary-2025",
+      "claim": 32,
+      "text": "JPMorgan Chase's total assets as of September 30, 2025 were $42,889 billion",
+      "cites": [
+        20
+      ],
+      "problems": [
+        {
+          "figure": "$42,889 billion",
+          "status": "not_found",
+          "note": "",
+          "where": null
+        }
+      ]
+    },
+    {
+      "case_id": "jpm-q3-summary-2025",
+      "claim": 33,
+      "text": "JPMorgan Chase's total liabilities as of September 30, 2025 were $28,837 billion",
+      "cites": [
+        20
+      ],
+      "problems": [
+        {
+          "figure": "$28,837 billion",
+          "status": "not_found",
+          "note": "",
+          "where": null
+        }
+      ]
+    }
+  ],
+  "known": {
+    "aapl-buybacks-followup-q3-2026": [
+      {
+        "claim": "Apple repurchased 79,611 thousand shares of its common stock in the third quarter of fisca",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Apple repurchased $138,004 million of its common stock in the third quarter of fiscal 2026",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      }
+    ],
+    "msft-q4-revenue-fy2026": [
+      {
+        "claim": "Microsoft's total revenue for the fiscal year ended June 30, 2026 was $331,839 million.",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Microsoft's total revenue for the nine months ended March 31, 2026 was $241,832 million.",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Microsoft's revenue for the fourth quarter of fiscal 2026 (the quarter ended June 30, 2026",
+        "verdict": "supported",
+        "statuses": [
+          "calculator"
+        ]
+      }
+    ],
+    "jnj-darzalex-fy2025": [
+      {
+        "claim": "Johnson & Johnson's DARZALEX sales were $14,351 million in fiscal 2025.",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      }
+    ],
+    "jnj-employees-fy2025": [
+      {
+        "claim": "Johnson & Johnson had approximately 138,200 employees worldwide in fiscal 2025.",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      }
+    ],
+    "jnj-stelara-decline-fy2025": [
+      {
+        "claim": "STELARA sales in the United States were approximately $3.8\u202fbillion in fiscal 2025.",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "STELARA sales in the United States declined by 42.7% from fiscal 2024 to fiscal 2025.",
+        "verdict": "unsupported",
+        "statuses": [
+          "not_found"
+        ]
+      },
+      {
+        "claim": "STELARA sales in the United States were approximately $6.6\u202fbillion in fiscal 2024.",
+        "verdict": "unsupported",
+        "statuses": [
+          "uncited"
+        ]
+      },
+      {
+        "claim": "STELARA sales in the United States fell by approximately $2.8\u202fbillion from fiscal 2024 to ",
+        "verdict": "unsupported",
+        "statuses": [
+          "uncited"
+        ]
+      }
+    ],
+    "wmt-revenue-growth-fy2026": [
+      {
+        "claim": "Walmart total revenue for fiscal 2025 was $680,985 million.",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Walmart total revenue for fiscal 2026 was $713,163 million.",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Walmart's total revenues grew by $32,178 million in fiscal 2026 compared with fiscal 2025.",
+        "verdict": "supported",
+        "statuses": [
+          "calculator"
+        ]
+      },
+      {
+        "claim": "Walmart's total revenues grew by 4.7% in fiscal 2026 compared with fiscal 2025.",
+        "verdict": "supported",
+        "statuses": [
+          "calculator"
+        ]
+      }
+    ],
+    "cvx-q4-net-income-fy2025": [
+      {
+        "claim": "Chevron's net income attributable to Chevron Corporation for the year ended December 31, 2",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Chevron's net income attributable to Chevron Corporation for the nine months ended Septemb",
+        "verdict": "supported",
+        "statuses": [
+          "found"
+        ]
+      },
+      {
+        "claim": "Chevron's net income attributable to Chevron Corporation for the fourth quarter of 2025 wa",
+        "verdict": "supported",
+        "statuses": [
+          "calculator"
+        ]
+      }
+    ]
+  }
+}

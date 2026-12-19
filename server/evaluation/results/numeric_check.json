@@ -2,8 +2,8 @@
   "configuration": "Numeric verifier (7.3)",
   "order": 45,
   "date": "2026-12-19",
-  "timestamp": 1797685364,
-  "commit": "73ef173bca6e1f404ae1dc74debe285d4735c1a3",
+  "timestamp": 1797696046,
+  "commit": "0f9199ffb566ad6e706457c8066ca9a5f73481ff",
   "uncommitted_changes": false,
   "snapshot": "v1",
   "answers": "068d7d69562a",
@@ -11,12 +11,12 @@
   "answers_checked": 89,
   "claims": 245,
   "claim_verdicts": {
-    "supported": 206,
+    "supported": 205,
     "unsupported": 10,
-    "no_figures": 29
+    "no_figures": 30
   },
   "figure_statuses": {
-    "found": 213,
+    "found": 212,
     "calculator": 19,
     "not_found": 1,
     "uncited": 8,
@@ -26,23 +26,23 @@
   "where_found": {
     "table": 100,
     "column known": 81,
-    "column unknown": 132,
-    "text": 113
+    "column unknown": 131,
+    "text": 112
   },
   "answers_with_a_flag": 3,
   "metrics": {
     "unsupported_claim_rate": {
-      "value": 0.03496503496503497,
+      "value": 0.03541912632821724,
       "ci": [
         0.0,
-        0.07925407925407925
+        0.08028335301062575
       ],
-      "n": 78
+      "n": 77
     }
   },
   "agreement_with_checker": {
     "supported/flagged": 10,
-    "supported/supported": 196,
+    "supported/supported": 195,
     "unsupported/flagged": 8,
     "unsupported/supported": 2
   },
@@ -268,16 +268,16 @@
       ]
     },
     "citation": {
-      "planted": 162,
-      "readable": 162,
-      "caught": 162,
+      "planted": 161,
+      "readable": 161,
+      "caught": 161,
       "detection": {
         "value": 1.0,
         "ci": [
           1.0,
           1.0
         ],
-        "n": 162
+        "n": 161
       },
       "missed": []
     }
