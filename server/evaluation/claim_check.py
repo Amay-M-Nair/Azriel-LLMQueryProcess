@@ -140,14 +140,18 @@ def planted(answer: Answer, verdicts: list[str], kind: str) -> tuple[Answer, int
 
 # --- Running the checker ---------------------------------------------------------------------------
 
-def run_check(answer: Answer, excerpts: list[claim_check.Excerpt], provider, usage: list[dict],
-              path: Path) -> dict:
+def worked_lines(record: dict) -> list[str]:
+    """What the calculator worked out for this answer (6.1), as the answer record kept it."""
+    return [w["line"] for w in (record.get("split") or {}).get("worked", []) if w.get("line")]
+
+
+def run_check(answer: Answer, excerpts: list[claim_check.Excerpt], provider, worked: list[str], path: Path) -> dict:
     """The check of `answer`, from `path` when it was made before. {"checks", "reason", "seconds"}."""
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
     mine: list[dict] = []
     started = time.monotonic()
-    checked = claim_check.check(answer, excerpts, provider.metered(mine.append))
+    checked = claim_check.check(answer, excerpts, provider.metered(mine.append), worked)
     entry = {"checks": None if checked.checks is None else [c.model_dump() for c in checked.checks],
              "reason": checked.reason, "seconds": round(time.monotonic() - started, 2), "usage": mine}
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -211,14 +215,13 @@ def main(argv: list[str] | None = None) -> int:
     answered = [(c, r, a) for c, r, a in answered if a is not None and a.claims][:args.limit]
     folder = CHECK_DIR / f"{run['answers']}-{settings_key()}"
     provider = get_provider("groq")
-    usage: list[dict] = []
     print(f"{len(answered)} answered questions of run {args.run} (answers {run['answers']}); checks in {folder.name}",
           flush=True)
 
     def one(item):
         case, record, answer = item
-        excerpts = excerpts_of(record, labels)
-        original = run_check(answer, excerpts, provider, usage, folder / f"{case.id}.original.json")
+        excerpts, worked = excerpts_of(record, labels), worked_lines(record)
+        original = run_check(answer, excerpts, provider, worked, folder / f"{case.id}.original.json")
         out = {"case": case, "answer": answer, "excerpts": excerpts, "original": original, "plants": {}}
         verdicts = verdicts_of(original)
         if verdicts is not None and not args.no_plants:
@@ -226,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
                 twin = planted(answer, verdicts, kind)
                 if twin:
                     twin_answer, n = twin
-                    entry = run_check(twin_answer, excerpts, provider, usage, folder / f"{case.id}.{kind}.json")
+                    entry = run_check(twin_answer, excerpts, provider, worked, folder / f"{case.id}.{kind}.json")
                     out["plants"][kind] = {"claim": n, "text": twin_answer.claims[n - 1].text, "answer": twin_answer,
                                            "entry": entry}
         return out

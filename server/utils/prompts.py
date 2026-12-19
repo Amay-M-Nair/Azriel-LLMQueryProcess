@@ -310,6 +310,13 @@ Check each of these, because claims go wrong on them:
   worldwide sales, one segment is not the company
 - the unit: a number of shares is not dollars, and a percentage is not an amount
 
+Some claims state a result a calculator worked out from figures printed in the
+excerpts (a quarter as the year less nine months, a change, a growth rate). Its
+lines follow the claims. Such a claim is supported when it states the result the
+calculator gives and the excerpts it cites hold the figures the line was worked
+from. The calculator is not a source: a figure it was given that the cited
+excerpts do not hold is not supported.
+
 Give one check for every claim, in order, numbered as the claims are. The reason
 is one short sentence saying what is missing or wrong; leave it empty when the
 claim is supported."""
@@ -322,20 +329,23 @@ CLAIM_CHECK_USER = """Excerpts:
 
 Claims:
 
-{claims}"""
+{claims}{worked}"""
 
 
-def claim_check_prompt(claims: list[tuple[str, list[int]]], excerpts: dict[int, tuple[str, str]]) -> tuple[str, str]:
+def claim_check_prompt(claims: list[tuple[str, list[int]]], excerpts: dict[int, tuple[str, str]],
+                       worked: tuple[str, ...] | list[str] = ()) -> tuple[str, str]:
     """The system and user halves of the check request.
 
     `claims` is each claim's text and the excerpt numbers it cites; `excerpts`
     maps an excerpt number to its (label, text). Only cited excerpts are shown,
     under their own numbers, so a claim's "[3]" reads as it did in the answer.
+    `worked` is what the calculator worked out (6.1), one line each, when the answer is a split one.
     """
     shown = "\n\n".join(f"[{n}] Source: {label}\n{text}" for n, (label, text) in sorted(excerpts.items()))
     listed = "\n".join(f"{i}. {text} (cites {', '.join(map(str, cites))})"
                        for i, (text, cites) in enumerate(claims, start=1))
-    return CLAIM_CHECK_SYSTEM, CLAIM_CHECK_USER.format(excerpts=shown, claims=listed)
+    calculated = "\n\nWhat the calculator worked out:\n" + "\n".join(f"- {line}" for line in worked) if worked else ""
+    return CLAIM_CHECK_SYSTEM, CLAIM_CHECK_USER.format(excerpts=shown, claims=listed, worked=calculated)
 
 
 # --- Answering -------------------------------------------------------------

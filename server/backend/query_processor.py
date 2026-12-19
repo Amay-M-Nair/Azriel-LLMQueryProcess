@@ -362,8 +362,9 @@ def _answering(trace: QueryTrace, make_answer: Callable[[], Answer],
         yield from trace.answer.pieces()
         if config.CLAIM_CHECK and checker is not None and trace.retrieved:
             with trace.timed("check"):
+                worked = [w.line for w in trace.split.worked if w.line] if trace.split else []
                 trace.checked = claim_check.check(
-                    trace.answer, [claim_check.excerpt_of(chunk) for chunk, _ in trace.retrieved], checker)
+                    trace.answer, [claim_check.excerpt_of(chunk) for chunk, _ in trace.retrieved], checker, worked)
             trace.api_calls += trace.checked.model_calls
     return run
 

@@ -67,7 +67,7 @@ class Checked:
         return [c.claim for c in self.checks or [] if c.verdict != "supported"]
 
 
-def request(answer: Answer, excerpts: list[Excerpt]) -> tuple[str, str] | None:
+def request(answer: Answer, excerpts: list[Excerpt], worked: tuple[str, ...] | list[str] = ()) -> tuple[str, str] | None:
     """The (system, user) prompt for `answer`, or None when there is nothing to check.
 
     `excerpts` is numbered from 1 as the answer's citations are. A citation past
@@ -78,12 +78,17 @@ def request(answer: Answer, excerpts: list[Excerpt]) -> tuple[str, str] | None:
         return None
     cited = {n: excerpts[n - 1] for n in answer.cited if 1 <= n <= len(excerpts)}
     claims = [(c.text, [n for n in c.citations if n in cited]) for c in answer.claims]
-    return prompts.claim_check_prompt(claims, cited)
+    return prompts.claim_check_prompt(claims, cited, worked)
 
 
-def check(answer: Answer, excerpts: list[Excerpt], provider: Provider | None) -> Checked:
-    """Each claim of `answer` checked against its citations, if the model can say."""
-    asked = request(answer, excerpts)
+def check(answer: Answer, excerpts: list[Excerpt], provider: Provider | None,
+          worked: tuple[str, ...] | list[str] = ()) -> Checked:
+    """Each claim of `answer` checked against its citations, if the model can say.
+
+    `worked` is the calculator's lines on the split route (6.1): a Q4 figure is the year less nine months,
+    which no single excerpt states, so the checker is told what the calculator did and checks its inputs.
+    """
+    asked = request(answer, excerpts, worked)
     if asked is None:
         return Checked([], "nothing to check")
     if provider is None:
