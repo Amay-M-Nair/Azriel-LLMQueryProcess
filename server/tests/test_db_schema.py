@@ -91,14 +91,15 @@ def test_tests_can_never_reach_the_live_database(monkeypatch):
 def test_migrations_apply_to_a_fresh_branch(fresh):
     assert tables_in(fresh) == set()
     assert migrate.migrate(fresh) == ["001_schema", "002_chunk_words", "003_lakebase_keyword", "004_tables",
-                                     "005_embed_model"]
-    assert tables_in(fresh) == {"schema_migrations", "filings", "chunks", "tables", "eval_runs"}
+                                     "005_embed_model", "006_facts"]
+    assert tables_in(fresh) == {"schema_migrations", "filings", "chunks", "tables", "eval_runs", "facts"}
     dims = fresh.execute(
         "SELECT atttypmod FROM pg_attribute WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'"
     ).fetchone()[0]
     assert dims == 384
     assert migrate.status(fresh) == ["applied  001_schema", "applied  002_chunk_words", "applied  003_lakebase_keyword",
-                                     "applied  004_tables", "applied  005_embed_model"]
+                                     "applied  004_tables", "applied  005_embed_model",
+                                     "applied  006_facts"]
 
 
 def test_a_second_run_applies_nothing(fresh):

@@ -292,3 +292,31 @@ def test_the_verifier_is_on_record_on_the_7_1_answers_with_planted_errors_caught
     # NEO R4 case 1: the share count read as pay is the verifier's catch
     assert any(f["case_id"] == "jpm-ceo-pay-fy2025" and f["problems"][0]["status"] == nc.WRONG_UNIT
                for f in result["flagged"])
+
+
+# --- Found by the answers that cite XBRL facts (P6) ---------------------------------------------------
+
+def test_a_row_labelled_with_an_acronym_is_named_by_the_words_it_stands_for():
+    lcr = table([["", "September 30, 2025"]], [("LCR", ["110%"]), ("Total HQLA(d)", ["946,318"])])
+    r = check("JPMorgan's liquidity coverage ratio was 110 percent as of September 30, 2025.", [1], [excerpt(1, [lcr])])
+    assert r.verdict == "supported"
+    r = check("JPMorgan's total high-quality liquid assets were $946,318 million as of September 30, 2025.", [1],
+              [excerpt(1, [lcr])])
+    assert r.verdict == "supported"
+    assert check("JPMorgan's operating margin was 110 percent.", [1], [excerpt(1, [lcr])]).figures[0].status == nc.WRONG_ROW
+
+
+def test_a_non_breaking_hyphen_before_weeks_is_a_duration_not_a_figure():
+    assert nc.parse_figures("Apple's fiscal year is a 52- or 53\u2011week period.") == []
+
+
+def test_us_is_not_the_end_of_a_sentence():
+    e = excerpt(1, text="Sales to customers in the U.S. were $53.8 billion in 2025. This represents increases of 6.9% in 2025.")
+    assert check("U.S. sales grew 6.9% in fiscal 2025.", [1], [e]).verdict == "supported"
+
+
+def test_a_fact_is_labelled_by_the_whole_of_what_it_says():
+    fact = ("XBRL fact from the WMT 10-K for fiscal 2026 full year. Walmart International, the fiscal year ended "
+            "January 31, 2026. Concept RevenueFromContractWithCustomerExcludingAssessedTax. Value: $130,423 million.")
+    r = check("Walmart International net sales were $130.423 billion in fiscal 2026.", [1], [excerpt(1, text=fact)])
+    assert r.verdict == "supported" and r.figures[0].evidence.duration == "FY"

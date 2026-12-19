@@ -58,7 +58,11 @@ _DURATIONS = {"three months": "3M", "six months": "6M", "nine months": "9M", "fi
 _AFTER_UNITS = re.compile(r"^\s*(?:(thousand|million|billion|trillion)s?\b)?", re.IGNORECASE)
 _PERCENT_AFTER = re.compile(r"^\s*(?:%|percent\b|per cent\b|percentage\b)", re.IGNORECASE)
 _DOLLARS_AFTER = re.compile(r"^\s*(?:dollars|USD)\b", re.IGNORECASE)
-_PERIOD_WORDS = re.compile(r"^\s*(?:-?\s*)?(?:weeks?|months?|years?|days?|quarters?|segments?)\b", re.IGNORECASE)
+_PERIOD_WORDS = re.compile(r"^\s*[-\u2010\u2011\u2012\u2013\u2014]?\s*(?:weeks?|months?|years?|days?|quarters?|segments?)\b",
+                           re.IGNORECASE)
+_PERIOD_RANGE = re.compile(r"^\s*[-\u2010-\u2014]?\s*(?:or|to|and)\s+\d+\s*[-\u2010-\u2014]?\s*(?:weeks?|months?|years?|days?)\b",
+                           re.IGNORECASE)                       # the 52 in "52- or 53-week"
+_SENTENCE_END = re.compile(r"(?<=[a-z0-9)])\. (?=[A-Z])")          # not after "U.S." or a capital initial
 _PER_SHARE = re.compile(r"per\s+(?:diluted\s+|basic\s+)?share", re.IGNORECASE)
 _COUNT = re.compile(r"\b(?:" + "|".join(COUNT_WORDS) + r")\b", re.IGNORECASE)
 _UNSCALED_ROW = re.compile(r"per\s+(?:diluted\s+|basic\s+)?share|\bratio\b", re.IGNORECASE)
@@ -98,7 +102,7 @@ def parse_figures(text: str) -> list[ClaimFigure]:
             continue
         end = at + len(written)
         after = text[end:end + 60]
-        if _PERIOD_WORDS.match(after):                      # "53 weeks", "four segments"
+        if _PERIOD_WORDS.match(after) or _PERIOD_RANGE.match(after):      # "53 weeks", "52- or 53-week"
             continue
         units = _AFTER_UNITS.match(after)
         scale_word = units.group(1)
@@ -310,11 +314,12 @@ def prose_places(n: int, text: str, skip_table_lines: bool) -> list[Place]:
             continue
         for fig in parse_figures(line):
             at = fig.at
-            here = line.rfind(". ", 0, at)                       # the sentence's start, and the one before it
-            before = line.rfind(". ", 0, here) if here > 0 else -1
-            lo = max((before if before >= 0 else -2) + 2, at - 300, 0)
-            end = line.find(". ", at)
-            window = line[lo:(end if end != -1 else len(line))][:400]
+            ends = [m.end() for m in _SENTENCE_END.finditer(line, 0, at)]          # where sentences begin, before the figure
+            lo = max(ends[-2] if len(ends) > 1 else 0, at - 300, 0)                # this sentence and the one before it
+            after = _SENTENCE_END.search(line, at)
+            window = line[lo:(after.start() if after else len(line))][:400]
+            if text.startswith("XBRL fact"):
+                window = text[:400]                                                # a fact is one sentence of labels
             duration = None
             lowered = window.lower()
             for words, key in _DURATIONS.items():
@@ -428,10 +433,21 @@ def words_of(text: str) -> set[str]:
     return {_stem(w) for w in re.findall(r"[a-z]{3,}", re.sub(r"\([a-z0-9]\)", " ", text.lower())) if w not in _STOP}
 
 
+def initialism_of(label: str, claim: str) -> bool:
+    """The label is an acronym ("LCR", "HQLA") of words the claim spells out: "liquidity coverage ratio"."""
+    for acronym in re.findall(r"\b[A-Z]{3,}\b", re.sub(r"\([a-z0-9]\)", " ", label)):
+        initials = [w[0] for w in re.findall(r"[A-Za-z]+", claim.lower())]
+        letters = acronym.lower()
+        if any("".join(initials[i:i + len(letters)]) == letters for i in range(len(initials))):
+            return True
+    return False
+
+
 def row_named(claim: str, place: Place) -> bool:
-    """The row a figure is printed in is one the claim names: they share a content word, or the label has none ("U.S.")."""
+    """The row a figure is printed in is one the claim names: they share a content word, the label is an
+    acronym of words the claim spells out, or the label has no content word ("U.S.")."""
     label = words_of(place.label)
-    return not label or bool(label & words_of(claim))
+    return not label or bool(label & words_of(claim)) or initialism_of(place.label, claim)
 
 
 def names_row(claim: str, label: str) -> bool:
