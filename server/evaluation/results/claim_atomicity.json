@@ -40,5 +40,47 @@
       }
     ],
     "date": "2026-12-18"
+  },
+  "atomic_claims": {
+    "run": "atomic_claims",
+    "configuration": "Atomic claims (7.1)",
+    "answers_set": "068d7d69562a",
+    "answers": 101,
+    "answered": 89,
+    "claims": 245,
+    "claims_per_answer": 2.752808988764045,
+    "compound_claims": 28,
+    "compound_by_figures": 28,
+    "compound_by_sentences": 0,
+    "compound_claim_rate": 0.11428571428571428,
+    "answers_with_a_compound_claim": 11,
+    "worst": [
+      {
+        "case_id": "cvx-production-outlook-2026",
+        "claims": 1,
+        "rate": 1.0
+      },
+      {
+        "case_id": "wmt-segments-summary-fy2026",
+        "claims": 3,
+        "rate": 1.0
+      },
+      {
+        "case_id": "aapl-fiscal-year-definition",
+        "claims": 2,
+        "rate": 0.5
+      },
+      {
+        "case_id": "cvx-dividend-fy2025",
+        "claims": 2,
+        "rate": 0.5
+      },
+      {
+        "case_id": "jnj-segments-summary-fy2025",
+        "claims": 14,
+        "rate": 0.5
+      }
+    ],
+    "date": "2026-12-19"
   }
 }
