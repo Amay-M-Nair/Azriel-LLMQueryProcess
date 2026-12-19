@@ -453,6 +453,46 @@ Four full runs on the 6.1 build (row 37, answers `ba1ea861d58e`), each changing 
 
 **For later (not done here):** a greeting rule before the classifier would remove all three clarify misses; the J&J miss went to retrieval with the reason "names a tracked company (JNJ)", so a comparison of two segments within one year does not trigger a split today.
 
+### Phase 7 — Versions checked (2026-12-19)
+Logged here, not in ROADMAP.md's table. Checked with `pip list --outdated`: groq 1.7.0, openai 3.69.1, instructor 1.18.0, pydantic 2.14.4, onnxruntime 1.32.0, tokenizers 0.23.2, transformers 5.17.0, sentence-transformers 6.3.0, torch 2.15.0, beautifulsoup4 4.15.0 and lxml 6.2.1 are all still the newest. Nothing changed.
+
+### 7.1 — Atomic claims (2026-12-19; done)
+**What 7.1 is here.** `Answer` was already a list of claims, each with citations (3.1), so there is nothing to split after the fact. 7.1 makes each claim atomic at the source, in the answer call, so 7.2 and 7.3 can check one claim against its excerpts and a half-right claim cannot hide. That changes what the model writes, so it is an answer change and got a full run (owner, 2026-12-19: "start 7.1 for now and do an eval run, as it changes the final answer quality").
+
+**Built** (`utils/prompts.py`, `schemas.py`, `evaluation/claims.py`):
+- **Rule 8 of `RAG_SYSTEM`:** a claim is one fact and at most one figure; two figures, periods or items (an amount and its growth rate, revenue in two years, a list of line items) become one claim each, each with its own citations. A claim stands alone: it names its company, period and measure. "Atomic claims are not extra claims": say only what the question needs. `Claim.text`'s schema description says the same.
+- **Not added:** a separate splitting call, a validator that rejects a compound claim, or a re-ask. ROADMAP's model table has "claim splitting" on gpt-oss-20b; splitting inside the one answer call costs nothing and a re-ask would add a call per compound claim. If 7.2 finds claims it cannot check because they are compound, a splitter is the next step.
+- **The measure** (`python -m evaluation.claims --run NAME [--save]`, no model call): a claim is *compound* when it states two or more different figures (`evaluation.figures.figures_in`; years, days and form names are not figures; "$93 billion" and "93.0 billion" are one) or runs to more than one sentence. A rule on the text, not on its meaning: "Revenue rose and margins fell" passes. `evaluate` now reports `claims_per_answer` and `compound_claim_rate` (by type too). Record: `results/claim_atomicity.json`. Tests: `tests/test_claims.py` (7.1), whose last test needs both runs on record and the rate lower after.
+
+**The run** (row 42, `results/atomic_claims.json`, `evaluate --name "Atomic claims (7.1)" --out atomic_claims --order 42 --answer-host bedrock`, answers `068d7d69562a`, commit `bbaf136`), paired with the 6.1 build (row 37, answers `ba1ea861d58e`) on the 89 answerable cases, 7.1 minus 6.1:
+
+| | 6.1 build | 7.1 | Difference [95%] |
+|---|---|---|---|
+| Compound claims (all claims) | 55 of 202 (27.2%) | 28 of 245 (11.4%) | |
+| Compound claims (per answer) | 0.194 | 0.059 | **−0.135 [−0.212, −0.069]** |
+| Claims per answer | 2.32 | 2.75 | **+0.45 [+0.12, +0.82]** |
+| Answer correctness | 0.647 | 0.646 | −0.001 [−0.031, +0.029] |
+| Faithfulness | 0.994 | 0.972 | −0.022 [−0.054, +0.002] |
+| Answer relevancy | 0.861 | 0.880 | +0.019 [−0.011, +0.047] |
+| Figure recall (n=79) | 0.642 | 0.658 | +0.016 [−0.032, +0.066] |
+| Context recall | 0.949 | 0.939 | −0.010 [−0.037, +0.004] |
+| Multi-hop pass (n=15) | 12 | 13 | Q4 4 → 5 of 6; `jpm-q4-net-income-fy2025` newly passes, none lost |
+| Unanswerable declined | 12/12 | 11/12 | `jpm-ceo-pay-fy2025` answered again (R4 case 1, as in the first and third 6.1 runs) |
+| Answerable wrongly declined | 2/89 | 1/89 | `jnj-stelara-decline-fy2025` |
+| Recall@5 / recall@20 / MRR | 0.541 / 0.766 / 0.463 | 0.511 / 0.773 / 0.438 | −0.030 / +0.007 / −0.024, all ties |
+| $/query (AWS price) | 0.00187 | 0.00196 | +5% |
+| p50 / p95 | 21.9 s / 47.8 s | 24.3 s / 44.8 s | |
+| Invalid replies | 2 of 264 | 5 of 270 | |
+
+- **Atomicity improved by more than chance; answer quality is a tie.** Every answer metric's interval includes 0. Faithfulness is the closest (−0.022, the interval's top at +0.002); the judge reads each claim against its citations, and a figure now split from its growth rate has to be cited on its own.
+- **What is left compound (28 claims, all by figures):** an amount with the growth rate the filing prints in the same sentence ("Innovative Medicine U.S. sales were $36.3 billion, up 7.0%"), and three worked Walmart revenue changes ("grew $22.1 billion, a 4.4% increase"). These are the filing's own pairs, and 7.2 checks both halves against the same excerpt, so they were left.
+- **The retrieval columns moved a little, and not from 7.1.** The prompt file changed, so every HyDE passage and every facets call was asked again (5.4's note), and 3 more questions took the split route (29 against 26; the facets are re-read each run and vary, D13's caveat). Recall@20 is unchanged.
+- **Multi-hop 13 of 15 with Q4 5 of 6 meets the bar the owner set for 6.1** (`MULTI_HOP_FLOOR`, `Q4_FLOOR`) but it is one run of a build that has varied by one or two cases between runs, so it is recorded here and 6.1's tick is left to the owner: `tests/test_decompose.py` reads `split_route.json` (12 of 15), which is unchanged.
+- **How the run went:**
+  - The scoring step hung twice on Neon: a half-open socket (CLOSE_WAIT) that never raised, so the scorer's reconnect never fired (the first hang followed DNS failures for Neon). Two other restarts were my misreading of silence as a stall: scoring retrieval logs nothing, and the process was busy. With keepalives it took about 6 hours, with Neon dropping 8 connections, much longer than in earlier runs; the cause is not known. **Fix, for the run only:** TCP keepalives on the Neon URL (`keepalives=1&keepalives_idle=20&keepalives_interval=5&keepalives_count=3&tcp_user_timeout=45000`, set from a launcher outside the repo). Each drop then raised "server closed the connection unexpectedly" and was recovered by `searched_again`. The code is unchanged. **For the next run:** put these in `db/connection.connect`'s URL, or run with the same launcher; it is a one-line change, not made here since `db/` is not part of 7.1.
+  - **161 of 445 judge grades failed** with "Connection error" (Bedrock, mid-run). The result was completed by re-grading only those (265 judge calls, 284 from cache, 0 errors), reusing the run's saved per-question retrieval scores, as `evaluate` would on a rerun, without the 6-hour retrieval scoring. The row is written clean at `bbaf136`.
+- **Tests:** the full suite ran in 24 minutes: 720 passed; 20 failed or errored, all from Neon closing the connection except `test_the_multi_hop_questions_pass` (6.1, not met, as before). The Neon files were run again (61 passed), which ticked 2.2, 2.6 and 4.6 back. 7.1 is ticked; Phase 7 is 1 of 5.
+
 ### 5.5 — The failure taxonomy (2026-12-15; done, Phase 5 complete)
 **Built:** `python -m evaluation.failures [--run refusal_path]` (`evaluation/failures.py`). It reads a full run's results and cached answer records, calls no model, and writes `results/failure_taxonomy.json`. The hand check is `evaluation/failure_review.json`, merged in by the tool. Tests: `tests/test_failures.py` (5.5).
 - **A failure:**
