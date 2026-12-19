@@ -82,5 +82,18 @@
       }
     ],
     "date": "2026-12-19"
+  },
+  "phase7_rewrite": {
+    "run": "phase7_rewrite",
+    "configuration": "Phase 7 rewrite (Opus)",
+    "answers": "d99cd6fb0cf1",
+    "answered": 89,
+    "claims": 263,
+    "claims_per_answer": 2.955056179775281,
+    "compound_claims": 13,
+    "compound_by_figures": 13,
+    "compound_by_sentences": 0,
+    "compound_claim_rate": 0.049429657794676805,
+    "date": "2026-12-19"
   }
 }

@@ -95,6 +95,10 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | XBRL facts (P6) | 0.513 [0.414–0.610] | 0.457 [0.369–0.547] | 0.480 [0.400–0.561] | 0.985 [0.968–0.997] |  | 100.0% [100.0%–100.0%] · 0.0% of answerable declined | $0.0021 | 45.7s | 2026-12-19 · ac7a5df · v1 |
 | Numeric verifier, with facts (7.3) |  |  |  |  | 3.3% [0.7%–6.6%] |  |  |  | 2026-12-19 · f02b3d7 · v1 |
 | Verdict (7.4) |  |  |  |  | 4.0% [1.1%–7.7%] |  |  |  | 2026-12-19 · f02b3d7 · v1 |
+| Phase 7 rewrite (Opus) | 0.468 [0.370–0.565] | 0.443 [0.351–0.535] | 0.450 [0.367–0.534] | 0.978 [0.949–0.997] | 5.5% [1.7%–10.2%] | 91.7% [75.0%–100.0%] · 1.1% of answerable declined | $0.0023 | 51.7s | 2026-12-19 · 1008cd6 · v1 |
+| Claim checker (7.2, rewritten) |  |  |  |  | 4.5% [1.5%–8.4%] |  |  |  | 2026-12-19 · 1008cd6 · v1 |
+| Numeric verifier (7.3, rewritten) |  |  |  |  | 2.3% [0.3%–4.9%] |  |  |  | 2026-12-19 · 1008cd6 · v1 |
+| Verdict (7.4, rewritten) |  |  |  |  | 3.1% [0.6%–6.4%] |  |  |  | 2026-12-19 · 1008cd6 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage

@@ -1,0 +1,438 @@
+{
+  "configuration": "Numeric verifier (7.3, rewritten)",
+  "order": 51,
+  "date": "2026-12-19",
+  "timestamp": 1797715043,
+  "commit": "1008cd630087b2efead71a4bf03d286aff5d24ab",
+  "uncommitted_changes": true,
+  "snapshot": "v1",
+  "answers_run": "phase7_rewrite",
+  "answers_checked": 89,
+  "claims": 263,
+  "claims_with_figures": 228,
+  "claims_flagged": 5,
+  "figure_statuses": {
+    "found": 215,
+    "calculator": 22,
+    "uncited": 2,
+    "not_found": 3
+  },
+  "found_with_period_known": 122,
+  "found": 215,
+  "metrics": {
+    "unsupported_claim_rate": {
+      "value": 0.022727272727272724,
+      "ci": [
+        0.003246753246753247,
+        0.048701298701298704
+      ],
+      "n": 77
+    }
+  },
+  "planted": {
+    "by_kind": {
+      "figure": {
+        "planted": 187,
+        "caught": 182,
+        "marked": 182,
+        "detection": {
+          "value": 0.9732620320855615,
+          "ci": [
+            0.946524064171123,
+            0.9946524064171123
+          ],
+          "n": 187
+        },
+        "missed": [
+          {
+            "case_id": "jpm-results-summary-fy2025",
+            "twin": "Return on equity (ROE) was 20% for fiscal 2025",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "wmt-international-followup-fy2026",
+            "twin": "Walmart International's eCommerce contributed $7.2\u202fbillion to its net sales increase in fiscal 2026.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "wmt-segments-summary-fy2026",
+            "twin": "Walmart International eCommerce growth contributed $7.2\u202fbillion to net sales in fiscal 2026.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "wmt-segments-summary-fy2026",
+            "twin": "Walmart International net sales were partially offset by negative currency fluctuations of $3.2\u202fbillion in fiscal 2026.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "jpm-q3-summary-2025",
+            "twin": "JPMorgan Chase's Tier 1 leverage ratio for the three months ended September 30, 2025 was 7.9%.",
+            "got": [
+              "found"
+            ]
+          }
+        ]
+      },
+      "unit": {
+        "planted": 153,
+        "caught": 148,
+        "marked": 148,
+        "detection": {
+          "value": 0.9673202614379085,
+          "ci": [
+            0.934640522875817,
+            0.9934640522875817
+          ],
+          "n": 153
+        },
+        "missed": [
+          {
+            "case_id": "aapl-q4-net-sales-fy2026",
+            "twin": "Apple\u2019s total net sales for fiscal year 2026 were 478,834 million shares.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "jpm-results-summary-fy2025",
+            "twin": "Noninterest revenue was 87.0 billion shares for fiscal 2025",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "jpm-results-summary-fy2025",
+            "twin": "Return on tangible common equity (ROTCE) was $20 for fiscal 2025",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "jnj-q3-segments-summary-2025",
+            "twin": "Innovative Medicine segment sales increased $6.8 year over year in the fiscal third quarter ended September 28, 2025.",
+            "got": []
+          },
+          {
+            "case_id": "jnj-q3-segments-summary-2025",
+            "twin": "MedTech segment sales increased $5.6 year over year in the fiscal third quarter ended September 28, 2025.",
+            "got": []
+          }
+        ]
+      },
+      "period": {
+        "planted": 39,
+        "caught": 32,
+        "marked": 32,
+        "detection": {
+          "value": 0.8205128205128205,
+          "ci": [
+            0.6923076923076923,
+            0.9230769230769231
+          ],
+          "n": 39
+        },
+        "missed": [
+          {
+            "case_id": "jpm-net-income-q3-2025",
+            "twin": "JPMorgan Chase reported net income of $14,393 million for the third quarter of 2025 (the nine months ended September 30, 2025).",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "wmt-china-q3-2026",
+            "twin": "Walmart's net sales in China were $6,110 million for the nine months ended October 31, 2025, the third quarter of fiscal 2026.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "jnj-nine-month-sales-2025",
+            "twin": "Johnson & Johnson's worldwide sales for the fiscal three months of 2025 were $69.6\u202fbillion.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "wmt-grocery-q3-2026",
+            "twin": "Walmart U.S. grocery sales were $71,713 million in the nine months ended October 31, 2025 (fiscal 2026 Q3).",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "wmt-grocery-q3-2026",
+            "twin": "Walmart U.S. grocery sales were $69,344 million in the nine months ended October 31, 2024 (fiscal 2025 Q3).",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "jpm-q3-summary-2025",
+            "twin": "Total stockholders' equity reported for the nine months ended September 30, 2025 was $360,212 million.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "wmt-q3-summary-2026",
+            "twin": "Walmart's total net sales grew 5.8% in the nine months ended October 31, 2025 compared with the same period a year earlier.",
+            "got": [
+              "calculator"
+            ]
+          }
+        ]
+      },
+      "direction": {
+        "planted": 21,
+        "caught": 18,
+        "marked": 18,
+        "detection": {
+          "value": 0.8571428571428571,
+          "ci": [
+            0.7142857142857143,
+            1.0
+          ],
+          "n": 21
+        },
+        "missed": [
+          {
+            "case_id": "jnj-q3-sales-yoy-2025",
+            "twin": "Johnson & Johnson's fiscal third quarter 2025 sales were 6.8% lower than in fiscal third quarter 2024.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "wmt-segments-summary-fy2026",
+            "twin": "Sam's Club U.S. net sales growth was partially offset by higher fuel sales, which negatively impacted comparable sales by 1.9% in fiscal 2026.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "jnj-q3-segments-summary-2025",
+            "twin": "MedTech segment sales decreased 5.6% year over year in the fiscal third quarter ended September 28, 2025.",
+            "got": [
+              "found"
+            ]
+          }
+        ]
+      },
+      "citation": {
+        "planted": 187,
+        "caught": 187,
+        "marked": 187,
+        "detection": {
+          "value": 1.0,
+          "ci": [
+            1.0,
+            1.0
+          ],
+          "n": 187
+        },
+        "missed": []
+      },
+      "company": {
+        "planted": 126,
+        "caught": 109,
+        "marked": 109,
+        "detection": {
+          "value": 0.8650793650793651,
+          "ci": [
+            0.8015873015873016,
+            0.9206349206349206
+          ],
+          "n": 126
+        },
+        "missed": [
+          {
+            "case_id": "aapl-services-growth-fy2026",
+            "twin": "Microsoft Services net sales grew 13.0% from fiscal 2025 to fiscal 2026.",
+            "got": [
+              "calculator"
+            ]
+          },
+          {
+            "case_id": "aapl-iphone-followup-fy2025",
+            "twin": "Microsoft iPhone net sales grew by 21.2% in fiscal 2026 versus fiscal 2025.",
+            "got": [
+              "calculator"
+            ]
+          },
+          {
+            "case_id": "jpm-expense-followup-fy2025",
+            "twin": "The increase in Walmart Chase's noninterest expense in fiscal 2025 was partially offset by the absence of a $1.0 billion contribution of Visa shares to the JPMorgan Chase Foundation recorded in the second quarter of 2024.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "jnj-q3-sales-yoy-2025",
+            "twin": "Chevron's fiscal third quarter 2025 sales were 6.8% higher than in fiscal third quarter 2024.",
+            "got": [
+              "calculator"
+            ]
+          },
+          {
+            "case_id": "wmt-net-income-fy2026",
+            "twin": "JPMorgan's consolidated net income attributable to Walmart was $21,893 million in fiscal 2026.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "wmt-net-income-q3-2026",
+            "twin": "JPMorgan's net income attributable to Walmart in the third quarter of fiscal 2026 was $6,143 million.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "wmt-international-share-fy2026",
+            "twin": "JPMorgan International accounted for 19% of Walmart's consolidated net sales in fiscal 2026.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "cvx-net-income-fy2025",
+            "twin": "Johnson & Johnson's net income attributable to Chevron Corporation was $12,299 million in 2025.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "cvx-net-income-change-fy2025",
+            "twin": "Johnson & Johnson's net income attributable to Chevron was $17,661 million in 2024.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "cvx-net-income-change-fy2025",
+            "twin": "Johnson & Johnson's net income attributable to Chevron was $12,299 million in 2025.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "cvx-q4-net-income-fy2025",
+            "twin": "Johnson & Johnson's net income attributable to Chevron Corporation for the year ended December 31, 2025 was $12,299 million.",
+            "got": [
+              "found"
+            ]
+          },
+          {
+            "case_id": "cvx-q4-net-income-fy2025",
+            "twin": "Johnson & Johnson's net income attributable to Chevron Corporation for the nine months ended September 30, 2025 was $9,529 million.",
+            "got": [
+              "found"
+            ]
+          }
+        ]
+      }
+    },
+    "total": {
+      "planted": 713,
+      "unmarked_before": 713,
+      "not_marked_unsupported_after": 37,
+      "unmarked_after": 37
+    }
+  },
+  "planted_unreadable": {
+    "figure": 0,
+    "unit": 20,
+    "period": 15,
+    "direction": 10,
+    "citation": 0,
+    "company": 0
+  },
+  "flagged": [
+    {
+      "case_id": "msft-openai-net-income-fy2026",
+      "claim": 4,
+      "text": "After tax, the OpenAI investment contributed $1.567 billion to fiscal 2026 net income.",
+      "cites": [
+        7
+      ],
+      "problems": [
+        {
+          "figure": "$1.567 billion",
+          "status": "uncited",
+          "note": "printed in excerpt 8, which the claim does not cite"
+        }
+      ]
+    },
+    {
+      "case_id": "jpm-net-income-fy2025-text",
+      "claim": 3,
+      "text": "JPMorgan Chase's return on tangible common equity was 20% in fiscal 2025.",
+      "cites": [
+        1
+      ],
+      "problems": [
+        {
+          "figure": "20%",
+          "status": "uncited",
+          "note": "printed in excerpt 9, which the claim does not cite"
+        }
+      ]
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "claim": 2,
+      "text": "STELARA sales in the United States declined by about 42.7% from fiscal 2024 to fiscal 2025.",
+      "cites": [
+        21
+      ],
+      "problems": [
+        {
+          "figure": "42.7%",
+          "status": "not_found",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "claim": 3,
+      "text": "The decline in STELARA U.S. sales from fiscal 2024 to fiscal 2025 was approximately $2.8\u202fbillion.",
+      "cites": [
+        3,
+        21
+      ],
+      "problems": [
+        {
+          "figure": "$2.8\u202fbillion",
+          "status": "not_found",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "case_id": "cvx-opec-followup-fy2025",
+      "claim": 2,
+      "text": "That corresponds to approximately 0.78 million barrels per day of net oil-equivalent production from OPEC+ countries in 2025.",
+      "cites": [
+        1
+      ],
+      "problems": [
+        {
+          "figure": "0.78 million",
+          "status": "not_found",
+          "note": ""
+        }
+      ]
+    }
+  ],
+  "answers": "d99cd6fb0cf1"
+}

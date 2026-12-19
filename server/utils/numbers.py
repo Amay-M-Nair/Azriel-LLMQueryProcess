@@ -25,7 +25,7 @@ _MONTHS = ("January|February|March|April|May|June|July|August|September|October|
            "|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec")
 #: The text before a day of the month ends with a month's name: "September 26", "Dec. 28".
 DAY = re.compile(rf"\b(?:{_MONTHS})\.?\s+$")
-FORM = re.compile(r"-[KQ]\b")
+FORM = re.compile(r"[-\u2010\u2011\u2012\u2013]\s?[KQ]\b")       # "10-K", "10\u2011K" (a non-breaking hyphen)
 SCALES = (1.0, 1e-3, 1e3, 1e-6, 1e6)
 
 Figure = tuple[float, int]          # (value, decimal places as written)

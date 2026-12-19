@@ -283,3 +283,21 @@ def test_the_verifier_is_on_record_with_planted_errors_caught():
     assert by_kind["citation"]["detection"]["value"] > 0.95
     assert by_kind["company"]["detection"]["value"] > 0.8
     assert result["answers_checked"] >= 80
+
+
+def test_a_form_name_with_a_non_breaking_hyphen_is_not_a_figure():
+    assert nc.read_figures("In JPMorgan Chase\u2019s 10\u2011K, ROTCE is a non\u2011GAAP measure.") == []
+
+
+def test_a_dollar_row_whose_label_names_customers_is_in_dollars():
+    segments = table([["(Dollars in Millions)", "September 28, 2025", "September 28, 2025"]],
+                     [("Sales to customers", ["$15,563", "8,430"])], "Segment income before tax")
+    assert status("Johnson & Johnson's MedTech segment sales were $8,430 million in the third quarter.", [1],
+                  [excerpt(1, [segments], form="10-Q")]) == [nc.FOUND]
+
+
+def test_a_dollar_sign_in_its_own_cell_does_not_make_a_share_count_dollars():
+    buybacks = table([["Periods", "Total Number of Shares Purchased", "Average Price Paid Per Share"]],
+                     [("Total", ["79,611", "$", "138,004"])], "(in thousands, except per-share amounts)")
+    assert status("Apple repurchased 79.611 million shares in the third quarter.", [1],
+                  [excerpt(1, [buybacks])]) != [nc.WRONG_UNIT]

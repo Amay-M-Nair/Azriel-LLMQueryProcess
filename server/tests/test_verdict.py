@@ -225,3 +225,13 @@ def test_the_unsupported_claim_rate_is_on_record_before_and_after():
     by_kind = result["planted"]["by_kind"]
     for kind in ("figure", "citation", "company", "direction"):
         assert by_kind[kind]["detection"]["value"] > 0.8, kind
+
+
+def test_the_checker_decides_where_nothing_printed_says_which_way_a_figure_moved():
+    a = answer("Apple's total net sales fell by $478,834 million in fiscal 2026.")
+    v = verdict.decide(a, numbers(a), checked("unsupported"))
+    assert (v.claims[0].status, v.claims[0].by) == (UNSUPPORTED, "checker")
+    partly = verdict.decide(a, numbers(a), checked("partly"))
+    assert partly.claims[0].status == CHECK, "only an outright objection"
+    level = answer("Apple's total net sales were $478,834 million in fiscal 2026.")
+    assert verdict.decide(level, numbers(level), checked("unsupported")).claims[0].status == CHECK

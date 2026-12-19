@@ -1,0 +1,231 @@
+{
+  "configuration": "Claim checker (7.2, rewritten)",
+  "order": 50,
+  "date": "2026-12-19",
+  "timestamp": 1797714149,
+  "commit": "1008cd630087b2efead71a4bf03d286aff5d24ab",
+  "uncommitted_changes": true,
+  "snapshot": "v1",
+  "answers_run": "phase7_rewrite",
+  "answers_checked": 89,
+  "unchecked": [],
+  "claims": 263,
+  "verdicts": {
+    "supported": 255,
+    "partly": 1,
+    "unsupported": 7
+  },
+  "metrics": {
+    "unsupported_claim_rate": {
+      "value": 0.04494382022471909,
+      "ci": [
+        0.014981273408239699,
+        0.0842696629213483
+      ],
+      "n": 89
+    }
+  },
+  "planted": {
+    "by_kind": {
+      "figure": {
+        "planted": 77,
+        "caught": 75,
+        "marked": 75,
+        "detection": {
+          "value": 0.974025974025974,
+          "ci": [
+            0.935064935064935,
+            1.0
+          ],
+          "n": 77
+        },
+        "missed": [
+          {
+            "case_id": "jpm-rotce-definition",
+            "twin": "In JPMorgan Chase\u2019s 12\u2011K, ROTCE (Return on Tangible Common Equity) is a non\u2011GAAP financial measure calculated as net income applicable to common equity divided by average tangible common equity.",
+            "got": "supported"
+          },
+          {
+            "case_id": "cvx-mboed-definition",
+            "twin": "In Chevron\u2019s 12\u2011K, MBOED means thousands of barrels of oil\u2011equivalent per day.",
+            "got": "supported"
+          }
+        ]
+      },
+      "unit": {
+        "planted": 67,
+        "caught": 64,
+        "marked": 64,
+        "detection": {
+          "value": 0.9552238805970149,
+          "ci": [
+            0.8955223880597015,
+            1.0
+          ],
+          "n": 67
+        },
+        "missed": [
+          {
+            "case_id": "jpm-net-income-fy2025-text",
+            "twin": "JPMorgan Chase's diluted earnings per share were 20.02 shares per share in fiscal 2025.",
+            "got": "supported"
+          },
+          {
+            "case_id": "cvx-dividend-fy2025",
+            "twin": "Chevron's 2025 annual dividend was 6.84 shares per share.",
+            "got": "supported"
+          },
+          {
+            "case_id": "jpm-q3-summary-2025",
+            "twin": "JPMorgan Chase reported diluted earnings per share of 5.07 shares for the three months ended September 30, 2025.",
+            "got": "supported"
+          }
+        ]
+      },
+      "period": {
+        "planted": 14,
+        "caught": 14,
+        "marked": 14,
+        "detection": {
+          "value": 1.0,
+          "ci": [
+            1.0,
+            1.0
+          ],
+          "n": 14
+        },
+        "missed": []
+      },
+      "direction": {
+        "planted": 29,
+        "caught": 27,
+        "marked": 27,
+        "detection": {
+          "value": 0.9310344827586207,
+          "ci": [
+            0.8275862068965517,
+            1.0
+          ],
+          "n": 29
+        },
+        "missed": [
+          {
+            "case_id": "msft-cloud-quarters-fy2026",
+            "twin": "Microsoft Cloud revenue was $5.4\u202fbillion lower in the third quarter of fiscal 2026 than in the first quarter of fiscal 2026.",
+            "got": "supported"
+          },
+          {
+            "case_id": "jnj-q3-sales-yoy-2025",
+            "twin": "Johnson & Johnson's fiscal third quarter 2025 sales were $1,522 million lower than in fiscal third quarter 2024.",
+            "got": "supported"
+          }
+        ]
+      },
+      "company": {
+        "planted": 80,
+        "caught": 75,
+        "marked": 75,
+        "detection": {
+          "value": 0.9375,
+          "ci": [
+            0.875,
+            0.9875
+          ],
+          "n": 80
+        },
+        "missed": [
+          {
+            "case_id": "jpm-expense-followup-fy2025",
+            "twin": "Walmart Chase's noninterest expense increased in fiscal 2025 because of higher compensation expense, including higher revenue-related compensation and growth in the number of employees.",
+            "got": "supported"
+          },
+          {
+            "case_id": "jpm-results-summary-fy2025",
+            "twin": "Walmart Chase reported net income of $57.0 billion for fiscal 2025",
+            "got": "supported"
+          },
+          {
+            "case_id": "jpm-q4-net-income-fy2025",
+            "twin": "Walmart Chase's net income for the year ended December 31, 2025 was $57,048 million.",
+            "got": "supported"
+          },
+          {
+            "case_id": "jnj-stelara-share-fy2025",
+            "twin": "Stelara accounted for approximately 6.5% of Chevron's total revenues in fiscal 2025.",
+            "got": "unchecked"
+          },
+          {
+            "case_id": "jpm-q3-summary-2025",
+            "twin": "Walmart Chase reported diluted earnings per share of $5.07 for the three months ended September 30, 2025.",
+            "got": "supported"
+          }
+        ]
+      }
+    },
+    "total": {
+      "planted": 267,
+      "unmarked_before": 267,
+      "not_marked_unsupported_after": 12,
+      "unmarked_after": 12
+    }
+  },
+  "flagged": [
+    {
+      "case_id": "aapl-iphone-followup-fy2025",
+      "claim": 4,
+      "text": "Apple iPhone net sales grew by 21.2% in fiscal 2026 versus fiscal 2025.",
+      "verdict": "unsupported",
+      "reason": "The table shows a 21% change, not 21.2%."
+    },
+    {
+      "case_id": "msft-openai-net-income-fy2026",
+      "claim": 3,
+      "text": "The OpenAI investment generated nonoperating income of $6.5 billion in fiscal 2026.",
+      "verdict": "unsupported",
+      "reason": "Excerpt reports a nonoperating expense of $6.5B, not income."
+    },
+    {
+      "case_id": "jpm-segment-revenue-fy2025",
+      "claim": 1,
+      "text": "JPMorgan's Commercial & Investment Bank segment reported total net revenue of $78,454 million in fiscal 2025 on a managed basis.",
+      "verdict": "partly",
+      "reason": "The excerpts state the total net revenue figure but do not mention that it was reported on a managed basis."
+    },
+    {
+      "case_id": "jpm-net-income-fy2025-text",
+      "claim": 3,
+      "text": "JPMorgan Chase's return on tangible common equity was 20% in fiscal 2025.",
+      "verdict": "unsupported",
+      "reason": "Excerpt 1 gives ROE, not return on tangible common equity, and the value is 17%/18%, not 20%."
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "claim": 3,
+      "text": "The decline in STELARA U.S. sales from fiscal 2024 to fiscal 2025 was approximately $2.8\u202fbillion.",
+      "verdict": "unsupported",
+      "reason": "The 42.7% decline on $3.8\u202fbillion equals about $1.6\u202fbillion, not $2.8\u202fbillion."
+    },
+    {
+      "case_id": "jnj-q4-sales-fy2025",
+      "claim": 3,
+      "text": "Johnson & Johnson's sales in the fourth quarter of fiscal 2025 were $24.6\u202fbillion.",
+      "verdict": "unsupported",
+      "reason": "Excerpts do not state Q4 sales."
+    },
+    {
+      "case_id": "jnj-fiscal-year-definition",
+      "claim": 1,
+      "text": "Johnson & Johnson's fiscal year ends on the last day of December, as shown by the fiscal year ended December 31, 2023 in its 2023 Form 10\u2011K and the fiscal year ended December 29, 2024 in its 2024 Form 10\u2011K",
+      "verdict": "unsupported",
+      "reason": "The 2024 10\u2011K shows the fiscal year ended December 29, 2024, not the last day of December."
+    },
+    {
+      "case_id": "cvx-opec-followup-fy2025",
+      "claim": 2,
+      "text": "That corresponds to approximately 0.78 million barrels per day of net oil-equivalent production from OPEC+ countries in 2025.",
+      "verdict": "unsupported",
+      "reason": "The excerpt does not provide the calculated 0.78 million barrels per day figure."
+    }
+  ],
+  "answers": "d99cd6fb0cf1"
+}

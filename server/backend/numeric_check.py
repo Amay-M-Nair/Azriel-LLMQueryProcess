@@ -247,8 +247,9 @@ def column_period(labels: list[str], form: str) -> str | None:
     return None
 
 
-def cell_unit(cell: str, header: str, label: str) -> str | None:
-    """What a cell counts: its own "$" or "%", else its column header, else its row label."""
+def cell_unit(cell: str, header: str, label: str, dollars: bool = False) -> str | None:
+    """What a cell counts: its own "$" or "%", else its column header, else its row label. A row or table in
+    dollars ("(Dollars in Millions)" over "Sales to customers") counts no customers."""
     if "%" in cell:
         return "percent"
     if "$" in cell:
@@ -257,7 +258,11 @@ def cell_unit(cell: str, header: str, label: str) -> str | None:
         return "percent"
     if _PER_SHARE.search(header) or _PER_SHARE.search(label):
         return "usd"
-    if _COUNT.search(header) or _COUNT.search(label):
+    if _COUNT.search(header):                                # "Number of Shares" beside "Amount"
+        return "count"
+    if dollars:
+        return "usd"
+    if _COUNT.search(label):
         return "count"
     return None
 
@@ -351,16 +356,18 @@ class Excerpt:
         self.printed, self.rows = [], []
         for table in self.tables:
             scale = table_scale(table)
+            in_dollars = bool(re.search(r"\bdollars\b", " ".join([table.caption, *(c for r in table.header[:3] for c in r)]),
+                                        re.IGNORECASE))       # "(Dollars in Millions)"; a "$" cell is one column's
             for row in table.rows:
                 if not self.holds(row.start_char, row.end_char):
                     continue
-                cells = []
+                cells, dollars = [], in_dollars
                 for j, (cell, value) in enumerate(zip(row.cells, row.values)):
                     if value is None:
                         continue
                     labels = column_labels(table, j, len(row.cells))
                     header = " / ".join(x for x in labels if x and len(x) <= 80)   # a long one is a data row in disguise
-                    unit = cell_unit(cell, header, row.label)
+                    unit = cell_unit(cell, header, row.label, dollars and not _PERCENT_HEADER.search(header))
                     decimals = re.search(r"\.(\d+)", cell)
                     change = bool(_CHANGE_HEADER.search(header) or _CHANGE_HEADER.search(row.label))
                     cells.append(Printed(self.n, value, len(decimals.group(1)) if decimals else 0,

@@ -80,6 +80,21 @@ def figure_reason(check: numeric_check.FigureCheck) -> str:
     return f"{check.figure.written}: {check.note}"
 
 
+def unconfirmed(numbers: ClaimNumbers) -> bool:
+    """The verifier found the claim's figures, but nothing printed with them says which way a figure moved or
+    what period it covers, where the claim says so. On that the checker, who read the words, has the last word."""
+    claimed = numeric_check.period_of_text(numbers.text)
+    for f in numbers.figures:
+        printed = f.evidence
+        if printed is None or printed.excerpt == 0:          # the calculator's: its inputs were checked
+            continue
+        if f.figure.direction is not None and printed.direction is None:
+            return True
+        if claimed is not None and printed.period is None and printed.direction is None:
+            return True                                      # a change column is between periods, not of one
+    return False
+
+
 def claim_verdict(n: int, numbers: ClaimNumbers | None, check: ClaimCheck | None) -> ClaimVerdict:
     """One claim's mark, from the verifier's reading and the checker's; either may be missing."""
     objects = check is not None and check.verdict != "supported"
@@ -88,6 +103,8 @@ def claim_verdict(n: int, numbers: ClaimNumbers | None, check: ClaimCheck | None
         return ClaimVerdict(n, UNSUPPORTED, [figure_reason(f) for f in numbers.problems],
                             "both" if objects else "verifier", detail)
     if numbers is not None and numbers.figures:                     # every figure found where it should be
+        if objects and check.verdict == "unsupported" and unconfirmed(numbers):
+            return ClaimVerdict(n, UNSUPPORTED, [CHECKER_ONLY], "checker", detail)
         if objects:
             return ClaimVerdict(n, CHECK, [CHECKER_ONLY], "checker", detail)
         return ClaimVerdict(n, SUPPORTED, [], "both" if check is not None else "verifier")

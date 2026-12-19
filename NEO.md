@@ -453,6 +453,67 @@ Four full runs on the 6.1 build (row 37, answers `ba1ea861d58e`), each changing 
 
 **For later (not done here):** a greeting rule before the classifier would remove all three clarify misses; the J&J miss went to retrieval with the reason "names a tracked company (JNJ)", so a comparison of two segments within one year does not trigger a split today.
 
+### Phase 7 rewritten from scratch (2026-12-20; owner: "rewrite everything done in phase 7 and then do a full eval run using opus 5.5 effort: high")
+The 7.1–7.4 and P6 code had been written on Sonnet. After the Opus review it was thrown away and written again from ROADMAP.md and this file, on Opus 5.5 at high effort. The pipeline's own models are unchanged (gpt-oss answers, gpt-oss-20b checker, DeepSeek judge). The 7.1–7.4 and P6 sections below describe the first build. Where this section differs, this section holds.
+
+**What changed against the first build:**
+- **One numbers reader** (`utils/numbers.py`) for the verifier, the checker's evaluation and the figure metric. A form name is not a figure even with a non-breaking hyphen ("10‑K" had been read as the figure 10 in three definition answers).
+- **The verifier** (`backend/numeric_check.py`):
+  - It now checks **direction**: "rose 21%" against a change printed as a decrease is `wrong_direction`.
+  - Change and margin columns are no longer read as percentages.
+  - Header groups are aligned exactly.
+  - A derived change only uses cells of one period.
+  - A table captioned "(Dollars in …)" is in dollars even when a row label names customers. A "Number of Shares" header still counts shares.
+- **XBRL facts** (`ingestion/facts.py`, `backend/facts.py`):
+  - Typed dimensions (`xbrldi:typedMember`) are kept, so part of a total is no longer stored as the total.
+  - The table copy of a fact wins over the prose copy.
+  - Nil facts are counted, not stored.
+  - The search ranks on the same expression it matches, served by an index (`008_facts_search_index.sql`). 007's stored column held a second copy of every fact's words, so 008 drops it; Neon went from 471 to 394 MB after `VACUUM FULL`.
+  - Generic words (income, net, sales …) no longer name a segment, and dates are left to the period match.
+  - All 84 filings were re-read with `python -m db.ingest --facts --replace`: 185,201 facts.
+  - Search alone on the 7.1 answers (`verification facts --run atomic_claims --k 12`): facts hold 0.405 of the figures the questions need (cross-period 0.56).
+- **The verdict** (`backend/verdict.py`):
+  - The verifier still has the last word on figures. One new rule: where the verifier found a figure but nothing printed with it says which way it moved, or what period it covers, while the claim says so, the checker's outright "unsupported" stands. That rule took planted direction errors marked unsupported from 68% to 89%, and period errors from 57% to 71%. It added one flag on a real answer, J&J's fiscal-year definition, which is a real error.
+  - The verdict runs after the answer is sent, and its time is no longer in the reader's latency. It has its own `after_seconds`.
+- **Prompts:** every example is made up (Contoso), with a test that no golden-answer figure appears in any prompt.
+- **Evaluation:** the four offline scripts became one, `evaluation/verification.py` (atomicity, facts, checker, numbers, verdict). The answers' fingerprint now includes what the facts table holds.
+
+**The full run (row 49, `phase7_rewrite`, 101 cases, gpt-oss-120b on Bedrock, 0 judge errors):**
+
+| Metric | 6.1 (row 42) | P6 (row 46) | 7.1 | **Rewrite (49)** |
+|---|---|---|---|---|
+| answer_correctness | 0.647 | 0.650 | 0.646 | **0.673** |
+| figure_recall | 0.642 | 0.649 | 0.658 | **0.665** |
+| multi_hop_pass | 0.800 | 0.800 | 0.867 | **0.933** (14 of 15) |
+| faithfulness | 0.994 | 0.985 | 0.972 | 0.978 |
+| answer_relevancy | 0.861 | 0.897 | 0.880 | 0.900 |
+| context_recall | 0.949 | 0.967 | 0.939 | 0.957 |
+| recall@10 | 0.701 | 0.699 | 0.662 | 0.651 |
+
+- Answer correctness, figure recall and multi-hop are the best so far. Their confidence intervals still overlap row 46's.
+- Recall@10 is lower. The search's own code did not change here, and 7.1 was already at 0.662. This is most likely the LLM-written search queries varying from run to run; it is not measured apart.
+- Refusals: 11 of 12 unanswerable questions declined, 1 of 89 answerable wrongly declined. $0.0023 a query; p50 24.1 s, p95 51.7 s. The verdict takes another 2.5 s at p50 (4.2 s p95) after the answer is shown.
+
+**The offline checks on these answers** (89 answers, 263 claims, 2.96 a claim; 4.9% compound):
+
+| Check | Unsupported-claim rate | Planted errors caught |
+|---|---|---|
+| Checker (row 50) | 4.5% | figure 97%, unit 96%, period 100%, direction 93%, company 94% |
+| Verifier (row 51) | 2.3% | figure 97%, unit 97%, period 82%, direction 86%, citation 100%, company 87% |
+| **Verdict (row 52)** | **3.1%** | figure 99%, unit 96%, period 71%, direction 89%, citation 100%, company 89% |
+
+- Planted errors reaching the reader with no mark: **339 before, 3 after**. 20 more are marked "check" rather than unsupported.
+- Answer verdicts: 84 supported, 5 partly unsupported.
+- **Hand reading of the real flags:**
+  - The 6 claims marked unsupported are all real or unprovable:
+    - Microsoft's $1.567 billion and JPMorgan's 20% ROTCE cite the wrong excerpt.
+    - STELARA's 42.7% and $2.8 billion are not in what they cite.
+    - J&J's fiscal year does not end "on the last day of December".
+    - Chevron's 0.78 million barrels a day is the model's own arithmetic, with no calculator line.
+  - Of the 4 "check" marks, 1 looks real: Microsoft's OpenAI result is printed as an expense, not income. The other 3 are the checker being strict: 21% printed for a correct 21.2%, "managed basis", and J&J's Q4, which the calculator worked out.
+
+**Tests:** new files test_atomic_claims, test_claim_checker, test_numeric_verifier, test_xbrl_facts, test_verdict replace the first build's. `test_the_multi_hop_questions_pass` still fails on 6.1's own record (Q4 4 of 6), as before.
+
 ### Phase 7 — Versions checked (2026-12-19)
 Logged here, not in ROADMAP.md's table. Checked with `pip list --outdated`: groq 1.7.0, openai 3.69.1, instructor 1.18.0, pydantic 2.14.4, onnxruntime 1.32.0, tokenizers 0.23.2, transformers 5.17.0, sentence-transformers 6.3.0, torch 2.15.0, beautifulsoup4 4.15.0 and lxml 6.2.1 are all still the newest. Nothing changed.
 

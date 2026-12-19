@@ -1,0 +1,393 @@
+{
+  "configuration": "Verdict (7.4, rewritten)",
+  "order": 52,
+  "date": "2026-12-19",
+  "timestamp": 1797715194,
+  "commit": "1008cd630087b2efead71a4bf03d286aff5d24ab",
+  "uncommitted_changes": true,
+  "snapshot": "v1",
+  "answers_run": "phase7_rewrite",
+  "answers_checked": 89,
+  "claims": 263,
+  "answer_verdicts": {
+    "supported": 84,
+    "partly unsupported": 5,
+    "unchecked": 0,
+    "declined": 0
+  },
+  "claim_marks": {
+    "supported": 253,
+    "check": 4,
+    "unsupported": 6,
+    "unchecked": 0
+  },
+  "unsupported_by": {
+    "verifier": 2,
+    "both": 3,
+    "checker": 1
+  },
+  "metrics": {
+    "unsupported_claim_rate": {
+      "value": 0.030898876404494378,
+      "ci": [
+        0.0056179775280898875,
+        0.06367041198501872
+      ],
+      "n": 89
+    }
+  },
+  "planted": {
+    "by_kind": {
+      "figure": {
+        "planted": 75,
+        "caught": 74,
+        "marked": 75,
+        "detection": {
+          "value": 0.9866666666666667,
+          "ci": [
+            0.96,
+            1.0
+          ],
+          "n": 75
+        },
+        "missed": [
+          {
+            "case_id": "wmt-international-followup-fy2026",
+            "twin": "Walmart International's eCommerce contributed $7.2\u202fbillion to its net sales increase in fiscal 2026.",
+            "got": "check (checker)"
+          }
+        ]
+      },
+      "unit": {
+        "planted": 67,
+        "caught": 64,
+        "marked": 67,
+        "detection": {
+          "value": 0.9552238805970149,
+          "ci": [
+            0.8955223880597015,
+            1.0
+          ],
+          "n": 67
+        },
+        "missed": [
+          {
+            "case_id": "aapl-q4-net-sales-fy2026",
+            "twin": "Apple\u2019s total net sales for fiscal year 2026 were 478,834 million shares.",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "msft-net-income-followup-fy2026",
+            "twin": "Microsoft's net income was 133,749 million shares in fiscal 2026.",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "wmt-net-income-fy2026",
+            "twin": "Walmart's consolidated net income attributable to Walmart was 21,893 million shares in fiscal 2026.",
+            "got": "check (checker)"
+          }
+        ]
+      },
+      "period": {
+        "planted": 14,
+        "caught": 10,
+        "marked": 14,
+        "detection": {
+          "value": 0.7142857142857143,
+          "ci": [
+            0.5,
+            0.9285714285714286
+          ],
+          "n": 14
+        },
+        "missed": [
+          {
+            "case_id": "jpm-net-income-q3-2025",
+            "twin": "JPMorgan Chase reported net income of $14,393 million for the third quarter of 2025 (the nine months ended September 30, 2025).",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "wmt-china-q3-2026",
+            "twin": "Walmart's net sales in China were $6,110 million for the nine months ended October 31, 2025, the third quarter of fiscal 2026.",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "wmt-us-ecommerce-q3-2026",
+            "twin": "Walmart U.S. eCommerce net sales were approximately $24.8\u202fbillion for the nine months ended October\u202f31,\u202f2025, the third quarter of fiscal\u202f2026.",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "wmt-grocery-q3-2026",
+            "twin": "Walmart U.S. grocery sales were $71,713 million in the nine months ended October 31, 2025 (fiscal 2026 Q3).",
+            "got": "check (checker)"
+          }
+        ]
+      },
+      "direction": {
+        "planted": 28,
+        "caught": 25,
+        "marked": 26,
+        "detection": {
+          "value": 0.8928571428571429,
+          "ci": [
+            0.75,
+            1.0
+          ],
+          "n": 28
+        },
+        "missed": [
+          {
+            "case_id": "msft-cloud-quarters-fy2026",
+            "twin": "Microsoft Cloud revenue was $5.4\u202fbillion lower in the third quarter of fiscal 2026 than in the first quarter of fiscal 2026.",
+            "got": "supported (both)"
+          },
+          {
+            "case_id": "jnj-q3-sales-yoy-2025",
+            "twin": "Johnson & Johnson's fiscal third quarter 2025 sales were $1,522 million lower than in fiscal third quarter 2024.",
+            "got": "supported (both)"
+          },
+          {
+            "case_id": "cvx-year-summary-fy2025",
+            "twin": "Chevron's worldwide net oil-equivalent production in 2025 was 3.7 million barrels per day, 12 percent lower than in 2024.",
+            "got": "check (checker)"
+          }
+        ]
+      },
+      "citation": {
+        "planted": 75,
+        "caught": 75,
+        "marked": 75,
+        "detection": {
+          "value": 1.0,
+          "ci": [
+            1.0,
+            1.0
+          ],
+          "n": 75
+        },
+        "missed": []
+      },
+      "company": {
+        "planted": 80,
+        "caught": 71,
+        "marked": 79,
+        "detection": {
+          "value": 0.8875,
+          "ci": [
+            0.8125,
+            0.95
+          ],
+          "n": 80
+        },
+        "missed": [
+          {
+            "case_id": "msft-cloud-definition",
+            "twin": "Apple counts revenue from Microsoft 365 Commercial cloud, Azure and other cloud services, the commercial portion of LinkedIn, and Dynamics 365 as Microsoft Cloud revenue.",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "jpm-expense-followup-fy2025",
+            "twin": "Walmart Chase's noninterest expense increased in fiscal 2025 because of higher compensation expense, including higher revenue-related compensation and growth in the number of employees.",
+            "got": "supported (checker)"
+          },
+          {
+            "case_id": "wmt-net-income-fy2026",
+            "twin": "JPMorgan's consolidated net income attributable to Walmart was $21,893 million in fiscal 2026.",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "wmt-net-income-q3-2026",
+            "twin": "JPMorgan's net income attributable to Walmart in the third quarter of fiscal 2026 was $6,143 million.",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "wmt-international-share-fy2026",
+            "twin": "JPMorgan International accounted for 19% of Walmart's consolidated net sales in fiscal 2026.",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "cvx-net-income-fy2025",
+            "twin": "Johnson & Johnson's net income attributable to Chevron Corporation was $12,299 million in 2025.",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "cvx-net-income-change-fy2025",
+            "twin": "Johnson & Johnson's net income attributable to Chevron was $17,661 million in 2024.",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "cvx-q4-net-income-fy2025",
+            "twin": "Johnson & Johnson's net income attributable to Chevron Corporation for the year ended December 31, 2025 was $12,299 million.",
+            "got": "check (checker)"
+          },
+          {
+            "case_id": "cvx-net-income-forecast-2026",
+            "twin": "In fiscal 2025, Johnson & Johnson's net income attributable to Chevron was $12,299 million.",
+            "got": "check (checker)"
+          }
+        ]
+      }
+    },
+    "total": {
+      "planted": 339,
+      "unmarked_before": 339,
+      "not_marked_unsupported_after": 20,
+      "unmarked_after": 3
+    }
+  },
+  "stage_seconds": {
+    "p50": 0.2734999999811407,
+    "p95": 0.28874999999970896,
+    "n": 12
+  },
+  "flagged": [
+    {
+      "case_id": "aapl-iphone-followup-fy2025",
+      "claim": 4,
+      "status": "check",
+      "by": "checker",
+      "text": "Apple iPhone net sales grew by 21.2% in fiscal 2026 versus fiscal 2025.",
+      "cites": [
+        1,
+        2,
+        21,
+        22
+      ],
+      "reasons": [
+        "A second reading did not find this in the passage it cites. Read the passage before relying on it."
+      ],
+      "checker_said": "The table shows a 21% change, not 21.2%."
+    },
+    {
+      "case_id": "msft-openai-net-income-fy2026",
+      "claim": 3,
+      "status": "check",
+      "by": "checker",
+      "text": "The OpenAI investment generated nonoperating income of $6.5 billion in fiscal 2026.",
+      "cites": [
+        21
+      ],
+      "reasons": [
+        "A second reading did not find this in the passage it cites. Read the passage before relying on it."
+      ],
+      "checker_said": "Excerpt reports a nonoperating expense of $6.5B, not income."
+    },
+    {
+      "case_id": "msft-openai-net-income-fy2026",
+      "claim": 4,
+      "status": "unsupported",
+      "by": "verifier",
+      "text": "After tax, the OpenAI investment contributed $1.567 billion to fiscal 2026 net income.",
+      "cites": [
+        7
+      ],
+      "reasons": [
+        "$1.567 billion: printed in excerpt 8, which the claim does not cite"
+      ],
+      "checker_said": ""
+    },
+    {
+      "case_id": "jpm-segment-revenue-fy2025",
+      "claim": 1,
+      "status": "check",
+      "by": "checker",
+      "text": "JPMorgan's Commercial & Investment Bank segment reported total net revenue of $78,454 million in fiscal 2025 on a managed basis.",
+      "cites": [
+        5,
+        21
+      ],
+      "reasons": [
+        "A second reading did not find this in the passage it cites. Read the passage before relying on it."
+      ],
+      "checker_said": "The excerpts state the total net revenue figure but do not mention that it was reported on a managed basis."
+    },
+    {
+      "case_id": "jpm-net-income-fy2025-text",
+      "claim": 3,
+      "status": "unsupported",
+      "by": "both",
+      "text": "JPMorgan Chase's return on tangible common equity was 20% in fiscal 2025.",
+      "cites": [
+        1
+      ],
+      "reasons": [
+        "20%: printed in excerpt 9, which the claim does not cite"
+      ],
+      "checker_said": "Excerpt 1 gives ROE, not return on tangible common equity, and the value is 17%/18%, not 20%."
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "claim": 2,
+      "status": "unsupported",
+      "by": "verifier",
+      "text": "STELARA sales in the United States declined by about 42.7% from fiscal 2024 to fiscal 2025.",
+      "cites": [
+        21
+      ],
+      "reasons": [
+        "42.7% is not in the passages this claim cites"
+      ],
+      "checker_said": ""
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "claim": 3,
+      "status": "unsupported",
+      "by": "both",
+      "text": "The decline in STELARA U.S. sales from fiscal 2024 to fiscal 2025 was approximately $2.8\u202fbillion.",
+      "cites": [
+        3,
+        21
+      ],
+      "reasons": [
+        "$2.8\u202fbillion is not in the passages this claim cites"
+      ],
+      "checker_said": "The 42.7% decline on $3.8\u202fbillion equals about $1.6\u202fbillion, not $2.8\u202fbillion."
+    },
+    {
+      "case_id": "jnj-q4-sales-fy2025",
+      "claim": 3,
+      "status": "check",
+      "by": "checker",
+      "text": "Johnson & Johnson's sales in the fourth quarter of fiscal 2025 were $24.6\u202fbillion.",
+      "cites": [
+        2,
+        5
+      ],
+      "reasons": [
+        "A second reading did not find this in the passage it cites. Read the passage before relying on it."
+      ],
+      "checker_said": "Excerpts do not state Q4 sales."
+    },
+    {
+      "case_id": "jnj-fiscal-year-definition",
+      "claim": 1,
+      "status": "unsupported",
+      "by": "checker",
+      "text": "Johnson & Johnson's fiscal year ends on the last day of December, as shown by the fiscal year ended December 31, 2023 in its 2023 Form 10\u2011K and the fiscal year ended December 29, 2024 in its 2024 Form 10\u2011K",
+      "cites": [
+        5,
+        8
+      ],
+      "reasons": [
+        "A second reading did not find this in the passage it cites. Read the passage before relying on it."
+      ],
+      "checker_said": "The 2024 10\u2011K shows the fiscal year ended December 29, 2024, not the last day of December."
+    },
+    {
+      "case_id": "cvx-opec-followup-fy2025",
+      "claim": 2,
+      "status": "unsupported",
+      "by": "both",
+      "text": "That corresponds to approximately 0.78 million barrels per day of net oil-equivalent production from OPEC+ countries in 2025.",
+      "cites": [
+        1
+      ],
+      "reasons": [
+        "0.78 million is not in the passages this claim cites"
+      ],
+      "checker_said": "The excerpt does not provide the calculated 0.78 million barrels per day figure."
+    }
+  ],
+  "answers": "d99cd6fb0cf1"
+}
