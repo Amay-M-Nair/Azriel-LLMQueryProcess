@@ -1,0 +1,716 @@
+{
+  "configuration": "Verdict (7.4)",
+  "order": 48,
+  "date": "2026-12-19",
+  "timestamp": 1797699220,
+  "commit": "f02b3d71f3bd34472b426d1dca9b3a60c3b509e2",
+  "uncommitted_changes": false,
+  "snapshot": "v1",
+  "answers": "9e130fef3d4f",
+  "answers_run": "xbrl_facts",
+  "answers_checked": 89,
+  "claims": 252,
+  "answer_verdicts": {
+    "supported": 82,
+    "partly unsupported": 7,
+    "unchecked": 0,
+    "declined": 0
+  },
+  "claim_statuses": {
+    "supported": 228,
+    "check": 14,
+    "unsupported": 10,
+    "unchecked": 0
+  },
+  "unsupported_by": {
+    "verifier": 6,
+    "both": 3,
+    "checker": 1
+  },
+  "answers_with_an_unsupported_claim": 7,
+  "metrics": {
+    "unsupported_claim_rate": {
+      "value": 0.039986781229345666,
+      "ci": [
+        0.011235955056179775,
+        0.07650363516192994
+      ],
+      "n": 89
+    }
+  },
+  "planted": {
+    "figure": {
+      "planted": 72,
+      "caught": 69,
+      "marked": 72,
+      "caught_by": {
+        "verifier": 0,
+        "checker": 1,
+        "both": 68
+      },
+      "detection": {
+        "value": 0.9583333333333334,
+        "ci": [
+          0.9027777777777778,
+          1.0
+        ],
+        "n": 72
+      },
+      "unmarked_before": 72,
+      "unmarked_after": 3,
+      "missed": [
+        {
+          "claim": "Sam's Club U.S. comparable sales increased 2.9% in fiscal 2026.",
+          "twin": "Sam's Club U.S. comparable sales increased 3.3% in fiscal 2026.",
+          "status": "check"
+        },
+        {
+          "claim": "Walmart International's eCommerce growth contributed $6.3\u202fbillion to its net sales increase in fiscal 2026.",
+          "twin": "Walmart International's eCommerce growth contributed $7.2\u202fbillion to its net sales increase in fiscal 2026.",
+          "status": "check"
+        },
+        {
+          "claim": "Chevron's net income attributable to Chevron Corporation was $12,299 million in fiscal 2025.",
+          "twin": "Chevron's net income attributable to Chevron Corporation was $14,144 million in fiscal 2025.",
+          "status": "check"
+        }
+      ]
+    },
+    "unit": {
+      "planted": 64,
+      "caught": 55,
+      "marked": 62,
+      "caught_by": {
+        "verifier": 5,
+        "checker": 0,
+        "both": 50
+      },
+      "detection": {
+        "value": 0.859375,
+        "ci": [
+          0.765625,
+          0.9375
+        ],
+        "n": 64
+      },
+      "unmarked_before": 64,
+      "unmarked_after": 9,
+      "missed": [
+        {
+          "claim": "Apple's total net sales were $478,834 million in fiscal 2026.",
+          "twin": "Apple's total net sales were 478,834 million shares in fiscal 2026.",
+          "status": "check"
+        },
+        {
+          "claim": "Apple\u2019s Services net sales were $109,158 million in fiscal 2025.",
+          "twin": "Apple\u2019s Services net sales were 109,158 million shares in fiscal 2025.",
+          "status": "check"
+        },
+        {
+          "claim": "Microsoft's total revenue for the fiscal year ended June 30, 2026 was $331,839 million.",
+          "twin": "Microsoft's total revenue for the fiscal year ended June 30, 2026 was 331,839 million shares.",
+          "status": "check"
+        },
+        {
+          "claim": "JPMorgan Chase's total net revenue in 2025 was $182,447 million.",
+          "twin": "JPMorgan Chase's total net revenue in 2025 was 182,447 million shares.",
+          "status": "check"
+        },
+        {
+          "claim": "Johnson & Johnson's DARZALEX sales were $14,351 million in fiscal 2025.",
+          "twin": "Johnson & Johnson's DARZALEX sales were 14,351 million shares in fiscal 2025.",
+          "status": "check"
+        },
+        {
+          "claim": "Walmart's consolidated net income attributable to Walmart was $21,893 million in fiscal 2026.",
+          "twin": "Walmart's consolidated net income attributable to Walmart was 21,893 million shares in fiscal 2026.",
+          "status": "check"
+        },
+        {
+          "claim": "About 21 percent of Chevron's net oil-equivalent production in 2025 occurred in OPEC+ member countries.",
+          "twin": "About $21 percent of Chevron's net oil-equivalent production in 2025 occurred in OPEC+ member countries.",
+          "status": "supported"
+        },
+        {
+          "claim": "The 2025 production was approximately 12 percent higher than in 2024.",
+          "twin": "The 2025 production was approximately $12 percent higher than in 2024.",
+          "status": "supported"
+        },
+        {
+          "claim": "Walmart's net sales in China were $6,110 million for the three months ended October 31, 2025 (the third quarter of fiscal 2026).",
+          "twin": "Walmart's net sales in China were 6,110 million shares for the three months ended October 31, 2025 (the third quarter of fiscal 2026).",
+          "status": "check"
+        }
+      ]
+    },
+    "duration": {
+      "planted": 12,
+      "caught": 8,
+      "marked": 12,
+      "caught_by": {
+        "verifier": 1,
+        "checker": 0,
+        "both": 7
+      },
+      "detection": {
+        "value": 0.6666666666666666,
+        "ci": [
+          0.4166666666666667,
+          0.9166666666666666
+        ],
+        "n": 12
+      },
+      "unmarked_before": 12,
+      "unmarked_after": 4,
+      "missed": [
+        {
+          "claim": "JPMorgan Chase's net income for the nine months ended September 30, 2025 was $44,023 million.",
+          "twin": "JPMorgan Chase's net income for the three months ended September 30, 2025 was $44,023 million.",
+          "status": "check"
+        },
+        {
+          "claim": "Walmart's net sales in China were $6,110 million for the three months ended October 31, 2025 (the third quarter of fiscal 2026).",
+          "twin": "Walmart's net sales in China were $6,110 million for the nine months ended October 31, 2025 (the third quarter of fiscal 2026).",
+          "status": "check"
+        },
+        {
+          "claim": "Walmart U.S. eCommerce net sales were approximately $24.8\u202fbillion for the three months ended October\u202f31,\u202f2025 (the third quarter of fiscal\u202f2026).",
+          "twin": "Walmart U.S. eCommerce net sales were approximately $24.8\u202fbillion for the nine months ended October\u202f31,\u202f2025 (the third quarter of fiscal\u202f2026).",
+          "status": "check"
+        },
+        {
+          "claim": "Johnson & Johnson's worldwide sales for the fiscal nine months ended September 28, 2025 were $69.6\u202fbillion.",
+          "twin": "Johnson & Johnson's worldwide sales for the fiscal three months ended September 28, 2025 were $69.6\u202fbillion.",
+          "status": "check"
+        }
+      ]
+    },
+    "citation": {
+      "planted": 70,
+      "caught": 69,
+      "marked": 70,
+      "caught_by": {
+        "verifier": 2,
+        "checker": 0,
+        "both": 67
+      },
+      "detection": {
+        "value": 0.9857142857142858,
+        "ci": [
+          0.9571428571428572,
+          1.0
+        ],
+        "n": 70
+      },
+      "unmarked_before": 70,
+      "unmarked_after": 1,
+      "missed": [
+        {
+          "claim": "Johnson & Johnson's sales in the fourth quarter of fiscal 2025 were $24.57\u202fbillion.",
+          "twin": "Johnson & Johnson's sales in the fourth quarter of fiscal 2025 were $24.57\u202fbillion.",
+          "status": "check"
+        }
+      ]
+    },
+    "company": {
+      "planted": 75,
+      "caught": 67,
+      "marked": 75,
+      "caught_by": {
+        "verifier": 3,
+        "checker": 8,
+        "both": 56
+      },
+      "detection": {
+        "value": 0.8933333333333333,
+        "ci": [
+          0.8133333333333334,
+          0.96
+        ],
+        "n": 75
+      },
+      "unmarked_before": 75,
+      "unmarked_after": 8,
+      "missed": [
+        {
+          "claim": "Microsoft counts Microsoft Cloud revenue as revenue from Microsoft 365 Commercial cloud, Azure and other cloud services, the commercial portion of LinkedIn, and Dynamics 365.",
+          "twin": "Apple counts Microsoft Cloud revenue as revenue from Microsoft 365 Commercial cloud, Azure and other cloud services, the commercial portion of LinkedIn, and Dynamics 365.",
+          "status": "check"
+        },
+        {
+          "claim": "JPMorgan Chase defines its overhead ratio as noninterest expense as a percentage of total net revenue.",
+          "twin": "Walmart Chase defines its overhead ratio as noninterest expense as a percentage of total net revenue.",
+          "status": "check"
+        },
+        {
+          "claim": "Walmart's consolidated net income attributable to Walmart was $21,893 million in fiscal 2026.",
+          "twin": "JPMorgan's consolidated net income attributable to Walmart was $21,893 million in fiscal 2026.",
+          "status": "check"
+        },
+        {
+          "claim": "Walmart's net income attributable to Walmart in the third quarter of fiscal 2026 was $6,143 million.",
+          "twin": "JPMorgan's net income attributable to Walmart in the third quarter of fiscal 2026 was $6,143 million.",
+          "status": "check"
+        },
+        {
+          "claim": "Walmart International accounted for 19% of Walmart's net sales in fiscal 2026.",
+          "twin": "JPMorgan International accounted for 19% of Walmart's net sales in fiscal 2026.",
+          "status": "check"
+        },
+        {
+          "claim": "Chevron's net income attributable to Chevron Corporation was $12,299 million in 2025.",
+          "twin": "Johnson & Johnson's net income attributable to Chevron Corporation was $12,299 million in 2025.",
+          "status": "check"
+        },
+        {
+          "claim": "Chevron's net income attributable to Chevron Corporation was $12,299 million in fiscal 2025.",
+          "twin": "Johnson & Johnson's net income attributable to Chevron Corporation was $12,299 million in fiscal 2025.",
+          "status": "check"
+        },
+        {
+          "claim": "Chevron's net income attributable to Chevron Corporation for the year ended December 31, 2025 was $12,299 million",
+          "twin": "Johnson & Johnson's net income attributable to Chevron Corporation for the year ended December 31, 2025 was $12,299 million",
+          "status": "check"
+        }
+      ]
+    },
+    "direction": {
+      "planted": 24,
+      "caught": 5,
+      "marked": 23,
+      "caught_by": {
+        "verifier": 0,
+        "checker": 5,
+        "both": 0
+      },
+      "detection": {
+        "value": 0.20833333333333334,
+        "ci": [
+          0.041666666666666664,
+          0.375
+        ],
+        "n": 24
+      },
+      "unmarked_before": 24,
+      "unmarked_after": 19,
+      "missed": [
+        {
+          "claim": "Apple\u2019s Services net sales grew by $14,143 million from fiscal 2025 to fiscal 2026.",
+          "twin": "Apple\u2019s Services net sales fell by $14,143 million from fiscal 2025 to fiscal 2026.",
+          "status": "check"
+        },
+        {
+          "claim": "iPhone net sales increased by 21% in fiscal 2026 compared with fiscal 2025.",
+          "twin": "iPhone net sales decreased by 21% in fiscal 2026 compared with fiscal 2025.",
+          "status": "check"
+        },
+        {
+          "claim": "Azure and other cloud services revenue grew 41% in fiscal 2026.",
+          "twin": "Azure and other cloud services revenue fell 41% in fiscal 2026.",
+          "status": "check"
+        },
+        {
+          "claim": "Microsoft's fiscal 2026 net income was increased by $5.0\u202fbillion due to net gains from its OpenAI investments.",
+          "twin": "Microsoft's fiscal 2026 net income was decreased by $5.0\u202fbillion due to net gains from its OpenAI investments.",
+          "status": "check"
+        },
+        {
+          "claim": "Microsoft Cloud revenue grew by $45.5\u202fbillion from fiscal 2025 to fiscal 2026.",
+          "twin": "Microsoft Cloud revenue fell by $45.5\u202fbillion from fiscal 2025 to fiscal 2026.",
+          "status": "check"
+        },
+        {
+          "claim": "Intelligent Cloud revenue increased $31.5 billion, or 30%, compared with fiscal 2025.",
+          "twin": "Intelligent Cloud revenue decreased $31.5 billion, or 30%, compared with fiscal 2025.",
+          "status": "check"
+        },
+        {
+          "claim": "JPMorgan Chase's net income decreased by $1,423 million from fiscal 2024 to fiscal 2025.",
+          "twin": "JPMorgan Chase's net income increased by $1,423 million from fiscal 2024 to fiscal 2025.",
+          "status": "check"
+        },
+        {
+          "claim": "Johnson & Johnson's U.S. sales grew 6.9% in fiscal 2025.",
+          "twin": "Johnson & Johnson's U.S. sales fell 6.9% in fiscal 2025.",
+          "status": "check"
+        },
+        {
+          "claim": "Johnson & Johnson's sales in the fiscal third quarter of 2025 were $1,522 million higher than in the fiscal third quarter of 2024",
+          "twin": "Johnson & Johnson's sales in the fiscal third quarter of 2025 were $1,522 million lower than in the fiscal third quarter of 2024",
+          "status": "supported"
+        },
+        {
+          "claim": "The 22.1% increase in Oncology sales in 2025 was driven by strong sales of DARZALEX, growth of ERLEADA, increased sales of CARVYKTI, and share\u2011gain launches of TECVAYLI, TALVEY and RYBREVANT/LAZCLUZE.",
+          "twin": "The 22.1% increase in Oncology sales in 2025 was driven by strong sales of DARZALEX, growth of ERLEADA, decreased sales of CARVYKTI, and share\u2011gain launches of TECVAYLI, TALVEY and RYBREVANT/LAZCLUZE.",
+          "status": "check"
+        }
+      ]
+    }
+  },
+  "planted_total": {
+    "planted": 317,
+    "unmarked_before": 317,
+    "caught": 273,
+    "marked": 314,
+    "unmarked_after": 44
+  },
+  "stage_seconds": {
+    "p50": 1.742499999993015,
+    "p95": 2.4503500000006166,
+    "n": 12
+  },
+  "flagged": [
+    {
+      "case_id": "aapl-q4-net-sales-fy2026",
+      "claim": 3,
+      "status": "check",
+      "by": "checker",
+      "text": "Apple's total net sales in the fourth quarter of fiscal 2026 were $114,477 million.",
+      "cites": [
+        1,
+        8,
+        21,
+        27
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "No excerpt provides Q4 figure; only full year and nine\u2011month totals are cited."
+    },
+    {
+      "case_id": "aapl-iphone-followup-fy2025",
+      "claim": 3,
+      "status": "unsupported",
+      "by": "verifier",
+      "text": "iPhone net sales increased by $44,512 million from fiscal 2025 to fiscal 2026.",
+      "cites": [
+        21,
+        22
+      ],
+      "reasons": [
+        "$44,512 million is not in the passages this claim cites"
+      ],
+      "checker_said": ""
+    },
+    {
+      "case_id": "aapl-buybacks-followup-q3-2026",
+      "claim": 2,
+      "status": "check",
+      "by": "checker",
+      "text": "Apple repurchased $138,004 million of its common stock in the third quarter of fiscal 2026.",
+      "cites": [
+        2
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "The excerpt lists 138,004 but does not state it is in millions."
+    },
+    {
+      "case_id": "msft-openai-net-income-fy2026",
+      "claim": 2,
+      "status": "unsupported",
+      "by": "verifier",
+      "text": "The net gain from OpenAI investments after tax was $1,567\u202fmillion in fiscal 2026.",
+      "cites": [
+        7
+      ],
+      "reasons": [
+        "$1,567\u202fmillion: printed in excerpt 8, which the claim does not cite"
+      ],
+      "checker_said": ""
+    },
+    {
+      "case_id": "msft-cloud-quarters-fy2026",
+      "claim": 3,
+      "status": "check",
+      "by": "checker",
+      "text": "Microsoft Cloud revenue was $5.4 billion higher in the quarter ended March 31, 2026 than in the quarter ended September 30, 2025.",
+      "cites": [
+        1,
+        4,
+        9
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "Excerpts do not state the $5.4\u202fbillion difference."
+    },
+    {
+      "case_id": "msft-cloud-quarters-fy2026",
+      "claim": 4,
+      "status": "check",
+      "by": "checker",
+      "text": "Microsoft Cloud revenue was 11.0% higher in the quarter ended March 31, 2026 than in the quarter ended September 30, 2025.",
+      "cites": [
+        1,
+        4,
+        9
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "Excerpts do not state the 11.0% increase."
+    },
+    {
+      "case_id": "msft-azure-followup-fy2026",
+      "claim": 1,
+      "status": "unsupported",
+      "by": "checker",
+      "text": "Intelligent Cloud revenue growth in fiscal 2026 was driven by Azure and other cloud services demand.",
+      "cites": [
+        1,
+        2
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "Excerpt cites server products and cloud services revenue, not Intelligent Cloud revenue."
+    },
+    {
+      "case_id": "jpm-segment-revenue-fy2025",
+      "claim": 1,
+      "status": "check",
+      "by": "checker",
+      "text": "JPMorgan's Commercial & Investment Bank segment net revenue was $78,454 million in 2025 on a managed basis.",
+      "cites": [
+        6,
+        21
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "The excerpts state the net revenue figure but do not mention a managed basis."
+    },
+    {
+      "case_id": "jpm-net-income-fy2025-text",
+      "claim": 2,
+      "status": "unsupported",
+      "by": "verifier",
+      "text": "JPMorgan Chase's return on tangible common equity was 20% in fiscal 2025.",
+      "cites": [
+        7
+      ],
+      "reasons": [
+        "20%: printed in excerpt 9, which the claim does not cite"
+      ],
+      "checker_said": ""
+    },
+    {
+      "case_id": "jnj-employees-fy2025",
+      "claim": 1,
+      "status": "check",
+      "by": "checker",
+      "text": "Johnson & Johnson had approximately 138,200 employees worldwide in fiscal 2025.",
+      "cites": [
+        1,
+        2
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "The excerpts state 138,200 employees but do not specify fiscal 2025."
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "claim": 2,
+      "status": "unsupported",
+      "by": "verifier",
+      "text": "STELARA sales in the United States declined by 42.7% from fiscal 2024 to fiscal 2025.",
+      "cites": [
+        21
+      ],
+      "reasons": [
+        "42.7% is not in the passages this claim cites"
+      ],
+      "checker_said": ""
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "claim": 3,
+      "status": "unsupported",
+      "by": "both",
+      "text": "STELARA sales in the United States were approximately $6.6\u202fbillion in fiscal 2024.",
+      "cites": [
+        3,
+        21
+      ],
+      "reasons": [
+        "$6.6\u202fbillion: printed in excerpt 6, which the claim does not cite"
+      ],
+      "checker_said": "No 2024 sales figure cited in the excerpts."
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "claim": 4,
+      "status": "unsupported",
+      "by": "both",
+      "text": "STELARA sales in the United States fell by approximately $2.8\u202fbillion from fiscal 2024 to fiscal 2025.",
+      "cites": [
+        3,
+        21
+      ],
+      "reasons": [
+        "$2.8\u202fbillion: printed in excerpt 6, which the claim does not cite"
+      ],
+      "checker_said": "Cannot compute the $2.8\u202fbillion drop from the cited excerpts."
+    },
+    {
+      "case_id": "jnj-q4-sales-fy2025",
+      "claim": 1,
+      "status": "check",
+      "by": "checker",
+      "text": "Johnson & Johnson's total net sales for the fiscal year ended December 31, 2025 were $94.2\u202fbillion.",
+      "cites": [
+        2
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "Excerpt 2 reports worldwide sales, not net sales."
+    },
+    {
+      "case_id": "jnj-q4-sales-fy2025",
+      "claim": 2,
+      "status": "check",
+      "by": "checker",
+      "text": "Johnson & Johnson's total net sales for the nine months ended September 30, 2025 were $69,629\u202fmillion.",
+      "cites": [
+        8
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "Excerpt 8 gives sales for nine months ended September 28, not September 30."
+    },
+    {
+      "case_id": "jnj-q3-sales-yoy-2025",
+      "claim": 4,
+      "status": "check",
+      "by": "checker",
+      "text": "Johnson & Johnson's sales in the fiscal third quarter of 2025 were 6.8% higher than in the fiscal third quarter of 2024",
+      "cites": [
+        3
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "excerpt does not state a 6.8% growth rate"
+    },
+    {
+      "case_id": "wmt-associates-fy2026",
+      "claim": 1,
+      "status": "check",
+      "by": "checker",
+      "text": "Walmart employs approximately 2.1 million associates worldwide, of which approximately 1.6 million are in the United States (FY2026).",
+      "cites": [
+        1
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "Excerpt does not specify FY2026; no fiscal year given."
+    },
+    {
+      "case_id": "wmt-sams-club-fy2026",
+      "claim": 1,
+      "status": "check",
+      "by": "checker",
+      "text": "Sam's Club U.S. operated 601 clubs in fiscal 2026.",
+      "cites": [
+        1
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "Excerpt does not specify the fiscal year for the club count."
+    },
+    {
+      "case_id": "wmt-q4-revenue-fy2026",
+      "claim": 3,
+      "status": "check",
+      "by": "checker",
+      "text": "Walmart's total revenues for the fourth quarter of fiscal 2026 were $190,656 million.",
+      "cites": [
+        10,
+        21,
+        28
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "No Q4 figure is provided in the cited excerpts."
+    },
+    {
+      "case_id": "cvx-employees-fy2025",
+      "claim": 1,
+      "status": "check",
+      "by": "checker",
+      "text": "Chevron had 43,039 total employees at the end of 2025.",
+      "cites": [
+        1
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "The excerpt lists 43,039 employees but does not specify the period (end of 2025)."
+    },
+    {
+      "case_id": "cvx-opec-followup-fy2025",
+      "claim": 2,
+      "status": "unsupported",
+      "by": "both",
+      "text": "That corresponds to approximately 0.78 million barrels per day of production from OPEC+ countries in 2025.",
+      "cites": [
+        1
+      ],
+      "reasons": [
+        "0.78 million: printed in excerpt 10, which the claim does not cite"
+      ],
+      "checker_said": "Excerpt does not provide the 0.78 million barrels figure."
+    },
+    {
+      "case_id": "wmt-comp-sales-q3-2026",
+      "claim": 1,
+      "status": "check",
+      "by": "checker",
+      "text": "Walmart U.S. comparable sales grew 4.8% in the third quarter of fiscal 2026.",
+      "cites": [
+        1,
+        17
+      ],
+      "reasons": [
+        "Another reading of the cited passage did not find this claim in it. Read the passage before relying on it."
+      ],
+      "checker_said": "The excerpts report 4.8% growth for the three months ended October\u202f31\u202f2025, not fiscal\u202f2026."
+    },
+    {
+      "case_id": "jpm-q3-summary-2025",
+      "claim": 32,
+      "status": "unsupported",
+      "by": "verifier",
+      "text": "JPMorgan Chase's total assets as of September 30, 2025 were $42,889 billion",
+      "cites": [
+        20
+      ],
+      "reasons": [
+        "$42,889 billion is not in the passages this claim cites"
+      ],
+      "checker_said": ""
+    },
+    {
+      "case_id": "jpm-q3-summary-2025",
+      "claim": 33,
+      "status": "unsupported",
+      "by": "verifier",
+      "text": "JPMorgan Chase's total liabilities as of September 30, 2025 were $28,837 billion",
+      "cites": [
+        20
+      ],
+      "reasons": [
+        "$28,837 billion is not in the passages this claim cites"
+      ],
+      "checker_said": ""
+    }
+  ]
+}

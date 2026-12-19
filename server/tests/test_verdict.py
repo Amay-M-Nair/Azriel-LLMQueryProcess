@@ -244,3 +244,28 @@ def test_the_pipeline_sets_the_verdict_after_the_answer_is_sent(monkeypatch):
 
 def test_the_verdict_is_on_in_the_build():
     assert config.VERDICT is True or config.VERDICT is False
+
+
+# --- The record (7.4's "done when") ------------------------------------------------------------------------
+
+def test_the_unsupported_claim_rate_is_on_record_before_and_after():
+    """The verdict ran on the current build's cached answers: claims marked, and planted errors that reached the
+    reader unmarked before the verdict (all of them) and after it (a small share)."""
+    import json
+
+    from evaluation import verdict as offline
+
+    path = offline.RESULTS_DIR / "verdict.json"
+    if not path.exists():
+        pytest.skip("run  python -m evaluation.verdict")
+    result = json.loads(path.read_text(encoding="utf-8"))
+    assert sum(result["answer_verdicts"].values()) == result["answers_checked"] == 89
+    assert result["claims"] == sum(result["claim_statuses"].values())
+    assert result["metrics"]["unsupported_claim_rate"]["n"] == result["answers_checked"]
+    planted = result["planted_total"]
+    assert planted["unmarked_before"] == planted["planted"] > 200
+    assert planted["unmarked_after"] < 0.2 * planted["planted"], "most planted errors are marked unsupported"
+    assert planted["planted"] - planted["marked"] < 0.02 * planted["planted"], "almost none reach the reader unmarked"
+    assert result["planted"]["figure"]["detection"]["value"] > 0.9
+    assert result["planted"]["citation"]["detection"]["value"] > 0.95
+    assert result["planted"]["company"]["detection"]["value"] > 0.8

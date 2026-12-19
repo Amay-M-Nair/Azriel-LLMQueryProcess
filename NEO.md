@@ -628,6 +628,53 @@ Logged here, not in ROADMAP.md's table. Checked with `pip list --outdated`: groq
 
 **For the owner:** the facts are on in the build (`config.FACTS = True`). On the tie rule (R14) a tie keeps what we had, which is off; the case for keeping them on is Chevron's Q4, the verifier's exact columns (70% to 90% on the period) and 7.4's verdict citing facts, against +9% cost, a Neon lookup a question and a lower context-precision reading. Turning them off is one setting, and the facts table and the verifier's use stay.
 
+### 7.4 — The verdict (2026-12-19; built, measured on the current build's cached answers; on in the app)
+**Built** (`backend/verdict.py`, `db/tables.py`, `backend/query_processor.py`, `api/events.py`, `evaluation/verdict.py`, the web page; tests `tests/test_verdict.py` (18), two in `tests/test_api.py`, two more in `tests/test_numeric_check.py`).
+- **After the answer is sent** (so the reader does not wait for it), the 7.2 checker and the 7.3 verifier both read it and a `verdict` event follows the `answer` event: `{"verdict", "counts", "reason", "claims": [{"n", "status", "reasons", "by"}]}`. The checker's call runs while the cited passages' stored tables are read (one batched query, `db.tables.overlapping_many`), so the stage is about one call long. `process(..., connect=)` lends a database connection for that read, since the API's is closed before the answer streams; the evaluation uses the store's own. `config.VERDICT = True`; the verdict is a trace field, a stage (`verdict`) in `seconds`, and in each answer record.
+- **A claim gets one of three marks, and the answer one of four verdicts.** The verifier is authoritative on figures and the checker on claims with none:
+
+| Claim | Mark |
+|---|---|
+| The verifier finds a figure the cited passages do not hold | **unsupported** (reasons are the verifier's: "$1,567 million: printed in excerpt 8, which the claim does not cite") |
+| No figure, and the checker says unsupported | **unsupported** |
+| Every figure found, but the checker is not satisfied; or no figure and the checker says "partly" | **check** (a weak mark, never counted against the answer) |
+| Neither objects | supported |
+
+  The answer is **partly unsupported** if any claim is unsupported, **supported** if none is, **declined** if it declined, and **unchecked** when neither check could run: it is never called supported on the strength of a check that did not happen. A claim is marked, never removed or reworded. The checker's own reason is kept in the trace, not shown: it is sometimes invented (7.2).
+- **A decision made here, not by the owner:** the open question (hide a checker flag on a claim whose figures are all found, or show it weakly) is answered "show it as `check`", before the data below. The data supports it: 13 of the 14 `check` marks are false alarms. The page draws them as a faint dotted underline with a tooltip and the badge ignores them; hiding them is one line of CSS.
+- **The verifier gained a company check** (found by the plants below): a figure printed only in another company's filing is `wrong_company` ("printed only in AAPL's filing, and the claim names MSFT"). Excerpts carry their ticker. The 7.3 rows' natural results did not change (no new flags), and a planted company swap went from 0 of 5 to 89% unsupported.
+- **The page** (`web/src`): the badge says Supported / Partly unsupported / Declined / Not checked, with the counts in its tooltip; an unsupported claim is highlighted and a `check` claim underlined, each with its reasons on hover. **Not run: Node is not installed on this machine, so `npm test` and the typecheck have not run** (the earlier copy was in a session's temp folder). The page's tests are written (`api.test.ts`).
+
+**Measured on the current build's answers** (`python -m evaluation.verdict`, row 48, `results/verdict.json`; the P6 answers `9e130fef3d4f`, 89 answered questions, 252 claims; the verdict's own code, the checker on Bedrock, no answer regenerated):
+
+| | |
+|---|---|
+| Answers: supported / partly unsupported / unchecked | 82 / 7 / 0 |
+| Claims: supported / check / unsupported | 228 / 14 / 10 |
+| Unsupported-claim rate (per answer) | 4.0% [1.1%, 7.7%] |
+| Marked unsupported by the verifier / both / the checker alone | 6 / 3 / 1 |
+| The verdict stage, one answer at a time | p50 1.7 s, p95 2.5 s (n=12), after the answer has streamed |
+| Cost | one 20b call an answer: $0.00017 (7.2) |
+
+- **Every one of the 24 marked claims was read against its passages.**
+  - **Unsupported (10): 8 are real.** Microsoft's OpenAI gain and JPMorgan's ROTCE, each cited to the wrong excerpt; three STELARA figures (two cited to the wrong excerpt, and a 42.7% the model worked out); Chevron's 0.78 million barrels (wrong excerpt); and **JPMorgan's total assets and liabilities as "$42,889 billion" and "$28,837 billion", million written as billion**. One is correct arithmetic the model did itself and the calculator did not (iPhone +$44,512 million). One is a checker false alarm (the Azure claim, no figure).
+  - **Check (14): 1 is real and 13 are false alarms.** The real one is J&J's "nine months ended September 30, 2025" when its quarter ended September 28. The false alarms are calculator-derived Q4 figures and differences, a passage that does not repeat "fiscal 2026", a "managed basis". The verifier had cleared all 13.
+- **Before and after: planted errors.** In the first claim the verdict calls supported, one thing is made wrong and the answer is checked again. **Before the verdict, all 317 reach the reader unmarked. After it, 3 do, and 44 are marked only "check" rather than unsupported.**
+
+| Planted | Marked unsupported | Marked at all | By |
+|---|---|---|---|
+| Figure changed (×1.15) | 69 of 72 (96%) | 72 | verifier and checker together on 68 |
+| Citation moved to an excerpt without the figure | 69 of 70 (99%) | 70 | |
+| Company swapped | 67 of 75 (89%) | 75 | verifier 3, checker 8, both 56 |
+| Unit ($ to shares, % to $) | 55 of 64 (86%) | 62 | |
+| Period (three months for nine) | 8 of 12 (67%) | 12 | |
+| **Direction (increased for decreased)** | **5 of 24 (21%)** | 23 | the checker alone |
+
+- **Direction is the verdict's blind spot as an "unsupported" mark:** the verifier ignores signs (`utils.numbers`), and the checker's flag on a claim whose figures are found is only `check`. The checker does catch it (23 of 24), so the reader sees a mark, but not the strong one. A sign check against a table's parenthesised changes would close it; not built.
+- **The period misses (4 of 12)** are the 7.3 gap: another cell with the same figure and no known column.
+- **No full run, on purpose.** The verdict changes no answer (it marks claims), so a run would regenerate the same answers to measure the same checks; its only new information is end-to-end time, which the stage timing above gives. The next full run carries a verdict in every record and shows the stage in `seconds`.
+- **For the owner:** (1) the `check` marks (13 of 14 false) can be hidden on the page or kept faint; (2) whether the verdict should also mark a direction change as unsupported, which needs a sign check; (3) the facts decision from P6 is still open (they are on).
+
 ### 5.5 — The failure taxonomy (2026-12-15; done, Phase 5 complete)
 **Built:** `python -m evaluation.failures [--run refusal_path]` (`evaluation/failures.py`). It reads a full run's results and cached answer records, calls no model, and writes `results/failure_taxonomy.json`. The hand check is `evaluation/failure_review.json`, merged in by the tool. Tests: `tests/test_failures.py` (5.5).
 - **A failure:**
