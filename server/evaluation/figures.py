@@ -25,42 +25,18 @@ from __future__ import annotations
 import re
 
 from evaluation import golden
+from utils import numbers
 
 MULTI_HOP_TYPE = "cross_period"
 
-_FORM = re.compile(r"-[KQ]\b")
 _CITATION = re.compile(r"\[\d+(?:\s*,\s*\d+)*\]")
-_SCALES = (1.0, 1e-3, 1e3, 1e-6, 1e6)
 
-Figure = tuple[float, int]          # (value, decimal places as written)
-
-
-def figures_in(text: str) -> list[Figure]:
-    """The figures `text` states: numbers that are not a year, a day of the month or a form name."""
-    out = []
-    for value, places, written, at in golden._numbers(text):
-        if not places and (golden._YEAR.fullmatch(written) or golden._DAY.search(text[:at])):
-            continue
-        if _FORM.match(text, at + len(written)):
-            continue
-        out.append((value, places))
-    return out
-
-
-def _same(a: Figure, b: Figure) -> bool:
-    """`a` and `b` are one figure, rounded or written in another unit.
-
-    The tolerance is the coarser of the two roundings, in the units compared.
-    A one-digit whole number is never rescaled: "5%" is not "$5,123 million".
-    """
-    (va, pa), (vb, pb) = (abs(a[0]), a[1]), (abs(b[0]), b[1])
-    for scale in _SCALES:
-        if scale != 1.0 and ((vb < 10 and not pb) or (va < 10 and not pa)):
-            continue
-        tolerance = max(0.5 * 10 ** -pa, 0.5 * 10 ** -pb * scale) + 1e-9
-        if abs(va - vb * scale) <= tolerance:
-            return True
-    return False
+# The matcher is shared (NEO R9): `utils.numbers`. The names stay for the callers and tests that use them.
+Figure = numbers.Figure
+figures_in = numbers.figures_in
+_same = numbers.same
+_FORM = numbers.FORM
+_SCALES = numbers.SCALES
 
 
 def answer_text(record: dict) -> str:

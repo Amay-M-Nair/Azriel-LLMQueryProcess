@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from evaluation import snapshot as snap
 from ingestion.filings import load_filing_text, source_name
-from utils import config
+from utils import config, numbers
 
 GOLDEN = config.PROJECT_ROOT / "evaluation" / "golden.jsonl"
 CANDIDATES = config.PROJECT_ROOT / "evaluation" / "golden_candidates.jsonl"
@@ -167,17 +167,10 @@ def problems(cases: list[GoldenCase], text_of=filing_text, pinned: dict | None =
 # need a person to check, but figures can be checked mechanically: every
 # number in the answer must appear in a cited quote or in the calculation,
 # allowing for rounding and for millions written as billions (482,975 -> 483.0).
-_NUMBER = re.compile(r"(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?!\d)")
-_YEAR = re.compile(r"(19|20)\d\d")
-_DAY = re.compile(r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+$")
+_NUMBER, _YEAR, _DAY = numbers.NUMBER, numbers.YEAR, numbers.DAY      # the shared matcher (NEO R9)
 _NUMBER_WORDS = {w: float(i) for i, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve".split())}
-
-
-def _numbers(text: str) -> list[tuple[float, int, str, int]]:
-    """(value, decimal places, as written, position) for each number in `text`."""
-    return [(float(m.group(1).replace(",", "") + (f".{m.group(2)}" if m.group(2) else "")),
-             len(m.group(2) or ""), m.group(0), m.start()) for m in _NUMBER.finditer(text)]
+_numbers = numbers.numbers_in
 
 
 def uncited_figures(case: GoldenCase) -> list[str]:
