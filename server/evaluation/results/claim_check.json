@@ -2,8 +2,8 @@
   "configuration": "Claim check (7.2)",
   "order": 43,
   "date": "2026-12-19",
-  "timestamp": 1797679307,
-  "commit": "fcd682c4ccc16109832a7f092ac9549c6c82f81b",
+  "timestamp": 1797679965,
+  "commit": "083272852a23cd078e14bf1fb30eea459cb2ea4f",
   "uncommitted_changes": false,
   "snapshot": "v1",
   "answers": "068d7d69562a",
@@ -13,35 +13,35 @@
     "model": "openai/gpt-oss-20b",
     "effort": "low",
     "host": "bedrock",
-    "settings": "47daf9310fe4",
-    "prompt": "You check the claims of an answer about SEC filings (10-K annual and 10-Q\nquarterly reports) against the numbered excerpts each claim cites.\n\nFor each claim, decide whether the excerpts it cites support it. Use only those\nexcerpts. A fact that is true but is not in them is not supported, and a claim is\njudged on the excerpts it cites, never on the others.\n\nVerdicts:\n- supported: every fact and figure in the claim is stated by the cited excerpts,\n  or follows from figures they state by simple arithmetic (a sum, a difference,\n  a growth rate, a quarter taken as the year less nine months). A figure may be\n  rounded, or written in another unit (391,035 million is $391.0 billion).\n- partly: part of the claim is stated and part is not, or it is stated for a\n  slightly different item, period or company.\n- unsupported: the excerpts do not state it, or they say something different.\n\nCheck each of these, because claims go wrong on them:\n- the figure, to the digit, and whether it rose or fell\n- the company, the fiscal year and the period (full year, a quarter, or the\n  nine months to date): a 10-Q table lists three-month and nine-month columns\n  side by side, and a figure from the wrong column is wrong\n- what the figure measures: net sales are not total revenues, U.S. sales are not\n  worldwide sales, one segment is not the company\n- the unit: a number of shares is not dollars, and a percentage is not an amount\n\nGive one check for every claim, in order, numbered as the claims are. The reason\nis one short sentence saying what is missing or wrong; leave it empty when the\nclaim is supported."
+    "settings": "b8b7b578c775",
+    "prompt": "You check the claims of an answer about SEC filings (10-K annual and 10-Q\nquarterly reports) against the numbered excerpts each claim cites.\n\nFor each claim, decide whether the excerpts it cites support it. Use only those\nexcerpts. A fact that is true but is not in them is not supported, and a claim is\njudged on the excerpts it cites, never on the others.\n\nVerdicts:\n- supported: every fact and figure in the claim is stated by the cited excerpts,\n  or follows from figures they state by simple arithmetic (a sum, a difference,\n  a growth rate, a quarter taken as the year less nine months). A figure may be\n  rounded, or written in another unit (391,035 million is $391.0 billion).\n- partly: part of the claim is stated and part is not, or it is stated for a\n  slightly different item, period or company.\n- unsupported: the excerpts do not state it, or they say something different.\n\nCheck each of these, because claims go wrong on them:\n- the figure, to the digit, and whether it rose or fell\n- the company, the fiscal year and the period (full year, a quarter, or the\n  nine months to date): a 10-Q table lists three-month and nine-month columns\n  side by side, and a figure from the wrong column is wrong\n- what the figure measures: net sales are not total revenues, U.S. sales are not\n  worldwide sales, one segment is not the company\n- the unit: a number of shares is not dollars, and a percentage is not an amount\n\nSome claims state a result a calculator worked out from figures printed in the\nexcerpts (a quarter as the year less nine months, a change, a growth rate). Its\nlines follow the claims. Such a claim is supported when it states the result the\ncalculator gives and the excerpts it cites hold the figures the line was worked\nfrom. The calculator is not a source: a figure it was given that the cited\nexcerpts do not hold is not supported.\n\nGive one check for every claim, in order, numbered as the claims are. The reason\nis one short sentence saying what is missing or wrong; leave it empty when the\nclaim is supported."
   },
   "answers_checked": 89,
   "unchecked": [],
   "claims": 245,
   "verdicts": {
     "supported": 224,
-    "partly": 1,
-    "unsupported": 20
+    "partly": 2,
+    "unsupported": 19
   },
   "answers_with_a_flag": 12,
   "metrics": {
     "unsupported_claim_rate": {
       "value": 0.06884576098059243,
       "ci": [
-        0.029213483146067417,
-        0.11678583588695948
+        0.02939606741573037,
+        0.11578268641470887
       ],
       "n": 89
     }
   },
   "cost": {
-    "per_answer": 0.0001574449438202247,
+    "per_answer": 0.00016609011235955057,
     "unpriced_calls": 0,
-    "p50_seconds": 1.84,
-    "p95_seconds": 3.492,
-    "calls_in_total": 239,
-    "tokens_per_answer": 1640.876404494382
+    "p50_seconds": 1.94,
+    "p95_seconds": 3.3899999999999997,
+    "calls_in_total": 237,
+    "tokens_per_answer": 1750.2022471910113
   },
   "flagged": [
     {
@@ -57,8 +57,20 @@
         20
       ],
       "verdict": "unsupported",
-      "reason": "No quarter figure provided in cited excerpts.",
+      "reason": "No excerpt cites Q4 net sales figure",
       "nli": 0.005
+    },
+    {
+      "case_id": "aapl-iphone-followup-fy2025",
+      "claim": 4,
+      "text": "Apple's iPhone net sales increased by 21.2% in fiscal 2026 compared with fiscal 2025.",
+      "cites": [
+        1,
+        4
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt shows 21% change, not 21.2%.",
+      "nli": 0.943
     },
     {
       "case_id": "aapl-sales-drivers-fy2026",
@@ -68,21 +80,8 @@
         3
       ],
       "verdict": "unsupported",
-      "reason": "excerpt does not mention advertising or cloud services",
+      "reason": "Excerpt does not mention advertising and cloud services as the primary drivers.",
       "nli": 0.003
-    },
-    {
-      "case_id": "msft-q4-revenue-fy2026",
-      "claim": 3,
-      "text": "Microsoft's revenue for the fourth quarter of fiscal 2026 (the quarter ended June 30, 2026) was $90,007 million",
-      "cites": [
-        2,
-        3,
-        11
-      ],
-      "verdict": "unsupported",
-      "reason": "No quarter revenue figure is provided in the cited excerpts.",
-      "nli": 0.012
     },
     {
       "case_id": "msft-azure-followup-fy2026",
@@ -92,8 +91,8 @@
         1,
         2
       ],
-      "verdict": "unsupported",
-      "reason": "Excerpt does not state that Intelligent Cloud revenue increase was driven by Azure and other cloud services.",
+      "verdict": "partly",
+      "reason": "The excerpt states Intelligent Cloud revenue increased but does not say it was driven by Azure and other cloud services; that driver is mentioned only for server products and cloud services.",
       "nli": 0.034
     },
     {
@@ -104,7 +103,7 @@
         5
       ],
       "verdict": "unsupported",
-      "reason": "Excerpt 5 does not provide Intelligent Cloud revenue figure.",
+      "reason": "Excerpt 5 has no Intelligent Cloud data.",
       "nli": 0.0
     },
     {
@@ -115,7 +114,7 @@
         5
       ],
       "verdict": "unsupported",
-      "reason": "Excerpt 5 does not state a 30% growth for Intelligent Cloud.",
+      "reason": "Excerpt 5 lacks Intelligent Cloud revenue figure.",
       "nli": 0.0
     },
     {
@@ -126,7 +125,7 @@
         5
       ],
       "verdict": "unsupported",
-      "reason": "Excerpt 5 shows cost of revenue 25,017M, not 57,876M.",
+      "reason": "Excerpt 5 has no cost of revenue for Intelligent Cloud.",
       "nli": 0.0
     },
     {
@@ -137,7 +136,7 @@
         5
       ],
       "verdict": "unsupported",
-      "reason": "Excerpt 5 shows 12% growth, not 44%.",
+      "reason": "Excerpt 5 lacks cost of revenue growth for Intelligent Cloud.",
       "nli": 0.0
     },
     {
@@ -148,7 +147,7 @@
         5
       ],
       "verdict": "unsupported",
-      "reason": "Excerpt 5 shows operating expenses 31,100M, not 22,943M.",
+      "reason": "Excerpt 5 has no operating expenses for Intelligent Cloud.",
       "nli": 0.0
     },
     {
@@ -159,7 +158,7 @@
         5
       ],
       "verdict": "unsupported",
-      "reason": "Excerpt 5 shows 9% increase, not 7%.",
+      "reason": "Excerpt 5 lacks operating expenses growth for Intelligent Cloud.",
       "nli": 0.0
     },
     {
@@ -170,7 +169,7 @@
         5
       ],
       "verdict": "unsupported",
-      "reason": "Excerpt 5 does not provide operating income figure.",
+      "reason": "Excerpt 5 has no operating income for Intelligent Cloud.",
       "nli": 0.0
     },
     {
@@ -181,7 +180,7 @@
         5
       ],
       "verdict": "unsupported",
-      "reason": "Excerpt 5 does not state a 28% growth for Intelligent Cloud.",
+      "reason": "Excerpt 5 lacks operating income growth for Intelligent Cloud.",
       "nli": 0.0
     },
     {
@@ -193,47 +192,20 @@
         19
       ],
       "verdict": "unsupported",
-      "reason": "The excerpts do not mention a managed basis for the revenue figure.",
+      "reason": "The excerpts do not state that the figure is on a managed basis.",
       "nli": 0.007
     },
     {
-      "case_id": "jpm-q4-net-income-fy2025",
-      "claim": 3,
-      "text": "JPMorgan Chase's net income for the fourth quarter of 2025 was $13,025 million.",
+      "case_id": "jpm-net-income-change-fy2025",
+      "claim": 4,
+      "text": "JPMorgan Chase's net income declined by 2.4% from 2024 to 2025",
       "cites": [
         5,
-        6,
-        8,
-        10,
-        18
+        15
       ],
       "verdict": "unsupported",
-      "reason": "No fourth\u2011quarter figure is provided in the cited excerpts.",
-      "nli": 0.008
-    },
-    {
-      "case_id": "jnj-q4-sales-fy2025",
-      "claim": 3,
-      "text": "Johnson & Johnson's fourth quarter fiscal 2025 sales were $24.6\u202fbillion.",
-      "cites": [
-        2,
-        8
-      ],
-      "verdict": "unsupported",
-      "reason": "No Q4 figure provided in cited excerpts.",
+      "reason": "Excerpt shows a 2% change, not 2.4%.",
       "nli": 0.001
-    },
-    {
-      "case_id": "jnj-fiscal-year-definition",
-      "claim": 1,
-      "text": "Johnson & Johnson's fiscal year ends on the last day of December, such as December 31.",
-      "cites": [
-        4,
-        7
-      ],
-      "verdict": "partly",
-      "reason": "Excerpt 7 shows the fiscal year ended December 29, 2024, not December 31.",
-      "nli": 0.003
     },
     {
       "case_id": "wmt-q4-revenue-fy2026",
@@ -245,8 +217,21 @@
         16
       ],
       "verdict": "unsupported",
-      "reason": "No Q4 2026 revenue figure is provided in the cited excerpts.",
+      "reason": "uses 2025 nine\u2011month figure instead of 2026 nine\u2011month to compute Q4 2026 revenues",
       "nli": 0.009
+    },
+    {
+      "case_id": "cvx-production-fy2025",
+      "claim": 2,
+      "text": "The increase in worldwide net oil-equivalent production in 2025 was primarily due to the acquisition of Hess and higher production in the TCO project, the Permian Basin and the Gulf of America, partially offset by asset sales.",
+      "cites": [
+        2,
+        3,
+        7
+      ],
+      "verdict": "partly",
+      "reason": "Excerpt 7 omits TCO and asset sales, contradicting the claim's details.",
+      "nli": 0.998
     },
     {
       "case_id": "cvx-q4-net-income-fy2025",
@@ -261,41 +246,52 @@
         17
       ],
       "verdict": "unsupported",
-      "reason": "No Q4 net income figure is cited in the excerpts",
+      "reason": "No excerpt provides Q4 2025 net income; the cited sources do not state it.",
       "nli": 0.022
     },
     {
-      "case_id": "jpm-q3-summary-2025",
-      "claim": 9,
-      "text": "JPMorgan Chase's Tier 1 leverage ratio for the three months ended September 30, 2025 was 6.9%.",
+      "case_id": "wmt-comp-sales-q3-2026",
+      "claim": 1,
+      "text": "Walmart U.S. comparable sales grew 4.5% in the third quarter of fiscal 2026 (three months ended October 31, 2025).",
       "cites": [
-        15
+        1
       ],
       "verdict": "unsupported",
-      "reason": "Ratio is a balance\u2011sheet figure, not a period figure.",
-      "nli": 0.139
+      "reason": "The excerpt gives 4.5% for U.S. comparable sales including fuel, not for the Walmart U.S. segment.",
+      "nli": 0.002
     },
     {
       "case_id": "jpm-q3-summary-2025",
-      "claim": 10,
-      "text": "JPMorgan Chase's liquidity coverage ratio (LCR) for the three months ended September 30, 2025 was 110%.",
+      "claim": 3,
+      "text": "JPMorgan Chase's total net revenue for the three months ended September 30, 2025 was $46,427 million.",
       "cites": [
-        14
+        10
       ],
       "verdict": "unsupported",
-      "reason": "LCR is a balance\u2011sheet figure, not a period figure.",
-      "nli": 0.98
+      "reason": "Excerpt shows nine\u2011month figure, not three\u2011month.",
+      "nli": 0.996
     },
     {
       "case_id": "jpm-q3-summary-2025",
-      "claim": 11,
-      "text": "JPMorgan Chase's net interest income for the three months ended September 30, 2025 was $24,071 million.",
+      "claim": 13,
+      "text": "JPMorgan Chase's total noninterest expense for the three months ended September 30, 2025 was $24,281 million.",
       "cites": [
-        9
+        10
       ],
       "verdict": "unsupported",
-      "reason": "Net interest income is shown for nine months, not three months.",
-      "nli": 0.986
+      "reason": "Excerpt shows nine\u2011month figure, not three\u2011month.",
+      "nli": 0.994
+    },
+    {
+      "case_id": "jpm-q3-summary-2025",
+      "claim": 14,
+      "text": "JPMorgan Chase's pre-provision profit for the three months ended September 30, 2025 was $22,146 million.",
+      "cites": [
+        10
+      ],
+      "verdict": "unsupported",
+      "reason": "Excerpt shows nine\u2011month figure, not three\u2011month.",
+      "nli": 0.988
     }
   ],
   "known": {
@@ -315,8 +311,8 @@
         ""
       ],
       [
-        "unsupported",
-        "No quarter revenue figure is provided in the cited excerpts."
+        "supported",
+        ""
       ]
     ],
     "jpm-ceo-pay-fy2025": [
@@ -366,57 +362,53 @@
       ],
       [
         "unsupported",
-        "No Q4 net income figure is cited in the excerpts"
+        "No excerpt provides Q4 2025 net income; the cited sources do not state it."
       ]
     ]
   },
   "planted": {
     "figure": {
-      "planted": 75,
-      "flagged": 75,
+      "planted": 74,
+      "flagged": 74,
       "detection": {
         "value": 1.0,
         "ci": [
           1.0,
           1.0
         ],
-        "n": 75
+        "n": 74
       },
       "unflagged": [],
-      "other_claims_changed_verdict": 8,
+      "other_claims_changed_verdict": 13,
       "other_claims": 144,
       "nli_detection": {
-        "value": 0.92,
+        "value": 0.918918918918919,
         "ci": [
-          0.8533333333333334,
-          0.9733333333333334
+          0.8513513513513513,
+          0.972972972972973
         ],
-        "n": 75
+        "n": 74
       }
     },
     "period": {
-      "planted": 75,
+      "planted": 74,
       "flagged": 71,
       "detection": {
-        "value": 0.9466666666666667,
+        "value": 0.9594594594594594,
         "ci": [
-          0.8933333333333333,
-          0.9866666666666667
+          0.9054054054054054,
+          1.0
         ],
-        "n": 75
+        "n": 74
       },
       "unflagged": [
         {
-          "case_id": "aapl-net-income-fy2026",
-          "claim": "Apple's net income for fiscal 2025 was $132,175 million."
+          "case_id": "aapl-buybacks-followup-q3-2026",
+          "claim": "Apple repurchased 53.4 million shares in the third quarter of fiscal 2025 (the three months ended June 27, 2026)."
         },
         {
-          "case_id": "jpm-cet1-fy2025",
-          "claim": "JPMorgan's Standardized CET1 capital ratio was 14.6% at the end of 2024."
-        },
-        {
-          "case_id": "jpm-results-summary-fy2025",
-          "claim": "JPMorgan Chase's noninterest revenue was $87,004 million in 2024."
+          "case_id": "wmt-net-income-q3-2026",
+          "claim": "Walmart's net income attributable to Walmart for the three months ended October 31, 2024 (the third quarter of fiscal 2026) was $6,143 million."
         },
         {
           "case_id": "wmt-q3-summary-2026",
@@ -426,40 +418,40 @@
       "other_claims_changed_verdict": 8,
       "other_claims": 149,
       "nli_detection": {
-        "value": 0.56,
+        "value": 0.5540540540540541,
         "ci": [
-          0.4533333333333333,
-          0.6666666666666666
+          0.43243243243243246,
+          0.6621621621621622
         ],
-        "n": 75
+        "n": 74
       }
     }
   },
   "nli": {
     "threshold": 0.5,
     "claims": 245,
-    "both_supported": 129,
-    "only_checker_supported": 95,
-    "only_nli_supported": 2,
-    "neither": 19,
-    "agreement": 0.6040816326530613,
+    "both_supported": 126,
+    "only_checker_supported": 98,
+    "only_nli_supported": 5,
+    "neither": 16,
+    "agreement": 0.5795918367346938,
     "kappa": {
-      "value": 0.15986142044048512,
+      "value": 0.10789408562237064,
       "ci": [
-        0.08817280399402394,
-        0.243590329680931
+        0.0377403454025806,
+        0.18833779063233227
       ]
     },
     "one_citation": {
       "claims": 171,
-      "agreement": 0.5847953216374269,
-      "checker_supported": 0.9298245614035088,
+      "agreement": 0.5789473684210527,
+      "checker_supported": 0.9239766081871345,
       "nli_supported": 0.5380116959064327
     },
     "two_or_more": {
       "claims": 74,
-      "agreement": 0.6486486486486487,
-      "checker_supported": 0.8783783783783784,
+      "agreement": 0.581081081081081,
+      "checker_supported": 0.8918918918918919,
       "nli_supported": 0.527027027027027
     }
   }

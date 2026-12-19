@@ -197,6 +197,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m evaluation.claim_check", description=__doc__.split("\n\n")[0])
     parser.add_argument("--run", default="atomic_claims", help="the results file whose cached answers are checked")
     parser.add_argument("--host", choices=("groq", "bedrock"), default="bedrock", help="where gpt-oss-20b runs")
+    parser.add_argument("--effort", choices=("low", "medium", "high"), help="the check's reasoning effort (default: the stage's)")
+    parser.add_argument("--name", default=NAME, help="the Results row's label")
+    parser.add_argument("--order", type=int, default=ORDER, help="the row's position in the Results table")
     parser.add_argument("--no-nli", action="store_true", help="skip the NLI second opinion")
     parser.add_argument("--no-plants", action="store_true", help="skip the planted errors")
     parser.add_argument("--limit", type=int, help="check only the first N answers (a trial)")
@@ -206,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.host == "bedrock":
         config.CHEAP_HOST = "bedrock"
     config.GROQ_FALLBACK_MODELS = []
+    if args.effort:
+        config.GROQ_STAGES = {**config.GROQ_STAGES, "check": (config.GROQ_STAGES["check"][0], args.effort)}
     snapshot = snap.load()
     labels = filing_labels(snapshot)
     run, records = claim_stats.load_records(args.run)
@@ -283,7 +288,7 @@ def summarize(args, run: dict, done: list[dict], snapshot: dict) -> dict:
                                 **({"nli": round(d["nli"][check["claim"] - 1], 3)} if "nli" in d else {})})
 
     out = {
-        "configuration": NAME, "order": ORDER, "date": datetime.now(timezone.utc).date().isoformat(),
+        "configuration": args.name, "order": args.order, "date": datetime.now(timezone.utc).date().isoformat(),
         "timestamp": int(time.time()), "commit": commit()[0], "uncommitted_changes": commit()[1],
         "snapshot": f"v{snapshot['version']}", "answers": run["answers"], "answers_run": args.run,
         "checker": {"stage": "check", "model": config.GROQ_STAGES["check"][0], "effort": config.GROQ_STAGES["check"][1],
