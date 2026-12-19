@@ -41,8 +41,15 @@ def fusion_settings() -> dict:
     return {"fusion": {"method": config.HYBRID_FUSION, "k": config.RRF_K}}
 
 
-#: Bumped when the facts' wording or scoring changes, so answers written with the old ones are not reused.
-FACTS_VERSION = "1"
+#: Bumped when how facts are worded or picked changes (`backend.facts`). What the facts table holds is in the
+#: fingerprint itself (`facts_state`), so facts read again from the filings never reuse older answers.
+FACTS_VERSION = "2"
+
+
+def facts_state(conn) -> dict:
+    """How many facts are stored, and the highest id: both change when facts are added or read again."""
+    count, top = conn.execute("SELECT count(*), coalesce(max(id), 0) FROM facts").fetchone()
+    return {"count": count, "max_id": top}
 
 
 def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
@@ -95,7 +102,7 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         settings["decompose"] = {"max_steps": config.DECOMPOSE_MAX_STEPS, "summaries": config.DECOMPOSE_SUMMARIES}
     if config.FACTS:
         settings["facts"] = {"version": FACTS_VERSION, "k": config.FACT_K, "step_k": config.FACT_STEP_K,
-                             "candidates": config.FACT_CANDIDATES}
+                             "candidates": config.FACT_CANDIDATES, "stored": facts_state(store.conn)}
     if config.DECLINE_OUTSIDE_INDEX:
         settings["decline_outside_index"] = True
     if config.CHEAP_HOST:
@@ -149,7 +156,8 @@ def answer(case: golden.GoldenCase, store: PgVectorStore, cache_dir: Path, provi
         "hypothetical": trace.hypothetical.passage if trace.hypothetical else None,
         "split": trace.split.record() if trace.split else None,
         "timings": trace.timings,
-        "seconds": trace.total_seconds,
+        "seconds": trace.total_seconds,                # what the reader waited for
+        "after_seconds": trace.after_seconds,          # the verdict, after the answer was sent (7.4)
         "api_calls": trace.api_calls,
         "answer": trace.answer.model_dump() if trace.answer else None,
         "declined": trace.answer.declined if trace.answer else None,
@@ -195,6 +203,14 @@ def open_store(snapshot: dict | None = None, keyword: str | None = None) -> Iter
         if len(store) == 0:
             raise LookupError("no snapshot chunks in Neon: run  python -m db.ingest --snapshot  (from server/)")
         yield store
+
+
+def after_summary(records: list[dict]) -> dict:
+    """The time spent after each answer was sent (the verdict, 7.4): p50 and p95, over the records that have it."""
+    after = np.array([r["after_seconds"] for r in records if r.get("after_seconds")], dtype=float)
+    if not len(after):
+        return {"p50": None, "p95": None, "n": 0}
+    return {"p50": float(np.percentile(after, 50)), "p95": float(np.percentile(after, 95)), "n": int(len(after))}
 
 
 def summarize(records: list[dict]) -> dict:

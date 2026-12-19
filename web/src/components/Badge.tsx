@@ -2,8 +2,9 @@ import type { Turn } from "../api";
 
 type Tone = "good" | "warn" | "neutral" | "bad" | "busy";
 
-/** The verdict badge (9.2). Phase 7.4's verdict event wins when it arrives; until
- *  then the badge says only what is known: whether each claim cites a passage. */
+/** The verdict badge (9.2, 7.4). The `verdict` event wins when it arrives. A turn that
+ *  never gets one (the verdict is off, or could not run) says only what is known: whether
+ *  each claim cites a passage. */
 export function verdictOf(turn: Turn): { label: string; tone: Tone; title: string } | null {
   if (turn.status === "working") return { label: "Working", tone: "busy", title: "The answer is on its way." };
   if (turn.status === "error") return { label: "Failed", tone: "bad", title: turn.error?.message ?? "" };
@@ -47,7 +48,7 @@ export function verdictOf(turn: Turn): { label: string; tone: Tone; title: strin
       return {
         label: "Cited",
         tone: "good",
-        title: "Every claim cites a passage. Checking each one against it is still running.",
+        title: "Every claim cites a passage. They were not checked against the passages.",
       };
     }
     return { label: `${uncited} uncited`, tone: "warn", title: "Some claims cite no passage." };

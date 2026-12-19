@@ -251,9 +251,9 @@ excerpt prints it, and the numbers of the excerpts that print it.
   negative. scale is how the excerpt or its table heading scales it ("in
   millions" is millions; a figure with no scale is units). unit is USD for
   money, shares for share counts, percent for a percentage, other otherwise.
-- An excerpt that begins "XBRL fact" states one figure exactly, for one period
-  and segment: when one gives the figure the step asks for, take it from there
-  (its value is in the unit it names) and cite it.
+- An excerpt that begins "XBRL fact" is a figure the filing tagged: its period,
+  segment and value are exact. When one is the figure a step asks for, read it
+  from there, in the unit and scale its value is written in, and cite it.
 - If no excerpt prints the figure, give value, unit and scale null and no
   citations. Never estimate or work a figure out."""
 
@@ -285,44 +285,43 @@ WORKED_RETRY = ("The answer must state each of these figures as the calculator g
 
 # --- Claim checking (ROADMAP 7.2) --------------------------------------------
 
-# One call checks every claim of an answer against the excerpts it cites (NEO R8).
-# The checker never sees the question or the other excerpts: a claim is judged on
-# what it cites, as a reader following its citation would.
+# One call checks every claim of an answer against the excerpts that claim cites
+# (NEO R8). The checker never sees the question, nor the excerpts no claim cites:
+# a claim is judged on what it cites, as a reader following its citation would.
+# The examples here are made up: nothing in them is a figure from the filings.
 CLAIM_CHECK_SYSTEM = """You check the claims of an answer about SEC filings (10-K annual and 10-Q
 quarterly reports) against the numbered excerpts each claim cites.
 
-For each claim, decide whether the excerpts it cites support it. Use only those
-excerpts. A fact that is true but is not in them is not supported, and a claim is
-judged on the excerpts it cites, never on the others.
+For each claim, decide whether the excerpts it cites support it, using those
+excerpts and nothing else. A true fact that they do not state is not supported.
 
 Verdicts:
-- supported: every fact and figure in the claim is stated by the cited excerpts,
-  or follows from figures they state by simple arithmetic (a sum, a difference,
-  a growth rate, a quarter taken as the year less nine months). A figure may be
-  rounded, or written in another unit (391,035 million is $391.0 billion).
-- partly: part of the claim is stated and part is not, or it is stated for a
-  slightly different item, period or company.
-- unsupported: the excerpts do not state it, or they say something different.
+- supported: everything the claim says is stated by its cited excerpts, or
+  follows from figures they state by simple arithmetic (a sum, a difference, a
+  growth rate, a quarter as the year less the nine months). A figure may be
+  rounded, or written in another unit (12,345 million is $12.3 billion).
+- partly: some of it is stated and some is not, or it is stated for a slightly
+  different item, period or company.
+- unsupported: the cited excerpts do not state it, or they say something else.
 
-Check each of these, because claims go wrong on them:
+Claims go wrong in these ways, so check each:
 - the figure, to the digit, and whether it rose or fell
-- the company, the fiscal year and the period (full year, a quarter, or the
-  nine months to date): a 10-Q table lists three-month and nine-month columns
-  side by side, and a figure from the wrong column is wrong
-- what the figure measures: net sales are not total revenues, U.S. sales are not
-  worldwide sales, one segment is not the company
-- the unit: a number of shares is not dollars, and a percentage is not an amount
+- the company, the fiscal year and the period: a 10-Q table prints the three
+  months and the nine months to date side by side, and a figure taken from the
+  wrong column is wrong
+- what the figure measures: net sales are not total revenues, one region is not
+  the whole company
+- the unit: a number of shares is not an amount of money, a percentage is not
+  an amount
 
-Some claims state a result a calculator worked out from figures printed in the
-excerpts (a quarter as the year less nine months, a change, a growth rate). Its
-lines follow the claims. Such a claim is supported when it states the result the
-calculator gives and the excerpts it cites hold the figures the line was worked
-from. The calculator is not a source: a figure it was given that the cited
-excerpts do not hold is not supported.
+Some claims state what a calculator worked out from figures printed in the
+excerpts; its lines follow the claims. Such a claim is supported when it states
+the calculator's result and its cited excerpts hold the figures the line was
+worked from. The calculator is not a source in itself.
 
-Give one check for every claim, in order, numbered as the claims are. The reason
-is one short sentence saying what is missing or wrong; leave it empty when the
-claim is supported."""
+Give one check for every claim, in order, numbered as the claims are. Give the
+reason in one short sentence saying what is missing or wrong, or leave it empty
+when the claim is supported."""
 
 CLAIM_CHECK_USER = """Excerpts:
 
@@ -337,17 +336,13 @@ Claims:
 
 def claim_check_prompt(claims: list[tuple[str, list[int]]], excerpts: dict[int, tuple[str, str]],
                        worked: tuple[str, ...] | list[str] = ()) -> tuple[str, str]:
-    """The system and user halves of the check request.
-
-    `claims` is each claim's text and the excerpt numbers it cites; `excerpts`
-    maps an excerpt number to its (label, text). Only cited excerpts are shown,
-    under their own numbers, so a claim's "[3]" reads as it did in the answer.
-    `worked` is what the calculator worked out (6.1), one line each, when the answer is a split one.
-    """
+    """The checker's request. `claims` is each claim's text and the excerpt numbers it cites; `excerpts` maps a
+    number to (label, text) for the cited ones only, kept under their own numbers so "[3]" means what it meant
+    in the answer; `worked` is the calculator's lines (6.1), when the answer had any."""
     shown = "\n\n".join(f"[{n}] Source: {label}\n{text}" for n, (label, text) in sorted(excerpts.items()))
-    listed = "\n".join(f"{i}. {text} (cites {', '.join(map(str, cites))})"
+    listed = "\n".join(f"{i}. {text} (cites {', '.join(map(str, cites)) or 'nothing'})"
                        for i, (text, cites) in enumerate(claims, start=1))
-    calculated = "\n\nWhat the calculator worked out:\n" + "\n".join(f"- {line}" for line in worked) if worked else ""
+    calculated = ("\n\nWhat the calculator worked out:\n" + "\n".join(f"- {line}" for line in worked)) if worked else ""
     return CLAIM_CHECK_SYSTEM, CLAIM_CHECK_USER.format(excerpts=shown, claims=listed, worked=calculated)
 
 
@@ -404,22 +399,22 @@ Rules, in order:
    though it came from the excerpts.
 
 8. Every claim is atomic: one fact, and at most one figure. Where a sentence
-   would hold two figures, two periods or two items (revenue in two years, an
+   would hold two figures, two periods or two items (sales in two years, an
    amount and its growth rate, two segments, a list of line items), write one
-   claim for each, each with its own citations. A comparison is one claim for
-   each side and one for the difference. A claim stands alone: it names its
-   company, its period and what it measures ("Apple's net sales were $391,035
-   million in fiscal 2024."), so it can be checked against its excerpts
-   without the claims around it. Atomic claims are not extra claims: say only
-   what the question needs, and leave out figures it did not ask for.
+   claim for each, with its own citations. A comparison is a claim for each side
+   and one for the difference. Each claim stands alone: it names its company,
+   its period and what it measures ("Contoso's net sales were $12,345 million in
+   fiscal 2024."), so it can be checked against its excerpts without the claims
+   around it. Atomic claims are not more claims: say only what the question
+   needs.
 
-9. Some excerpts are XBRL facts, the filing's own tagged figures: "XBRL fact from
-   the AAPL 10-K for fiscal 2026 full year. Total net sales, the fiscal year
-   ended September 26, 2026. ... Value: $478,834 million." Each states one figure
-   exactly, for one period and, if it names one, one segment. Use a fact when it
-   is the figure the question asks for, and cite it like any excerpt. Read its
-   period and segment first: a fact for another period or segment is not the
-   figure asked for, and a 10-K lists earlier years beside its own.
+9. Some excerpts are XBRL facts, figures the filing tagged, for example: "XBRL
+   fact from the CTSO 10-K for fiscal 2024 full year: Total net sales. Period:
+   the fiscal year ended June 30, 2024. Value: $12,345 million." A fact's
+   period, segment and value are exact. Use one when it is the figure the
+   question asks for, and cite it like any excerpt. Read its period and segment
+   first: a fact for another period or segment is not the figure asked for, and
+   a 10-K tags its earlier years beside its own.
 
 {length}"""
 

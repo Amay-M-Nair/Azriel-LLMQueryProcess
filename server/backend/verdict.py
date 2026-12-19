@@ -1,28 +1,29 @@
 """The verdict on an answer: supported, partly unsupported, or declined (ROADMAP 7.4).
 
-Two checks read each claim against the excerpts it cites, and they are good at different things:
-- the **numeric verifier** (7.3, `backend.numeric_check`) is exact about figures: that each is
-  printed in a cited excerpt, in its unit and its column. It flags almost nothing that is not a
-  real error, and cannot read a claim that has no figure.
-- the **claim checker** (7.2, `backend.claim_check`, gpt-oss-20b) reads every claim, figures or not,
-  but is wrong about as often as right when it disagrees with the verifier, and does not give the same
-  answer twice about a borderline claim.
+After the answer has been sent, two checks read each claim against the excerpts it cites:
+- the **numeric verifier** (7.3, `backend.numeric_check`): exact about figures (value,
+  unit, period, direction, company, row), silent about a claim with no figure;
+- the **claim checker** (7.2, `backend.claim_check`, gpt-oss-20b): reads every claim,
+  but is wrong about as often as right where it disagrees with the verifier on figures.
 
-So the verifier is authoritative on figures and the checker on claims that have none, and a claim gets
-one of three marks:
-- **unsupported:** the verifier found a figure the cited excerpts do not hold, or (for a claim with
-  no figure) the checker says the excerpts do not support it;
-- **check:** only the checker is not satisfied, about a claim whose figures are all found; or it says
-  "partly" of one with none. Shown as a weaker mark, never counted against the answer;
-- **supported:** neither objects.
+So the verifier decides claims that state figures and the checker decides the rest, and
+each claim is marked:
 
-The answer's verdict is **partly unsupported** if any claim is unsupported, **supported** if none is,
-**declined** if it declined, and **unchecked** when neither check could run. An answer is never called
-supported on the strength of a check that did not happen.
+| The claim | Its mark |
+|---|---|
+| has a figure the verifier finds nowhere it should be | **unsupported** (the verifier's reasons) |
+| has no figure, and the checker says unsupported | **unsupported** |
+| has figures all found, but the checker is not satisfied; or no figure and the checker says "partly" | **check**: a weak mark, never counted against the answer |
+| anything else the checks pass | supported |
+| neither check could read it | unchecked |
 
-A claim is flagged, never removed or reworded: the answer is the model's, and the reader decides.
-The reasons shown are the verifier's, which say where a figure is printed. The checker's own reason
-is kept in the trace but not shown as fact: it is sometimes invented (NEO 7.2).
+The answer is **partly unsupported** if any claim is unsupported, **declined** if it
+declined, **unchecked** if a claim could not be checked (never called supported on the
+strength of a check that did not run), and **supported** otherwise.
+
+A claim is marked, never removed or reworded. The reasons shown to a reader are the
+verifier's, which say where a figure is printed; the checker's own reason goes to the
+trace only, since it is sometimes invented (NEO 7.2).
 """
 
 from __future__ import annotations
@@ -33,27 +34,27 @@ from typing import Callable
 
 from backend import claim_check, numeric_check
 from backend.numeric_check import ClaimNumbers
-from schemas import Answer
+from schemas import Answer, ClaimCheck
 from utils import logs
 
 log = logs.get(__name__)
 
 SUPPORTED, CHECK, UNSUPPORTED, UNCHECKED = "supported", "check", "unsupported", "unchecked"
-#: The answer's verdict, as the `verdict` event names it.
+MARKS = (SUPPORTED, CHECK, UNSUPPORTED, UNCHECKED)
 ANSWER_SUPPORTED, ANSWER_PARTLY, ANSWER_DECLINED, ANSWER_UNCHECKED = (
     "supported", "partly unsupported", "declined", "unchecked")
 
-CHECKER_ONLY = ("Another reading of the cited passage did not find this claim in it. "
-                "Read the passage before relying on it.")
+#: What a reader is told about a claim only the checker objects to: not its reason, which may be invented.
+CHECKER_ONLY = "A second reading did not find this in the passage it cites. Read the passage before relying on it."
 
 
 @dataclass
 class ClaimVerdict:
-    claim: int                       # from 1, as the checks number them
-    status: str                      # supported, check, unsupported or unchecked
-    reasons: list[str] = field(default_factory=list)       # what to tell the reader
-    by: str = "none"                 # which check said so: verifier, checker, both or none
-    detail: str = ""                 # the checker's own reason, for the trace only
+    claim: int                       # from 1
+    status: str                      # one of MARKS
+    reasons: list[str] = field(default_factory=list)       # what a reader is told
+    by: str = "none"                 # verifier, checker, both or none
+    detail: str = ""                 # the checker's own reason: the trace's, not the reader's
 
 
 @dataclass
@@ -64,52 +65,53 @@ class Verdict:
 
     @property
     def counts(self) -> dict[str, int]:
-        return {s: sum(c.status == s for c in self.claims) for s in (SUPPORTED, CHECK, UNSUPPORTED, UNCHECKED)}
+        return {mark: sum(c.status == mark for c in self.claims) for mark in MARKS}
 
     def as_event(self) -> dict:
-        """The `verdict` event (api/events.py)."""
+        """The `verdict` event (api/events.py), after the `answer` event."""
         return {"type": "verdict", "verdict": self.verdict, "counts": self.counts, "reason": self.reason,
                 "claims": [{"n": c.claim, "status": c.status, "reasons": c.reasons, "by": c.by} for c in self.claims]}
 
 
 def figure_reason(check: numeric_check.FigureCheck) -> str:
-    """One line for a figure the verifier could not support."""
-    where = {numeric_check.NOT_FOUND: "is not in the passages this claim cites"}.get(check.status)
-    return f"{check.figure.written} {where}" if where else f"{check.figure.written}: {check.note}"
+    """One line for the reader about a figure the verifier could not support."""
+    if check.status == numeric_check.NOT_FOUND:
+        return f"{check.figure.written} is not in the passages this claim cites"
+    return f"{check.figure.written}: {check.note}"
 
 
-def claim_verdict(number: int, numeric: ClaimNumbers | None, check: object | None) -> ClaimVerdict:
-    """One claim's mark from the verifier's reading and the checker's (either may be missing)."""
-    figures = bool(numeric and numeric.figures)
-    flagged = check is not None and check.verdict != "supported"            # type: ignore[attr-defined]
-    detail = check.reason if flagged else ""                                  # type: ignore[attr-defined]
-    if numeric is not None and numeric.verdict == "unsupported":
-        return ClaimVerdict(number, UNSUPPORTED, [figure_reason(f) for f in numeric.problems],
-                            "both" if flagged else "verifier", detail)
-    if numeric is not None and figures:                                     # every figure is in its citations
-        if flagged:
-            return ClaimVerdict(number, CHECK, [CHECKER_ONLY], "checker", detail)
-        return ClaimVerdict(number, SUPPORTED, [], "both" if check is not None else "verifier")
-    if check is None and numeric is None:
-        return ClaimVerdict(number, UNCHECKED)
-    if check is None:                                                         # no figure, and no checker
-        return ClaimVerdict(number, UNCHECKED, [], "verifier")
-    if not flagged:
-        return ClaimVerdict(number, SUPPORTED, [], "checker")
-    if check.verdict == "unsupported" and numeric is not None:               # type: ignore[attr-defined]
-        return ClaimVerdict(number, UNSUPPORTED, [CHECKER_ONLY], "checker", detail)
-    return ClaimVerdict(number, CHECK, [CHECKER_ONLY], "checker", detail)
+def claim_verdict(n: int, numbers: ClaimNumbers | None, check: ClaimCheck | None) -> ClaimVerdict:
+    """One claim's mark, from the verifier's reading and the checker's; either may be missing."""
+    objects = check is not None and check.verdict != "supported"
+    detail = check.reason if objects else ""
+    if numbers is not None and numbers.verdict == "unsupported":
+        return ClaimVerdict(n, UNSUPPORTED, [figure_reason(f) for f in numbers.problems],
+                            "both" if objects else "verifier", detail)
+    if numbers is not None and numbers.figures:                     # every figure found where it should be
+        if objects:
+            return ClaimVerdict(n, CHECK, [CHECKER_ONLY], "checker", detail)
+        return ClaimVerdict(n, SUPPORTED, [], "both" if check is not None else "verifier")
+    if check is None:                                               # no figure for the verifier, and no checker
+        return ClaimVerdict(n, UNCHECKED, [], "verifier" if numbers is not None else "none")
+    if not objects:
+        return ClaimVerdict(n, SUPPORTED, [], "checker")
+    if check.verdict == "unsupported" and numbers is not None:      # the verifier ran and saw no figure
+        return ClaimVerdict(n, UNSUPPORTED, [CHECKER_ONLY], "checker", detail)
+    return ClaimVerdict(n, CHECK, [CHECKER_ONLY], "checker", detail)
 
 
-def decide(answer: Answer, numeric: list[ClaimNumbers] | None, checked: claim_check.Checked | None) -> Verdict:
-    """The answer's verdict from the two checks. Either may be None, when it did not run."""
+def decide(answer: Answer, numbers: list[ClaimNumbers] | None, checked: claim_check.Checked | None) -> Verdict:
+    """The answer's verdict from the two readings. A reading that is missing, or does not have one entry per
+    claim, counts as not having run."""
     if answer.declined or not answer.claims:
         return Verdict(ANSWER_DECLINED)
+    count = len(answer.claims)
+    numbers = numbers if numbers is not None and len(numbers) == count else None
     checks = checked.checks if checked is not None and checked.checks is not None else None
-    claims = [claim_verdict(i, numeric[i - 1] if numeric is not None else None,
-                            checks[i - 1] if checks is not None else None)
-              for i in range(1, len(answer.claims) + 1)]
-    if numeric is None and checks is None:
+    checks = checks if checks is not None and len(checks) == count else None
+    claims = [claim_verdict(i, numbers[i - 1] if numbers else None, checks[i - 1] if checks else None)
+              for i in range(1, count + 1)]
+    if numbers is None and checks is None:
         return Verdict(ANSWER_UNCHECKED, claims, "neither check could run")
     if any(c.status == UNSUPPORTED for c in claims):
         return Verdict(ANSWER_PARTLY, claims)
@@ -119,7 +121,8 @@ def decide(answer: Answer, numeric: list[ClaimNumbers] | None, checked: claim_ch
 
 
 def excerpts_for(connect: Callable | None, answer: Answer, retrieved: list) -> list[numeric_check.Excerpt]:
-    """The retrieved passages as the verifier reads them, the cited ones with their stored tables (one query)."""
+    """The passages (and facts) the answer was given, as the verifier reads them, numbered from 1. The cited
+    passages carry their stored tables, read in one query; a fact, never located in its filing, has none."""
     from db import tables
 
     cited = [n for n in answer.cited if 1 <= n <= len(retrieved) and retrieved[n - 1][0].start_char >= 0]
@@ -136,16 +139,17 @@ def excerpts_for(connect: Callable | None, answer: Answer, retrieved: list) -> l
 
 def run(answer: Answer, retrieved: list, worked: list[str], provider, connect: Callable | None
         ) -> tuple[Verdict, claim_check.Checked | None]:
-    """Check an answer both ways and decide: the checker's model call runs while the tables are read."""
+    """Read an answer both ways and decide. The checker's call runs while the stored tables are read, so the
+    stage takes about one call. Neither check can take the answer down: a failure leaves it unread."""
     if answer.declined or not answer.claims:
         return Verdict(ANSWER_DECLINED), None
     texts = [claim_check.excerpt_of(chunk) for chunk, _score in retrieved]
     with ThreadPoolExecutor(1) as pool:
-        waiting = pool.submit(claim_check.check, answer, texts, provider, worked)
-        numeric = None
+        model = pool.submit(claim_check.check, answer, texts, provider, worked)
+        numbers = None
         try:
-            numeric = numeric_check.check_answer(answer, excerpts_for(connect, answer, retrieved), worked)
-        except Exception:  # noqa: BLE001 - the verdict is an addition; a failed table read must not sink the answer
+            numbers = numeric_check.check_answer(answer, excerpts_for(connect, answer, retrieved), worked)
+        except Exception:  # noqa: BLE001 - the verdict only adds to the answer
             log.warning("the numeric check could not run", exc_info=True)
-        checked = waiting.result()
-    return decide(answer, numeric, checked), checked
+        checked = model.result()
+    return decide(answer, numbers, checked), checked

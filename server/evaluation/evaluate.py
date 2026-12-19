@@ -235,6 +235,14 @@ def build_result(name: str, order: int, cases: list[golden.GoldenCase], records:
         per_case[c.id].update(claims.scores(records[c.id]))
     out_metrics["claims_per_answer"] = with_ci([per_case[c.id]["claims"] for c in answerable])
     out_metrics["compound_claim_rate"] = with_ci([per_case[c.id]["compound_claim_rate"] for c in answerable])
+    # 7.4: the share of an answer's claims its verdict marks unsupported, when the pipeline gave one.
+    for c in cases:
+        event = records[c.id].get("verdict") or {}
+        marks = [m["status"] for m in event.get("claims", [])]
+        per_case[c.id]["unsupported_claim_rate"] = marks.count("unsupported") / len(marks) if marks else None
+    if any(per_case[c.id]["unsupported_claim_rate"] is not None for c in answerable):
+        out_metrics["unsupported_claim_rate"] = with_ci([per_case[c.id]["unsupported_claim_rate"] for c in answerable])
+    verdicts = Counter((records[c.id].get("verdict") or {}).get("verdict") for c in cases)
     cost = answers.summarize([records[c.id] for c in cases])
     out_metrics["cost_per_query"] = cost["cost_per_query"]
     out_metrics["p50_seconds"] = cost["p50_seconds"]
@@ -260,6 +268,8 @@ def build_result(name: str, order: int, cases: list[golden.GoldenCase], records:
         "structured": cost["structured"],
         "facets": answers.facets_summary(cases, records),
         "routes": dict(Counter(r["route"] for r in records.values())),
+        "verdicts": {k: v for k, v in verdicts.items() if k},
+        "after_seconds": answers.after_summary([records[c.id] for c in cases]),
         "refusals": refused,
         "answer_models": dict(answer_models),
         "answer_hosts": answer_hosts(records),

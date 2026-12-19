@@ -15,7 +15,9 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Protocol
 
-from backend import calculator, claim_check, decompose, verdict as verdict_, facets, facts, filters, hyde, intent_classifier, multi_query, pricing, query_rewriter, rag, refusal, router
+from backend import (calculator, claim_check, decompose, facets, facts, filters, hyde, intent_classifier,
+                     multi_query, pricing, query_rewriter, rag, refusal, router)
+from backend import verdict as verdict_
 from backend.decompose import Split
 from backend.facets import Facets
 from backend.filters import FacetFilter
@@ -47,6 +49,10 @@ class Store(Protocol):
                min_similarity: float | None = None) -> list[tuple[Chunk, float]]: ...
 
 
+#: Stages that run after the answer has been sent, so the reader does not wait for them.
+AFTER_ANSWER = ("verdict",)
+
+
 @dataclass
 class QueryTrace:
     """What happened to one question, and what it cost.
@@ -71,9 +77,9 @@ class QueryTrace:
     usage: list[dict] = field(default_factory=list)   # one per model call: stage, model, tokens
     notes: list[str] = field(default_factory=list)
     answer: Answer | None = None                      # the structured answer, once generated (3.3)
-    checked: claim_check.Checked | None = None        # each claim checked against its citations (7.2), when on
-    verdict: verdict_.Verdict | None = None            # the answer's verdict, both checks together (7.4), when on
-    fact_hits: list[facts.FactHit] = field(default_factory=list)   # XBRL facts given beside the passages (NEO P6), when on
+    fact_hits: list[facts.FactHit] = field(default_factory=list)   # XBRL facts given after the passages (P6)
+    checked: claim_check.Checked | None = None        # the claim checker's reading (7.2), part of the verdict
+    verdict: verdict_.Verdict | None = None           # the answer's verdict (7.4), after the answer is sent
     invalid: list[dict] = field(default_factory=list)  # one per reply that did not validate (3.3)
 
     def record_invalid(self, event: dict) -> None:
@@ -90,8 +96,14 @@ class QueryTrace:
 
     @property
     def total_seconds(self) -> float:
-        """The question's latency: every stage, the streamed answer included."""
-        return sum(self.timings.values())
+        """The question's latency: every stage up to and including the streamed answer. The stages that run
+        after the reader has the answer (the verdict, 7.4) are not part of it: see `after_seconds`."""
+        return sum(s for stage, s in self.timings.items() if stage not in AFTER_ANSWER)
+
+    @property
+    def after_seconds(self) -> float:
+        """Time spent after the answer was sent: the verdict (7.4)."""
+        return sum(s for stage, s in self.timings.items() if stage in AFTER_ANSWER)
 
     @property
     def tokens(self) -> dict[str, int]:
@@ -303,23 +315,24 @@ def process(
 
 
 def _add_facts(trace: QueryTrace, store, searches: list[tuple]) -> None:
-    """Add the XBRL facts that fit the question (NEO P6) after the passages, as excerpts the answer can cite.
+    """Add the XBRL facts that fit the question (P6) after the passages, as excerpts the answer can cite.
 
-    `searches` is each (filters, question, fiscal periods asked, how many facts). No model is called, and a
-    store with no database behind it, a question that names no filing, or a failed lookup adds none.
+    `searches` is each search to make, as (filters, question, fiscal periods asked, how many facts): one for a
+    question, one per step on the split route. A fact two searches find is added once. Nothing is added, and
+    nothing fails, when the store has no database, a search names no filing, or the lookup fails.
     """
     conn = getattr(store, "conn", None)
     if not config.FACTS or conn is None:
         return
     seen = {h.id for h in trace.fact_hits}
     with trace.timed("facts"):
-        for filters, question, periods, k in searches:
-            accessions = filters.accessions if filters is not None and filters.accessions else ()
+        for filters_, question, periods, k in searches:
+            accessions = filters_.accessions if filters_ is not None else ()
             if not accessions:
                 continue
             try:
                 found = facts.search(conn, accessions, question, facts.wants_durations(question, periods), k)
-            except Exception:  # noqa: BLE001 - the facts only add to the answer; a failed lookup must not sink it
+            except Exception:  # noqa: BLE001 - facts only add to the answer
                 log.warning("looking up facts failed", exc_info=True)
                 trace.notes.append("the XBRL facts could not be looked up")
                 return
@@ -384,9 +397,10 @@ def _answering(trace: QueryTrace, make_answer: Callable[[], Answer], checker: Pr
     never validates is not an error to the reader: they are told plainly,
     and the trace records it.
 
-    With `config.CLAIM_CHECK` and a `checker`, each claim is then checked against
-    the excerpts it cites (7.2), after the answer has been sent: the reader is
-    not kept waiting for it, and the check is timed as its own stage.
+    With `config.VERDICT`, the answer is then read against its excerpts both ways
+    (7.4: the numeric verifier and the claim checker) once it has been sent, so
+    the reader does not wait for it. `checker` is the provider for the checker's
+    call; `connect` lends a database connection for the stored tables.
     """
     def run() -> Iterator[str]:
         with trace.timed("answer"):
@@ -408,12 +422,6 @@ def _answering(trace: QueryTrace, make_answer: Callable[[], Answer], checker: Pr
                 trace.verdict, trace.checked = verdict_.run(trace.answer, trace.retrieved, worked, checker, connect)
             if trace.checked is not None:
                 trace.api_calls += trace.checked.model_calls
-        elif config.CLAIM_CHECK and checker is not None and trace.retrieved:
-            with trace.timed("check"):
-                worked = [w.line for w in trace.split.worked if w.line] if trace.split else []
-                trace.checked = claim_check.check(
-                    trace.answer, [claim_check.excerpt_of(chunk) for chunk, _ in trace.retrieved], checker, worked)
-            trace.api_calls += trace.checked.model_calls
     return run
 
 

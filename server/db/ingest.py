@@ -5,6 +5,7 @@
     python -m db.ingest --status                   # what is in the database, change nothing
     python -m db.ingest --sections                 # label stored chunks with their section (4.1)
     python -m db.ingest --tables                   # add tables and table chunks to stored filings (4.2)
+    python -m db.ingest --facts [--replace]         # add (or read again) the XBRL facts of stored filings (NEO P6)
     python -m db.ingest --reembed                  # re-embed stored chunks with config.EMBED_MODEL (4.6)
     ... --test                                     # the Neon test branch instead
 
@@ -319,12 +320,13 @@ def label_sections(conn: psycopg.Connection, cache_dir: Path | None = None,
 
 # --- XBRL facts for filings already stored (NEO P6) -------------------------------------
 
-def add_facts(conn: psycopg.Connection, cache_dir: Path | None = None,
+def add_facts(conn: psycopg.Connection, cache_dir: Path | None = None, replace: bool = False,
               on_progress: Callable[[str], None] | None = None) -> dict[str, int]:
-    """Add the XBRL facts of every stored filing that has none yet, from its cached file.
+    """Add the XBRL facts of every stored filing that has none yet, read from its cached file.
 
-    Nothing else about a filing changes: no chunk, vector or table is touched. Each filing's
-    facts go in one transaction, so a rerun resumes where an interrupted one stopped.
+    With `replace`, every stored filing's facts are read again and replace the old ones (after a change to
+    `ingestion.facts`). Nothing else about a filing changes: no chunk, vector or table. Each filing is one
+    transaction, so a rerun resumes where an interrupted one stopped.
     """
     from utils import config
 
@@ -333,16 +335,18 @@ def add_facts(conn: psycopg.Connection, cache_dir: Path | None = None,
     if not conn.autocommit:
         conn.commit()
         conn.autocommit = True
+    which = "" if replace else " WHERE NOT EXISTS (SELECT 1 FROM facts x WHERE x.accession = f.accession)"
     todo = conn.execute(
         "SELECT accession, ticker, form, fiscal_year, fiscal_period, primary_document, sha256 FROM filings f"
-        " WHERE NOT EXISTS (SELECT 1 FROM facts x WHERE x.accession = f.accession)"
-        " ORDER BY ticker, fiscal_year, fiscal_period").fetchall()
+        f"{which} ORDER BY ticker, fiscal_year, fiscal_period").fetchall()
     added = {"filings": 0, "facts": 0}
     for accession, ticker, form, year, period, document, sha256 in todo:
         record = {"accession": accession, "ticker": ticker, "form": form, "fiscal_year": year,
                   "fiscal_period": period, "sha256": sha256}
         found = facts_of(Source(record, root / ticker / str(year) / period / document))
         with conn.transaction():
+            if replace:
+                conn.execute("DELETE FROM facts WHERE accession = %s", (accession,))
             copy_facts(conn, accession, found)
         added["filings"] += 1
         added["facts"] += len(found)
@@ -539,6 +543,7 @@ def main(argv: list[str] | None = None) -> int:
     what.add_argument("--sections", action="store_true",
                       help="label every stored chunk with its 10-K / 10-Q section, without re-embedding (4.1)")
     parser.add_argument("--latest", action="store_true", help="with --ticker: its filings newer than those stored")
+    parser.add_argument("--replace", action="store_true", help="with --facts: read every filing's facts again")
     parser.add_argument("--test", action="store_true", help="the Neon test branch (TEST_DATABASE_URL)")
     args = parser.parse_args(argv)
     if args.ticker and not args.latest:
@@ -561,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(status(conn))
                 return 0
             if args.facts:
-                added = add_facts(conn, on_progress=lambda m: print(m, flush=True))
+                added = add_facts(conn, replace=args.replace, on_progress=lambda m: print(m, flush=True))
                 print(f"{variable}: {added['facts']} facts added to {added['filings']} filings")
                 return 0
             if args.reembed:

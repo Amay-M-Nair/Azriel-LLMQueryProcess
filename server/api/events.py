@@ -103,7 +103,8 @@ def ask_events(question: str, history: list[dict], filters: Filters | None, serv
     yield line({
         "type": "done",
         "seconds": {stage: round(s, 3) for stage, s in trace.timings.items()},
-        "total_seconds": round(trace.total_seconds, 3),
+        "total_seconds": round(trace.total_seconds, 3),        # up to the answer: what the reader waited for
+        "after_seconds": round(trace.after_seconds, 3),        # the verdict, after the answer (7.4)
         "tokens": trace.tokens,
         "cost": trace.cost,
         "api_calls": trace.api_calls,

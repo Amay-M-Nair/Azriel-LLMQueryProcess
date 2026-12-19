@@ -46,7 +46,8 @@ export type RouteEvent = {
 export type DoneEvent = {
   type: "done";
   seconds: Record<string, number>;
-  total_seconds: number;
+  total_seconds: number;                                  // up to the answer: what the reader waited for
+  after_seconds?: number;                                 // the verdict, after the answer (7.4)
   tokens: Tokens;
   cost: number | null;
   api_calls: number;

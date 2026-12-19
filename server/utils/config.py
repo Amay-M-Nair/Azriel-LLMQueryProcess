@@ -36,21 +36,17 @@ RERANKER_THREADS = 2       # as on a 2-vCPU instance (D12)
 MULTI_QUERY = False
 MULTI_QUERY_COUNT = 3
 
-# XBRL facts (NEO P6, 7.3): the exact figures of the filings the question names, given to the answer as
-# excerpts after the passages. FACT_K for a question; FACT_STEP_K for each part of a split question;
-# FACT_CANDIDATES the rows the database text search returns for scoring.
+# XBRL facts (NEO P6, built with 7.3): the exact figures of the filings a question names, given to the answer as
+# excerpts after the passages. FACT_K for a question, FACT_STEP_K for each step of a split question (6.1);
+# FACT_CANDIDATES is how many the database's text search returns for scoring.
 FACTS = True
 FACT_K = 12
 FACT_STEP_K = 6
 FACT_CANDIDATES = 400
 
-# The verdict (7.4): after the answer is sent, both checks read it and the `verdict` event says whether it is
-# supported, partly unsupported or declined. It marks claims and never changes them.
+# The verdict (7.4): once the answer is sent, the numeric verifier (7.3) and the claim checker (7.2) read it,
+# and a `verdict` event says supported, partly unsupported, declined or unchecked, with a mark on each claim.
 VERDICT = True
-
-# Claim checking (7.2): after the answer, gpt-oss-20b checks each claim against the excerpts it cites.
-# Off until 7.4 turns it into the verdict; `python -m evaluation.claim_check` runs it on cached answers.
-CLAIM_CHECK = False
 
 # HyDE (5.3): the cheap model writes the passage a filing would answer with; searched beside the question.
 HYDE = True
