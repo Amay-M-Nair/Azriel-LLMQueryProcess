@@ -1,36 +1,47 @@
 # Grounded QA for SEC Filings
 
 Question answering over SEC 10-K (annual) and 10-Q (quarterly) filings. It
-returns cited answers that are checked against the filing, or an explicit
-"the filing does not say".
+returns cited answers whose figures are checked against the filing, or an
+explicit "the filing does not say".
 
-> **Work in progress.** The plan, its progress and every measured result live
-> in **[ROADMAP.md](ROADMAP.md)**. Decisions made along the way, and anywhere
-> the build differs from the plan, are in **[NEO.md](NEO.md)**. This README
-> covers what exists today; Phase 9 writes the final one.
+> **Work in progress.** Phases 1–7 of the plan are done; Phase 8 (safety and
+> tracing) and Phase 9 (frontend and deployment) are left. The plan, its
+> progress and every measured result live in **[ROADMAP.md](ROADMAP.md)**.
+> Decisions made along the way, and anywhere the build differs from the plan,
+> are in **[NEO.md](NEO.md)**. This README covers what exists today; Phase 9
+> writes the final one.
 
-**Stack:** FastAPI (React frontend later), Postgres + pgvector on Neon, Groq
-gpt-oss-120b / 20b for answers, local Hugging Face models for embeddings,
-RAGAS for evaluation with DeepSeek on AWS Bedrock as the judge.
+**Stack:** FastAPI with a React + TypeScript frontend (`web/`), Postgres +
+pgvector on Neon, gpt-oss-120b / 20b on Groq for answers (Bedrock as the
+fallback), local Hugging Face models for embeddings and reranking, RAGAS for
+evaluation with DeepSeek on AWS Bedrock as the judge.
 
 ## How it works today
 
 ```
  SEC EDGAR  ->  [edgar]       fetch each company's 10-K and 10-Q filings
                     |
-               [document_loader]  filing HTML -> plain text, tables as rows
-                    |
-               [chunker]      ~160-word overlapping chunks, with character
-                    |         offsets and filing metadata (ticker, form,
-                    |         fiscal year and period)
-               [embedder]     all-MiniLM-L6-v2, 384 numbers per chunk, locally
+               [document_loader]  filing HTML -> plain text; tables kept as
+                    |             rows and stored apart (Neon `tables`)
+               [chunker]      ~160-word overlapping chunks plus one chunk per
+                    |         table part, with character offsets and filing
+                    |         metadata (ticker, form, fiscal year and period)
+               [embedder]     bge-small-en-v1.5, 384 numbers per chunk, locally
                     |
                [store]        Neon Postgres: pgvector for meaning,
-                              lakebase_text BM25 for keywords
+                    |         lakebase_text BM25 for keywords
+               [facts]        each filing's inline XBRL figures (Neon `facts`)
 
- a question -> classify -> route -> rewrite follow-ups -> hybrid search
-            (meaning + BM25 keywords) -> top 5 chunks -> gpt-oss answers
-            from those chunks only, with [1][2] citations
+ a question -> classify -> rewrite follow-ups -> read company and period
+            -> filter to the filings named -> split multi-period questions
+               into one search per filing, with a calculator for growth,
+               margins and Q4 (the year less nine months)
+            -> HyDE + hybrid search (meaning + BM25) -> mxbai reranker
+            -> top 20 passages + matching XBRL facts
+            -> gpt-oss-120b answers as short claims, each citing its passages
+            -> after the answer: every figure checked against the passages it
+               cites, the rest read by gpt-oss-20b -> a verdict and a mark on
+               each claim (supported / check / unsupported)
 ```
 
 The evaluation runs on a **pinned snapshot**: 6 companies (AAPL, MSFT, JPM,
@@ -38,7 +49,24 @@ JNJ, WMT, CVX) x 3 fiscal years x one 10-K and three 10-Qs = 72 filings,
 fixed by accession number and SHA-256 in `server/evaluation/snapshot.json`.
 A golden set of 101 hand-verified questions (`golden.jsonl`) is scored on
 retrieval (recall, MRR, nDCG) and with RAGAS. The baseline and every later
-improvement are in ROADMAP.md's Results table.
+change are in ROADMAP.md's Results table.
+
+**Where it stands** (row 49, the Phase 7 build, 101 questions):
+
+| Measure | Value |
+|---|---|
+| Answer correctness (RAGAS) | 0.673 |
+| Faithfulness (RAGAS) | 0.978 |
+| Figure recall (the golden answer's figures stated) | 0.665 |
+| Multi-hop questions passed | 14 of 15 |
+| Unanswerable questions declined | 11 of 12 |
+| Recall@10 | 0.651 |
+| Cost per question / latency p50, p95 | $0.0023 / 24 s, 52 s |
+
+Planted errors (a changed figure, unit, period, direction, company or citation)
+reach the reader unmarked 339 times without the verdict and 3 times with it.
+The judge agrees with 50 hand-read labels at Cohen's kappa 0.78 [0.38, 1.00]
+(7.5).
 
 ## Setup
 
@@ -54,7 +82,7 @@ improvement are in ROADMAP.md's Results table.
    - `GROQ_API_KEY` for answers
    - `SEC_USER_AGENT` for EDGAR (a name and a contact email)
    - `DATABASE_URL` / `TEST_DATABASE_URL` for Neon
-   - `AWS_BEARER_TOKEN_BEDROCK` for the evaluation judge
+   - `AWS_BEARER_TOKEN_BEDROCK` for the evaluation judge and the Bedrock answer host
 
 3. Check what is set up:
 
@@ -63,9 +91,9 @@ improvement are in ROADMAP.md's Results table.
    ../.venv/Scripts/python.exe -m utils.check
    ```
 
-The first run downloads the embedding model (~90 MB), once. Everything
-generated (filings, indexes, caches, logs, your `.env`) lives under `data/`
-and is not tracked.
+The first run downloads the embedding and reranker models, once. Everything
+generated (filings, caches, cached answers, logs, your `.env`) lives under
+`data/` and is not tracked.
 
 ## Commands
 
@@ -75,21 +103,27 @@ Run these from `server/`, with `../.venv/Scripts/python.exe -m ...`:
 |---|---|
 | `ingestion.edgar AAPL` | List a company's recent 10-K and 10-Q filings |
 | `evaluation.snapshot` | Fetch the pinned filings and check every hash |
-| `db.ingest --snapshot` | Load the pinned snapshot into Neon (`--ticker X --latest` for one company's newest, `--status` to report) |
+| `db.ingest --snapshot` | Load the pinned snapshot into Neon (`--ticker X --latest` for one company's newest, `--facts [--replace]` for the XBRL facts, `--status` to report) |
 | `db.refresh` | Add every tracked company's new 10-K and 10-Q filings to the live index (`--dry-run` to list them) |
-| `evaluation.evaluate` | Answer and grade the golden set, write a Results row |
+| `db.migrate` | Apply schema migrations to Neon (`--test` for the test branch, `--status` to list) |
+| `evaluation.evaluate` | Answer and grade the golden set, write a Results row (`--answer-host bedrock` to answer on Bedrock) |
 | `evaluation.regression` | Check the last run against `thresholds.json` |
+| `evaluation.verification` | Phase 7's offline checks on a run's answers: `atomicity`, `facts`, `checker`, `numbers`, `verdict` (with planted errors) |
+| `evaluation.calibration report` | The judge's agreement with the hand labels (7.5) |
 | `evaluation.golden check` | Validate the golden set against the filings |
 | `evaluation.judge --ping` | Check the RAGAS judge is reachable |
-| `db.migrate` | Apply schema migrations to Neon (`--test` for the test branch, `--status` to list) |
 | `evaluation.routing` | Route every golden question with the classifier alone, twice |
-| `uvicorn api.app:app` | Serve the API locally: `POST /ask` (streamed answers), `GET /filings`, `GET /health` |
+| `uvicorn api.app:app` | Serve the API locally: `POST /ask` (streamed answers and the verdict), `GET /filings`, `GET /health` |
 
-The golden-set review tool is a local Streamlit page, never deployed:
+Two local Streamlit pages, never deployed: the golden-set review
+(`evaluation/review_app.py`) and the 7.5 labelling page
+(`evaluation/label_app.py`):
 
 ```bash
 ../.venv/Scripts/streamlit.exe run evaluation/review_app.py
 ```
+
+The web app is in `web/`; see [web/README.md](web/README.md) (needs Node.js).
 
 Tests run from the repository root: `.venv/Scripts/python.exe -m pytest`.
 Each run also ticks or unticks the subphases in ROADMAP.md. Tests that need
@@ -101,16 +135,19 @@ Everything Python is under `server/`:
 
 | Package | Job |
 |---|---|
-| `backend/` | Classify a question, route it, rewrite follow-ups, build the prompt; `providers/` holds Groq and Ollama |
-| `ingestion/` | EDGAR fetching, filing text, chunking, embedding, retrieval |
-| `vectorstore/` | The original BM25, kept as the reference CompactBM25 is checked against (FAISS was retired after 2.6) |
-| `db/` | Neon: connections, migrations, the pgvector store, keyword search, ingest and the filing refresh |
-| `evaluation/` | Snapshot, golden set, metrics, RAGAS judge, the evaluation run, regression floors |
-| `tools/` | The ROADMAP.md generator, ONNX export, the memory measurement |
-| `utils/` | Settings (`config.py`), logging with secret redaction, prompts |
+| `api/` | The FastAPI app: the streamed `/ask`, rate limits, shared services |
+| `backend/` | The question pipeline: classify, rewrite, facets and filters, route, split and calculate, HyDE, answer, the XBRL fact search, the claim checker, the numeric verifier and the verdict; `providers/` holds Groq/Bedrock and Ollama |
+| `ingestion/` | EDGAR fetching, filing text and tables, XBRL facts, chunking, embedding, retrieval |
+| `vectorstore/` | BM25 keyword scoring and the cross-encoder reranker |
+| `db/` | Neon: connections, migrations, the pgvector store, keyword search, stored tables, ingest and the filing refresh |
+| `evaluation/` | Snapshot, golden set, metrics, RAGAS judge, the evaluation run, regression floors, Phase 7's checks, the judge calibration |
+| `tools/` | The ROADMAP.md generator, ONNX export and runtime, memory measurements |
+| `utils/` | Settings (`config.py`), logging with secret redaction, prompts, the shared number reader |
 | `tests/` | The test suite; `@pytest.mark.roadmap("x.y")` marks each subphase's "done when" check |
 
-`web/` will hold the React app (Phase 9).
+`web/` holds the React app (Vite + TypeScript): the stream reader, the
+company/year/quarter filter, cited answers with the verdict badge and claim
+marks, the trace panel and sample questions. Phase 9 finishes and deploys it.
 
 ## Logs and secrets
 
