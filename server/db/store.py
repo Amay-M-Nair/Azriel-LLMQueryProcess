@@ -28,7 +28,7 @@ import psycopg
 
 from ingestion.chunker import Chunk
 from utils import config
-from db.keyword import KeywordIndex  # noqa: F401  (re-exported: db.store.KeywordIndex)
+from db.keyword import KeywordIndex  # re-exported: db.store.KeywordIndex
 
 # What a Chunk is rebuilt from, in order.
 CHUNK_COLUMNS = ("id, chunk_id, accession, ticker, form, fiscal_year, fiscal_period, page,"

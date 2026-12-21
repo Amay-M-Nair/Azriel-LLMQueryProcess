@@ -125,7 +125,7 @@ def consequences(now: dict, before: dict, split_ids: list[str]) -> dict[str, dic
                                 "n": n, "lost_on_retrieval": round(split_value - retrieval_value, 3)}
     measured["multi_hop_pass"] = {"split": sum(now[i]["multi_hop_pass"] for i in cross),
                                   "retrieval": sum(before[i]["multi_hop_pass"] for i in cross), "of": len(cross)}
-    declined = lambda rows: sum(1 for i in split_ids if rows.get(i, {}).get("declined"))  # noqa: E731
+    declined = lambda rows: sum(1 for i in split_ids if rows.get(i, {}).get("declined"))
     measured["declined"] = {"split": declined(now), "retrieval": declined(before)}
     return {f"{router.DECOMPOSE}->{router.RETRIEVAL}": measured}
 

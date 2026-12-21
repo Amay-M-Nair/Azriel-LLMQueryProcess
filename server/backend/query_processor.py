@@ -167,7 +167,7 @@ def process(
         provider = provider.metered(trace.usage.append, trace.record_invalid)
 
     if connect is None and getattr(store, "conn", None) is not None:
-        connect = lambda: nullcontext(store.conn)  # noqa: E731 - the store's connection, while it is open
+        connect = lambda: nullcontext(store.conn)  # the store's connection, while it is open
     has_index = bool(store is not None and len(store) > 0)
     sources = store.sources if has_index else []
 
@@ -332,7 +332,7 @@ def _add_facts(trace: QueryTrace, store, searches: list[tuple]) -> None:
                 continue
             try:
                 found = facts.search(conn, accessions, question, facts.wants_durations(question, periods), k)
-            except Exception:  # noqa: BLE001 - facts only add to the answer
+            except Exception:  # facts only add to the answer
                 log.warning("looking up facts failed", exc_info=True)
                 trace.notes.append("the XBRL facts could not be looked up")
                 return

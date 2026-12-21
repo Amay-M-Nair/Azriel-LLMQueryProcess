@@ -3,7 +3,7 @@
 # against. A newer major is taken in the phase that touches that code, where
 # its tests can prove it, never as a drive-by bump.
 
-# Interim web UI (replaced by React in Phase 9)
+# Local review pages only: the golden-set review (1.4) and the 7.5 labels; never deployed
 streamlit==1.67.0
 
 # Document loading: filings are HTML, read with the standard library's
@@ -46,8 +46,6 @@ python-dotenv==1.2.4
 # --- Answer providers ------------------------------------------------------
 groq==1.7.0               # groq      - the answerer (gpt-oss-120b / 20b)
 # ollama needs no package: it is reached over plain HTTP on localhost
-
-# Vector index (retired after the pgvector parity check, ROADMAP 2.6)
 
 # --- SEC EDGAR -------------------------------------------------------------
 # Filings are fetched over plain HTTP (ingestion/edgar.py, Phase 1).

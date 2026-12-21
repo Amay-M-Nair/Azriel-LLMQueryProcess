@@ -159,7 +159,7 @@ def plan(question: str, facets: QueryFacets | None, why: str, provider: Provider
     except (ProviderNotReady, ProviderError) as exc:
         log.info("planning unavailable: %s", logs.redact(exc))
         return Split(why, reason="the planning call failed")
-    except Exception:  # noqa: BLE001 - never let this sink the question
+    except Exception:  # never let this sink the question
         log.warning("planning failed", exc_info=True)
         return Split(why, reason="the planning call failed")
     return Split(why, plan=reply, reason=reason)
@@ -269,7 +269,7 @@ def read_figures(split: Split, retrieved: list[tuple[Chunk, float]], provider: P
     except (ProviderNotReady, ProviderError) as exc:
         log.info("reading figures unavailable: %s", logs.redact(exc))
         split.figures_reason = "the figures call failed"
-    except Exception:  # noqa: BLE001 - never let this sink the question
+    except Exception:  # never let this sink the question
         log.warning("reading figures failed", exc_info=True)
         split.figures_reason = "the figures call failed"
 

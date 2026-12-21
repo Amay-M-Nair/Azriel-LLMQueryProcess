@@ -166,7 +166,7 @@ def run(answer: Answer, retrieved: list, worked: list[str], provider, connect: C
         numbers = None
         try:
             numbers = numeric_check.check_answer(answer, excerpts_for(connect, answer, retrieved), worked)
-        except Exception:  # noqa: BLE001 - the verdict only adds to the answer
+        except Exception:  # the verdict only adds to the answer
             log.warning("the numeric check could not run", exc_info=True)
         checked = model.result()
     return decide(answer, numbers, checked), checked

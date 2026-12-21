@@ -44,7 +44,7 @@ def extract(question: str, provider: Provider | None = None) -> Facets:
     except (ProviderNotReady, ProviderError) as exc:
         log.info("facets unavailable: %s", logs.redact(exc))
         return Facets(None, "facets call failed")
-    except Exception:  # noqa: BLE001 - never let this sink the question
+    except Exception:  # never let this sink the question
         log.warning("reading facets failed", exc_info=True)
         return Facets(None, "facets call failed")
     return Facets(reply, "read by the model")

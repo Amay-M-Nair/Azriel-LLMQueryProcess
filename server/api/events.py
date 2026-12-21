@@ -49,7 +49,7 @@ def ask_events(question: str, history: list[dict], filters: Filters | None, serv
                     on_stage=lambda text: pending.put(("stage", text)), connect=services.connect,
                 )
             pending.put(("plan", plan))
-        except BaseException as error:          # noqa: BLE001 - reported to the client below
+        except BaseException as error:  # reported to the client below
             pending.put(("failed", error))
 
     threading.Thread(target=work, name="ask", daemon=True).start()
@@ -91,7 +91,7 @@ def ask_events(question: str, history: list[dict], filters: Filters | None, serv
             for piece in plan.stream():
                 if piece:
                     yield line({"type": "token", "text": piece})
-    except Exception as error:                  # noqa: BLE001 - reported to the client
+    except Exception as error:  # reported to the client
         yield error_event(error)
         return
 

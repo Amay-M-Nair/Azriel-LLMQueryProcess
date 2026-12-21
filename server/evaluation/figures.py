@@ -35,8 +35,6 @@ _CITATION = re.compile(r"\[\d+(?:\s*,\s*\d+)*\]")
 Figure = numbers.Figure
 figures_in = numbers.figures_in
 _same = numbers.same
-_FORM = numbers.FORM
-_SCALES = numbers.SCALES
 
 
 def answer_text(record: dict) -> str:

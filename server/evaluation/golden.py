@@ -25,7 +25,6 @@ from utils import config, numbers
 
 GOLDEN = config.PROJECT_ROOT / "evaluation" / "golden.jsonl"
 CANDIDATES = config.PROJECT_ROOT / "evaluation" / "golden_candidates.jsonl"
-TEXT_VERSION = "html_text-1.3"
 
 MIN_CASES, MAX_CASES = 60, 101   # 101: every reviewed draft was approved (2026-11-26)
 MIN_PER_TYPE = 8

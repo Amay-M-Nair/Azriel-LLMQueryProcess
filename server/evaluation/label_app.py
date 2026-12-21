@@ -15,10 +15,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # server/, when run by streamlit
 
-import streamlit as st  # noqa: E402
+import streamlit as st
 
-from evaluation import calibration as cal  # noqa: E402
-from evaluation.verification import load_run  # noqa: E402
+from evaluation import calibration as cal
+from evaluation.verification import load_run
 
 RULE = """**Faithful** means every statement in the answer is supported by the passages below, or by the
 calculator's lines worked out from them. A figure, unit, period, company or direction that the passages do not

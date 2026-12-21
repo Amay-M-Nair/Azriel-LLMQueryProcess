@@ -91,7 +91,7 @@ def check(answer: Answer, excerpts: list[Excerpt], provider: Provider | None,
     except (ProviderNotReady, ProviderError) as exc:
         log.info("claim check unavailable: %s", logs.redact(exc))
         return Checked(None, "the claim check call failed")
-    except Exception:  # noqa: BLE001 - never let the check take the question down
+    except Exception:  # never let the check take the question down
         log.warning("checking claims failed", exc_info=True)
         return Checked(None, "the claim check call failed")
     return Checked(reply.checks, "checked by the model", model_calls=1)

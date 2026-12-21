@@ -144,7 +144,7 @@ def classify(
         # the debug panel, and a client that puts the key in the request URL
         # puts it in the error it raises.
         return _fallback(has_index, f"classifier call failed: {logs.redact(exc)}")
-    except Exception as exc:  # noqa: BLE001 - never let this sink the question
+    except Exception as exc:  # never let this sink the question
         return _fallback(has_index, f"classifier call failed: {logs.redact(exc)}")
 
     name, retrieval = reply.intent, reply.requires_retrieval

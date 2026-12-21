@@ -128,7 +128,7 @@ def refresh(conn: psycopg.Connection, tickers: Sequence[str] | None = None, clie
             ticker = edgar.normalise_ticker(ticker)
             try:
                 result = refresh_company(conn, edgar_client, ticker, protected, dry_run, embed, say)
-            except Exception as error:  # noqa: BLE001 - one company must not stop the others
+            except Exception as error:  # one company must not stop the others
                 result = CompanyResult(ticker, error=f"{type(error).__name__}: {logs.redact(error)}")
                 log.error("%s: refresh failed: %s", ticker, result.error)
                 if not conn.autocommit:

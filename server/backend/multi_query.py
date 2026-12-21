@@ -63,7 +63,7 @@ def expand(question: str, provider: Provider | None = None) -> Expansion:
     except (ProviderNotReady, ProviderError) as exc:
         log.info("multi-query unavailable: %s", logs.redact(exc))
         return Expansion([], "multi-query call failed")
-    except Exception:  # noqa: BLE001 - never let this sink the question
+    except Exception:  # never let this sink the question
         log.warning("writing search queries failed", exc_info=True)
         return Expansion([], "multi-query call failed")
     return Expansion(distinct(question, reply.queries), "written by the model")

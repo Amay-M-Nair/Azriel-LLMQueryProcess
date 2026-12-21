@@ -17,11 +17,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # server/, when run by streamlit
 
-import streamlit as st  # noqa: E402
+import streamlit as st
 
-from evaluation import golden  # noqa: E402
-from evaluation import snapshot as snap  # noqa: E402
-from ingestion.filings import source_name  # noqa: E402
+from evaluation import golden
+from evaluation import snapshot as snap
+from ingestion.filings import source_name
 
 REJECTED = golden.GOLDEN.parent / "golden_rejected.jsonl"
 CONTEXT_BEFORE = 300     # characters of the filing shown above the highlight ...

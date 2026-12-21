@@ -57,7 +57,7 @@ def write(question: str, provider: Provider | None = None) -> Hypothetical:
     except (ProviderNotReady, ProviderError) as exc:
         log.info("HyDE unavailable: %s", logs.redact(exc))
         return Hypothetical(None, "HyDE call failed")
-    except Exception:  # noqa: BLE001 - never let this sink the question
+    except Exception:  # never let this sink the question
         log.warning("writing the hypothetical passage failed", exc_info=True)
         return Hypothetical(None, "HyDE call failed")
     return Hypothetical(scrub(reply.passage), "written by the model")
