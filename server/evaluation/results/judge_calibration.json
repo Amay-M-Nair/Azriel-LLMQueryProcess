@@ -3,11 +3,10 @@
   "answers": "d99cd6fb0cf1",
   "sample": "all 9 answers the judge or the verdict doubts, then a seeded draw of 41 of the other 79",
   "seed": 7,
-  "labelled": 49,
+  "labelled": 50,
   "labels": {
-    "faithful": 44,
-    "not faithful": 5,
-    "unsure": 1
+    "faithful": 45,
+    "not faithful": 5
   },
   "by": [
     "Claude (Opus 5.5)",
@@ -16,17 +15,17 @@
     "ziiexter"
   ],
   "judge": {
-    "n": 49,
+    "n": 50,
     "kappa": {
-      "value": 0.777272727272727,
+      "value": 0.7777777777777775,
       "ci": [
-        0.3301712548015379,
+        0.3801652892561982,
         1.0
       ]
     },
-    "agreement": 0.9591836734693877,
+    "agreement": 0.96,
     "table": {
-      "owner faithful / judge faithful": 43,
+      "owner faithful / judge faithful": 44,
       "owner faithful / judge not faithful": 1,
       "owner not faithful / judge faithful": 1,
       "owner not faithful / judge not faithful": 4
@@ -37,17 +36,17 @@
     ]
   },
   "verdict": {
-    "n": 49,
+    "n": 50,
     "kappa": {
-      "value": 0.3318181818181822,
+      "value": 0.3333333333333339,
       "ci": [
-        -0.08287292817679544,
-        0.7341772151898733
+        -0.08108108108108034,
+        0.7368421052631577
       ]
     },
-    "agreement": 0.8775510204081632,
+    "agreement": 0.88,
     "table": {
-      "owner faithful / verdict faithful": 41,
+      "owner faithful / verdict faithful": 42,
       "owner faithful / verdict not faithful": 3,
       "owner not faithful / verdict faithful": 3,
       "owner not faithful / verdict not faithful": 2
@@ -246,6 +245,13 @@
     },
     {
       "case_id": "aapl-q3-summary-2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "cvx-employees-fy2025",
       "owner": "faithful",
       "judge": "faithful",
       "judge_score": 1.0,
