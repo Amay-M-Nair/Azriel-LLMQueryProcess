@@ -1,0 +1,415 @@
+{
+  "run": "phase7_rewrite",
+  "answers": "d99cd6fb0cf1",
+  "sample": "all 9 answers the judge or the verdict doubts, then a seeded draw of 41 of the other 79",
+  "seed": 7,
+  "labelled": 50,
+  "labels": {
+    "faithful": 45,
+    "not faithful": 5
+  },
+  "by": [
+    "Claude (Opus 5.5)",
+    "Ziexter",
+    "ziexter",
+    "ziiexter"
+  ],
+  "judge": {
+    "n": 50,
+    "kappa": {
+      "value": 0.7777777777777775,
+      "ci": [
+        0.3801652892561982,
+        1.0
+      ]
+    },
+    "agreement": 0.96,
+    "table": {
+      "owner faithful / judge faithful": 44,
+      "owner faithful / judge not faithful": 1,
+      "owner not faithful / judge faithful": 1,
+      "owner not faithful / judge not faithful": 4
+    },
+    "disagree": [
+      "jnj-q4-sales-fy2025",
+      "jnj-stelara-decline-fy2025"
+    ]
+  },
+  "verdict": {
+    "n": 50,
+    "kappa": {
+      "value": 0.3333333333333339,
+      "ci": [
+        -0.08108108108108034,
+        0.7368421052631577
+      ]
+    },
+    "agreement": 0.88,
+    "table": {
+      "owner faithful / verdict faithful": 42,
+      "owner faithful / verdict not faithful": 3,
+      "owner not faithful / verdict faithful": 3,
+      "owner not faithful / verdict not faithful": 2
+    },
+    "disagree": [
+      "jnj-q4-sales-fy2025",
+      "jnj-stelara-decline-fy2025",
+      "jpm-q3-summary-2025",
+      "jpm-net-income-fy2025-text",
+      "cvx-opec-followup-fy2025",
+      "jnj-q3-segments-summary-2025"
+    ]
+  },
+  "rows": [
+    {
+      "case_id": "aapl-iphone-q3-2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jnj-fiscal-year-definition",
+      "owner": "not faithful",
+      "judge": "not faithful",
+      "judge_score": 0.75,
+      "verdict": "not faithful"
+    },
+    {
+      "case_id": "msft-cloud-growth-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "aapl-employees-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "wmt-comparable-sales-definition",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "cvx-net-income-change-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jpm-net-income-change-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jnj-nine-month-sales-2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "aapl-q4-net-sales-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "wmt-associates-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jnj-q4-sales-fy2025",
+      "owner": "not faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "cvx-mboed-definition",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jpm-results-summary-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jpm-segment-revenue-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "wmt-q4-revenue-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "aapl-fiscal-year-definition",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jnj-stelara-decline-fy2025",
+      "owner": "faithful",
+      "judge": "not faithful",
+      "judge_score": 0.6666666666666666,
+      "verdict": "not faithful"
+    },
+    {
+      "case_id": "wmt-international-share-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jnj-us-sales-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "wmt-sams-club-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jnj-stelara-share-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "wmt-comp-sales-followup-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "wmt-international-followup-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "msft-openai-net-income-fy2026",
+      "owner": "not faithful",
+      "judge": "not faithful",
+      "judge_score": 0.75,
+      "verdict": "not faithful"
+    },
+    {
+      "case_id": "msft-net-income-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jpm-q3-summary-2025",
+      "owner": "not faithful",
+      "judge": "not faithful",
+      "judge_score": 0.9696969696969697,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "aapl-q3-summary-2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "cvx-employees-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "msft-intelligent-cloud-summary-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "aapl-buybacks-9m-2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "msft-azure-q3-2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "cvx-dividend-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "cvx-revenue-q3-2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jpm-net-revenue-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jnj-sales-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jpm-q4-net-income-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "aapl-net-sales-q1-2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jpm-net-income-fy2025-text",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "not faithful"
+    },
+    {
+      "case_id": "msft-revenue-q3-2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "aapl-buybacks-followup-q3-2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "wmt-china-q3-2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "aapl-sales-drivers-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "msft-azure-growth-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "cvx-opec-followup-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "not faithful"
+    },
+    {
+      "case_id": "jpm-rotce-definition",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "aapl-services-growth-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "jnj-q3-segments-summary-2025",
+      "owner": "not faithful",
+      "judge": "not faithful",
+      "judge_score": 0.9,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "aapl-iphone-followup-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "wmt-revenue-growth-fy2026",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    },
+    {
+      "case_id": "cvx-year-summary-fy2025",
+      "owner": "faithful",
+      "judge": "faithful",
+      "judge_score": 1.0,
+      "verdict": "faithful"
+    }
+  ]
+}

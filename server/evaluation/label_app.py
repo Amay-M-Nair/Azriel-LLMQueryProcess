@@ -36,7 +36,7 @@ def loaded():
 
 def marked(text: str) -> str:
     """A passage, escaped, with its figures in bold so the eye finds them."""
-    return re.sub(r"(\$?\(?\d[\d,]*(?:\.\d+)?\)?%?)", r"<b>\1</b>", html.escape(text)).replace("\n", "<br>")
+    return re.sub(r"(\$?\(?\d[\d,]*(?:\.\d+)?\)?%?)", r"<b>\1</b>", html.escape(html.unescape(text))).replace("\n", "<br>")
 
 
 def main() -> None:

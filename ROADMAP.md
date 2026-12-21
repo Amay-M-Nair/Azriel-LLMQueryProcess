@@ -37,7 +37,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 4 Parsing and hybrid retrieval | 6/6 | complete |
 | 5 Reranking, expansion, refusal | 5/5 | complete |
 | 6 Routing and cost | 3/3 | complete |
-| 7 Verification | 4/5 | 7.5 Judge calibration |
+| 7 Verification | 5/5 | complete |
 | 8 Safety and tracing | 0/3 | 8.1 Adversarial set |
 | 9 React frontend and deployment | 0/6 | 9.1 React app |
 <!-- status:end -->
@@ -359,7 +359,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 - [x] **7.4 Verdict**
   - A `verdict` event: supported / partly unsupported / declined.
   - *Done when:* the unsupported-claim rate is reported before and after.
-- [ ] **7.5 Judge calibration**
+- [x] **7.5 Judge calibration**
   - ~50 hand labels vs RAGAS faithfulness.
   - *Done when:* kappa is reported with a CI.
 

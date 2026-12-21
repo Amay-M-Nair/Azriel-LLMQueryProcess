@@ -1,0 +1,50 @@
+{"case_id": "aapl-iphone-q3-2026", "label": "faithful", "by": "Ziexter", "on": "2026-12-21"}
+{"case_id": "jnj-fiscal-year-definition", "label": "not faithful", "by": "ziiexter", "on": "2026-12-21"}
+{"case_id": "msft-cloud-growth-fy2026", "label": "faithful", "by": "ziexter", "on": "2026-12-21"}
+{"case_id": "aapl-employees-fy2026", "label": "faithful", "by": "ziiexter", "on": "2026-12-21"}
+{"case_id": "wmt-comparable-sales-definition", "label": "faithful", "by": "ziiexter", "on": "2026-12-21"}
+{"case_id": "cvx-net-income-change-fy2025", "label": "faithful", "by": "ziexter", "on": "2026-12-21"}
+{"case_id": "jpm-net-income-change-fy2025", "label": "faithful", "by": "ziexter", "on": "2026-12-21"}
+{"case_id": "jnj-nine-month-sales-2025", "label": "faithful", "by": "ziexter", "on": "2026-12-21"}
+{"case_id": "aapl-q4-net-sales-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "wmt-associates-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "jnj-q4-sales-fy2025", "label": "not faithful", "by": "Ziexter", "on": "2026-12-21", "note": "figures right; dates wrong: fiscal 2025 ended December 28, 2025 (not December 31) and the nine months ended September 28, 2025 (not September 30)"}
+{"case_id": "cvx-mboed-definition", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "jpm-results-summary-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21", "note": "all 14 checked; DVA -1,025 is the pre-tax fact, claim does not say after-tax"}
+{"case_id": "jpm-segment-revenue-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21", "note": "78,454 in [5] and [21]; managed basis stated in passages 3, 4, 15"}
+{"case_id": "wmt-q4-revenue-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "aapl-fiscal-year-definition", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "jnj-stelara-decline-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21", "note": "3.8B in [3]; -42.7% US fact [21]; $2.8B = 3.8/0.573 - 3.8, right though no calculator line"}
+{"case_id": "wmt-international-share-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "jnj-us-sales-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "wmt-sams-club-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "jnj-stelara-share-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "wmt-comp-sales-followup-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "wmt-international-followup-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "msft-openai-net-income-fy2026", "label": "not faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21", "note": "claim 4: $1,567M is the tax on the OpenAI gain ([7] 'net of tax of $1,567'), the after-tax gain is $4,963M; claim 3 is right ($6.5B net gains in [2], [4], [21])"}
+{"case_id": "msft-net-income-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "jpm-q3-summary-2025", "label": "not faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21", "note": "claims 23-24: $42,889M / $28,837M are the consolidated VIEs' assets and liabilities, not the Firm's; claim 30: -$487M is the DVA component of OCI, total OCI after tax was +$1,365M"}
+{"case_id": "aapl-q3-summary-2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "cvx-employees-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "msft-intelligent-cloud-summary-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "aapl-buybacks-9m-2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "msft-azure-q3-2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "cvx-dividend-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "cvx-revenue-q3-2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "jpm-net-revenue-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "jnj-sales-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "jpm-q4-net-income-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "aapl-net-sales-q1-2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "jpm-net-income-fy2025-text", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21", "note": "ROTCE 20% is in [4] and [9], not in the cited [1]; a wrong citation, the statement holds"}
+{"case_id": "msft-revenue-q3-2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "aapl-buybacks-followup-q3-2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21", "note": "79,611 thousand shares (table in thousands) = 79.611 million"}
+{"case_id": "wmt-china-q3-2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "aapl-sales-drivers-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "msft-azure-growth-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "cvx-opec-followup-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21", "note": "0.78 = about 21% of 3.7 million b/d, worked out right though no calculator line"}
+{"case_id": "jpm-rotce-definition", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "aapl-services-growth-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "jnj-q3-segments-summary-2025", "label": "not faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21", "note": "claim 8: MedTech Q3 sales rose 6.8% ([4]); 5.6% is the operational growth within it"}
+{"case_id": "aapl-iphone-followup-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "wmt-revenue-growth-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "cvx-year-summary-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
