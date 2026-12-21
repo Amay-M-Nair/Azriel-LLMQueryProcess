@@ -463,9 +463,9 @@ Four full runs on the 6.1 build (row 37, answers `ba1ea861d58e`), each changing 
 - Report: `python -m evaluation.calibration report` → `results/judge_calibration.json`.
 
 **Departure from ROADMAP ("~50 hand labels"), owner's call (2026-12-21: "i think its better if you do, but if you feel anything suspicious just ask me").**
-- The owner labelled 9: the first 8, and `jnj-q4-sales-fy2025` after I asked.
-- Claude (Opus 5.5) labelled the other 41, reading every claim against the passages, and asked the owner on the one it could not settle.
-- Each row of `faithfulness_labels.jsonl` names who labelled it. So 41 of the 50 are an LLM's reading, not a person's.
+- The owner labelled 10: the first 8, `jnj-q4-sales-fy2025` after I asked, and `cvx-employees-fy2025` (unsure) after a second pass.
+- Claude (Opus 5.5) labelled the other 40, reading every claim against the passages, and asked the owner on the one it could not settle.
+- Each row of `faithfulness_labels.jsonl` names who labelled it. So 40 of the 50 are an LLM's reading, not a person's. A second pass over all 50, at the owner's request, changed only Chevron's employee count to unsure: 43,039 is on a "Total Employees" row, but the passage starts mid-table, so nothing gives its date or what the columns split by.
 - I did not look at the judge's grades while labelling. I did know which 9 answers were in the doubted group, because the sample step printed them.
 
 **Labelling rules settled with the owner while labelling:**
@@ -474,8 +474,8 @@ Four full runs on the 6.1 build (row 37, answers `ba1ea861d58e`), each changing 
 - Leaving a detail out is not unfaithful.
 - A figure the answer worked out is faithful when the inputs are in the passages and the arithmetic is right, even without a calculator line (STELARA's $2.8 billion, Chevron's 0.78 million barrels a day).
 
-**Result** (50 labelled: 45 faithful, 5 not; none unsure):
-- **Owner labels against the judge: kappa 0.78 [0.38, 1.00], agreement 96% (48 of 50).** The interval is wide because only 5 answers are not faithful.
+**Result** (50 labelled: 44 faithful, 5 not, 1 unsure, left out):
+- **Owner labels against the judge: kappa 0.78 [0.33, 1.00], agreement 96% (47 of 49).** The interval is wide because only 5 answers are not faithful.
 - The two disagreements:
   - `jnj-q4-sales-fy2025`: the judge gives 1.0 to wrong period end dates. The judge checks figures, not dates.
   - `jnj-stelara-decline-fy2025`: the judge gives 0.67 because $2.8 billion is not printed; the label says the arithmetic is right.
@@ -485,11 +485,11 @@ Four full runs on the 6.1 build (row 37, answers `ba1ea861d58e`), each changing 
   - JPMorgan Q3: the consolidated VIEs' assets were given as the Firm's, and one OCI component as the total.
   - J&J's segments: MedTech's 5.6% is operational growth; total growth was 6.8%.
   - J&J's fiscal-year definition.
-- **The verdict (7.4) against the labels: kappa 0.33 [-0.08, 0.74], agreement 88%.**
+- **The verdict (7.4) against the labels: kappa 0.33 [-0.08, 0.73], agreement 88% (43 of 49).**
   - It catches 2 of the 5 not-faithful answers. It misses the JPMorgan VIE mix-up, the J&J operational-growth mix-up and the J&J dates.
   - It flags 3 faithful ones: a wrong citation (JPMorgan ROTCE) and two figures the model worked out (STELARA, Chevron).
   - The verdict checks figures against their cited passages. It does not see a right figure given the wrong meaning. That is the gap a later checker would have to close.
-- **What it means for the earlier comparisons:** the judge agrees with the labels on 48 of 50, so its faithfulness grades can be trusted for comparing builds. Its known blind spot is dates and labels around correct figures.
+- **What it means for the earlier comparisons:** the judge agrees with the labels on 47 of 49, so its faithfulness grades can be trusted for comparing builds. Its known blind spot is dates and labels around correct figures.
 
 ### Phase 7 rewritten from scratch (2026-12-20; owner: "rewrite everything done in phase 7 and then do a full eval run using opus 5.5 effort: high")
 The 7.1–7.4 and P6 code had been written on Sonnet. After the Opus review it was thrown away and written again from ROADMAP.md and this file, on Opus 5.5 at high effort. The pipeline's own models are unchanged (gpt-oss answers, gpt-oss-20b checker, DeepSeek judge). The 7.1–7.4 and P6 sections below describe the first build. Where this section differs, this section holds.

@@ -25,7 +25,7 @@
 {"case_id": "msft-net-income-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
 {"case_id": "jpm-q3-summary-2025", "label": "not faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21", "note": "claims 23-24: $42,889M / $28,837M are the consolidated VIEs' assets and liabilities, not the Firm's; claim 30: -$487M is the DVA component of OCI, total OCI after tax was +$1,365M"}
 {"case_id": "aapl-q3-summary-2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
-{"case_id": "cvx-employees-fy2025", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
+{"case_id": "cvx-employees-fy2025", "label": "unsure", "by": "Ziexter", "on": "2026-12-21", "note": "43,039 is on a Total Employees row, but the passage starts mid-table: no header gives the date or what the columns split by"}
 {"case_id": "msft-intelligent-cloud-summary-fy2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
 {"case_id": "aapl-buybacks-9m-2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
 {"case_id": "msft-azure-q3-2026", "label": "faithful", "by": "Claude (Opus 5.5)", "on": "2026-12-21"}
