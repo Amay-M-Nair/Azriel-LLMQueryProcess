@@ -13,6 +13,7 @@ from typing import Iterator
 
 import numpy as np
 
+from backend import guards
 from backend.llm import get_provider
 from backend.query_processor import answer_now, process
 from db.keyword import KeywordIndex, LakebaseKeyword
@@ -105,6 +106,8 @@ def settings_of(store: PgVectorStore, snapshot: dict | None = None) -> dict:
                              "candidates": config.FACT_CANDIDATES, "stored": facts_state(store.conn)}
     if config.DECLINE_OUTSIDE_INDEX:
         settings["decline_outside_index"] = True
+    if config.GUARDS:
+        settings["guards"] = {"version": guards.VERSION, "on": sorted(config.GUARDS)}
     if config.CHEAP_HOST:
         settings["cheap_host"] = config.CHEAP_HOST
     if config.ANSWER_HOST:

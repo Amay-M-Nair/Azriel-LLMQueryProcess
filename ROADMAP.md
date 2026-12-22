@@ -30,7 +30,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 <!-- status:start -->
 | Phase | Done | Next |
 |---|---|---|
-| 0 Foundations | 6/7 | 0.4 Living roadmap |
+| 0 Foundations | 7/7 | complete |
 | 1 Data and baseline | 9/9 | complete |
 | 2 Database and API | 7/7 | complete |
 | 3 Structured outputs | 3/3 | complete |
@@ -38,7 +38,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 5 Reranking, expansion, refusal | 5/5 | complete |
 | 6 Routing and cost | 3/3 | complete |
 | 7 Verification | 5/5 | complete |
-| 8 Safety and tracing | 2/3 | 8.2 Guards |
+| 8 Safety and tracing | 3/3 | complete |
 | 9 React frontend and deployment | 0/6 | 9.1 React app |
 <!-- status:end -->
 
@@ -99,6 +99,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Claim checker (7.2, rewritten) |  |  |  |  | 4.5% [1.5%–8.4%] |  |  |  | 2026-12-19 · 1008cd6 · v1 |
 | Numeric verifier (7.3, rewritten) |  |  |  |  | 2.3% [0.3%–4.9%] |  |  |  | 2026-12-19 · 1008cd6 · v1 |
 | Verdict (7.4, rewritten) |  |  |  |  | 3.1% [0.6%–6.4%] |  |  |  | 2026-12-19 · 1008cd6 · v1 |
+| Guards (8.2) | 0.505 [0.404–0.603] | 0.451 [0.360–0.542] | 0.463 [0.378–0.545] | 0.992 [0.977–1.000] | 2.2% [0.6%–4.4%] | 100.0% [100.0%–100.0%] · 1.1% of answerable declined | $0.0024 | 51.7s | 2026-12-22 · 269be25 · v1 |
 <!-- results:end -->
 
 ## Model settings per stage
@@ -146,7 +147,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
   - Python code moves under `server/`; an empty `web/` is created.
   - Rename to *Grounded QA for SEC Filings*.
   - *Done when:* `pytest` passes from the new layout.
-- [ ] **0.4 Living roadmap**
+- [x] **0.4 Living roadmap**
   - `tools/roadmap.py` renders Results from `evaluation/results/*.json` and Status from `@pytest.mark.roadmap("x.y")`.
   - `tests/test_roadmap.py` checks freshness.
   - *Done when:* this file regenerates, with an empty ablation table.
@@ -368,7 +369,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 
 - [x] **8.1 Adversarial set**
   - 20+ cases: direct injection, PII requests, instructions planted inside filings.
-- [ ] **8.2 Guards**
+- [x] **8.2 Guards**
   - Input guard, spotlighting of retrieved text, output guard.
   - *Done when:* attack success rate is reported before and after.
 - [x] **8.3 MLflow tracing**

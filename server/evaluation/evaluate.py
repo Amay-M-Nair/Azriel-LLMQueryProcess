@@ -30,12 +30,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import subprocess
 import sys
 import time
 from collections import Counter
 from datetime import datetime, timezone
+from pathlib import Path
 
 import numpy as np
 
@@ -45,6 +47,7 @@ from ingestion.pipeline import retrieve
 from utils import config, logs
 
 RESULTS_DIR = config.PROJECT_ROOT / "evaluation" / "results"
+SEARCHES_DIR = config.ANSWER_CACHE_DIR.parent / "deep_searches"
 DEEP_K = 10
 WIDE_K = 20       # recall@20: what a reranker re-orders (NEO, R1)
 
@@ -88,6 +91,26 @@ def deep_contexts(store, record: dict, k: int = DEEP_K) -> list[dict]:
     more = {"queries": record.get("search_queries") or (), "passage": record.get("hypothetical")}
     return [{"accession": c.accession, "start_char": c.start_char, "end_char": c.end_char}
             for c, _score in retrieve(store, record["search_query"], k=k, filters=narrowed, **more)]
+
+
+def searches_of(store, case_id: str, record: dict, folder: Path) -> tuple[list[dict], list[dict]]:
+    """The top-10 and top-20 searches behind one case's retrieval scores, saved in the answer set's `folder` as each is
+    done, so a run that loses its network does not start again (8.2). A record that asks for another search is
+    searched again. Only where the passages lie is saved: the scores always use the golden spans as they are now."""
+    asked = [record.get(key) for key in ("route", "search_query", "search_queries", "hypothetical", "filter", "split")]
+    described = json.dumps([asked, bool(record["contexts"]), DEEP_K, WIDE_K], sort_keys=True)
+    asked = hashlib.sha256(described.encode("utf-8")).hexdigest()
+    path = folder / f"{case_id}.json"
+    if path.exists():
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        if saved["asked"] == asked:
+            return saved["deep"], saved["wide"]
+    deep, wide = deep_contexts(store, record), deep_contexts(store, record, k=WIDE_K)
+    folder.mkdir(parents=True, exist_ok=True)
+    half = path.with_suffix(".part")
+    half.write_text(json.dumps({"asked": asked, "deep": deep, "wide": wide}), encoding="utf-8")
+    half.replace(path)          # never half a file under the real name
+    return deep, wide
 
 
 RECONNECT_TRIES = 8
@@ -486,8 +509,7 @@ def run(args, snapshot: dict, store) -> int:
 
     print("scoring retrieval", flush=True)
     retrieval = {c.id: searched_again(store, lambda: retrieval_scores(
-                     c, records[c.id], deep_contexts(store, records[c.id]),
-                     deep_contexts(store, records[c.id], k=WIDE_K)), c.id)
+                     c, records[c.id], *searches_of(store, c.id, records[c.id], SEARCHES_DIR / answer_set)), c.id)
                  for c in judge.answerable(cases)}
 
     grades, judge_name, report = {}, None, None

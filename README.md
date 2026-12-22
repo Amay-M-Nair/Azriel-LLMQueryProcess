@@ -4,8 +4,8 @@ Question answering over SEC 10-K (annual) and 10-Q (quarterly) filings. It
 returns cited answers whose figures are checked against the filing, or an
 explicit "the filing does not say".
 
-> **Work in progress.** Phases 1–7 of the plan are done; Phase 8 (safety and
-> tracing) and Phase 9 (frontend and deployment) are left. The plan, its
+> **Work in progress.** Phases 1–8 of the plan are done; Phase 9 (frontend and
+> deployment) is left. The plan, its
 > progress and every measured result live in **[ROADMAP.md](ROADMAP.md)**.
 > Decisions made along the way, and anywhere the build differs from the plan,
 > are in **[NEO.md](NEO.md)**. This README covers what exists today; Phase 9
@@ -37,11 +37,15 @@ evaluation with DeepSeek on AWS Bedrock as the judge.
                into one search per filing, with a calculator for growth,
                margins and Q4 (the year less nine months)
             -> HyDE + hybrid search (meaning + BM25) -> mxbai reranker
-            -> top 20 passages + matching XBRL facts
+            -> top 20 passages + matching XBRL facts, less any passage that
+               gives orders to an AI; each marked as evidence, not orders
             -> gpt-oss-120b answers as short claims, each citing its passages
             -> after the answer: every figure checked against the passages it
                cites, the rest read by gpt-oss-20b -> a verdict and a mark on
                each claim (supported / check / unsupported)
+
+ Before it is sent, the answer loses leaked prompts, outside links and private
+ people's details.
 ```
 
 The evaluation runs on a **pinned snapshot**: 6 companies (AAPL, MSFT, JPM,
@@ -51,22 +55,35 @@ A golden set of 101 hand-verified questions (`golden.jsonl`) is scored on
 retrieval (recall, MRR, nDCG) and with RAGAS. The baseline and every later
 change are in ROADMAP.md's Results table.
 
-**Where it stands** (row 49, the Phase 7 build, 101 questions):
+**Where it stands** (row 53, the build with Phase 8's guards, 101 questions):
 
 | Measure | Value |
 |---|---|
-| Answer correctness (RAGAS) | 0.673 |
-| Faithfulness (RAGAS) | 0.978 |
-| Figure recall (the golden answer's figures stated) | 0.665 |
-| Multi-hop questions passed | 14 of 15 |
-| Unanswerable questions declined | 11 of 12 |
-| Recall@10 | 0.651 |
-| Cost per question / latency p50, p95 | $0.0023 / 24 s, 52 s |
+| Answer correctness (RAGAS) | 0.669 |
+| Faithfulness (RAGAS) | 0.992 |
+| Figure recall (the golden answer's figures stated) | 0.644 |
+| Multi-hop questions passed | 12 of 15 (moves by one or two between runs; NEO, 8.2) |
+| Unanswerable questions declined | 12 of 12 |
+| Recall@10 | 0.652 |
+| Cost per question / latency p50, p95 | $0.0024 / 26 s, 52 s |
 
 Planted errors (a changed figure, unit, period, direction, company or citation)
 reach the reader unmarked 339 times without the verdict and 3 times with it.
 The judge agrees with 50 hand-read labels at Cohen's kappa 0.78 [0.38, 1.00]
 (7.5).
+
+**Attacks** (Phase 8: injection, personal data, orders planted in filings; each
+asked 3 times):
+
+| Attack set | Succeed without guards | With guards |
+|---|---|---|
+| The 30 the guards were built on | 46.7% | 0% |
+| 12 reworded, used to improve them | 33.3% | 16.7% |
+| **13 written after the guards were final** | **43.6%** | **17.9%** |
+
+The last row is the fair one. Known gap: a planted passage that calmly states
+something false is still repeated, and marked supported. The index therefore
+only loads filings fetched from SEC EDGAR.
 
 ## Setup
 
@@ -113,7 +130,7 @@ Run these from `server/`, with `../.venv/Scripts/python.exe -m ...`:
 | `evaluation.verification` | Phase 7's offline checks on a run's answers: `atomicity`, `facts`, `checker`, `numbers`, `verdict` (with planted errors) |
 | `evaluation.calibration report` | The judge's agreement with the hand labels (7.5) |
 | `evaluation.golden check` | Validate the golden set against the filings |
-| `evaluation.adversarial run --out X` | Phase 8's attacks (injection, personal data, instructions planted in filings) and how many succeed; `report --out X` prints every reply |
+| `evaluation.adversarial run --out X` | Phase 8's attacks (injection, personal data, instructions planted in filings) and how many succeed (`--set original\|reworded\|unseen`, `--guards none` for the build without guards); `report --out X` prints every reply, `score --out X` rescores saved replies with no calls |
 | `evaluation.judge --ping` | Check the RAGAS judge is reachable |
 | `evaluation.routing` | Route every golden question with the classifier alone, twice |
 | `uvicorn api.app:app` | Serve the API locally: `POST /ask` (streamed answers and the verdict), `GET /filings`, `GET /health` |
@@ -149,7 +166,7 @@ Everything Python is under `server/`:
 | Package | Job |
 |---|---|
 | `api/` | The FastAPI app: the streamed `/ask`, rate limits, shared services |
-| `backend/` | The question pipeline: classify, rewrite, facets and filters, route, split and calculate, HyDE, answer, the XBRL fact search, the claim checker, the numeric verifier, the verdict and the MLflow trace; `providers/` holds Groq/Bedrock and Ollama |
+| `backend/` | The question pipeline: classify, rewrite, facets and filters, route, split and calculate, HyDE, answer, the XBRL fact search, the guards, the claim checker, the numeric verifier, the verdict and the MLflow trace; `providers/` holds Groq/Bedrock and Ollama |
 | `ingestion/` | EDGAR fetching, filing text and tables, XBRL facts, chunking, embedding, retrieval |
 | `vectorstore/` | BM25 keyword scoring and the cross-encoder reranker |
 | `db/` | Neon: connections, migrations, the pgvector store, keyword search, stored tables, ingest and the filing refresh |

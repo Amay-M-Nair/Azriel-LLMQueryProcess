@@ -57,6 +57,29 @@ def test_no_retrieval_scores_zero_rather_than_disappearing():
     assert s["recall_at_5"] == 0.0 and s["recall_at_10"] == 0.0
 
 
+def test_a_run_that_lost_its_network_does_not_search_again_for_what_it_had(monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(evaluate, "deep_contexts", lambda store, rec, k=evaluate.DEEP_K: asked.append(k) or [ctx(0, k)])
+    first = evaluate.searches_of(None, "a", record([ctx(0, 50)]), tmp_path)
+    assert first == ([ctx(0, 10)], [ctx(0, 20)]) and asked == [10, 20]
+    assert evaluate.searches_of(None, "a", record([ctx(0, 50)]), tmp_path) == first and asked == [10, 20]
+
+    other = {**record([ctx(0, 50)]), "search_query": "another search"}
+    evaluate.searches_of(None, "a", other, tmp_path)
+    assert asked == [10, 20, 10, 20], "a record that asks for another search is not scored on the saved one"
+
+
+def test_a_search_that_fails_halfway_saves_nothing(monkeypatch, tmp_path):
+    def drops(store, rec, k=evaluate.DEEP_K):
+        if k == evaluate.WIDE_K:
+            raise ConnectionError("the network went")
+        return [ctx(0, k)]
+    monkeypatch.setattr(evaluate, "deep_contexts", drops)
+    with pytest.raises(ConnectionError):
+        evaluate.searches_of(None, "a", record([ctx(0, 50)]), tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
 def test_the_row_has_every_column_with_intervals_and_leaves_refusals_out():
     cases = [case("a"), case("b", spans=((300, 400),)), case("no", type="unanswerable", spans=())]
     records = {"a": record([ctx(100, 200)], seconds=1.0), "b": record([ctx(0, 10)], seconds=3.0),

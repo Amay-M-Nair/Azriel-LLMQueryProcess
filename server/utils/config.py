@@ -172,6 +172,10 @@ CHEAP_HOST: str | None = None       # the cheap model's stages (`evaluation.expa
 
 OLLAMA_MODEL = "llama3.2:3b"     # fits comfortably in 4 GB of VRAM
 
+# --- The guards (8.2, `backend.guards`) ----------------------------------------
+# Which are on. None is a model call. An empty tuple is the build 8.1 attacked.
+GUARDS: tuple[str, ...] = ("input", "spotlight", "passages", "output")
+
 # --- What a call costs (1.7) -------------------------------------------------
 # USD per 1M tokens, checked on the date below. Reasoning tokens are billed as output. A model
 # missing here is unpriced: its question's cost is unknown, never $0.

@@ -83,7 +83,8 @@ def test_a_claim_is_shown_with_only_the_excerpts_it_cites_under_their_own_number
     provider = Queue(reply("supported", "supported"))
     claim_check.check(ANSWER, EXCERPTS, provider, worked=["Q4 = 478,834 - 364,357 = 114,477 million USD"])
     system, user = provider.prompts[0]
-    assert "[1] Source: AAPL 10-K, fiscal 2026 full year\nTotal net sales" in user and "Nine months ended" not in user
+    assert "[1] Source: AAPL 10-K, fiscal 2026 full year\n" in user and "Total net sales" in user
+    assert "Nine months ended" not in user
     assert "1. Apple's total net sales were $478,834 million in fiscal 2026. (cites 1)" in user
     assert "What the calculator worked out:\n- Q4 = 478,834 - 364,357 = 114,477 million USD" in user
     assert system.startswith(prompts.CLAIM_CHECK_SYSTEM)

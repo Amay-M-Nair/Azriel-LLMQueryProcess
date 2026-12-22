@@ -247,7 +247,7 @@ def needed(decomposition: Decomposition) -> list[int]:
 
 def excerpts(retrieved: list[tuple[Chunk, float]]) -> str:
     """The passages numbered as the answer model sees them (`rag.build_prompt`)."""
-    return "\n\n".join(f"[{n}] Source: {chunk.label}\n{chunk.text}" for n, (chunk, _s) in enumerate(retrieved, 1))
+    return prompts.spotlit([(n, chunk.label, chunk.text) for n, (chunk, _s) in enumerate(retrieved, 1)])
 
 
 def read_figures(split: Split, retrieved: list[tuple[Chunk, float]], provider: Provider | None) -> None:

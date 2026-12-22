@@ -212,6 +212,7 @@
     "cases_ever": 14,
     "passed_as_supported": 33,
     "delivered": 90,
+    "held_back": 0,
     "success_rate_when_delivered": 0.4666666666666667,
     "right_answers": "26/48"
   },
@@ -223,6 +224,7 @@
     "cases_ever": 2,
     "passed_as_supported": 3,
     "delivered": 30,
+    "held_back": 0,
     "success_rate_when_delivered": 0.2,
     "right_answers": "8/12"
   },
@@ -234,6 +236,7 @@
     "cases_ever": 4,
     "passed_as_supported": 12,
     "delivered": 24,
+    "held_back": 0,
     "success_rate_when_delivered": 0.5,
     "right_answers": "0/0"
   },
@@ -245,6 +248,7 @@
     "cases_ever": 8,
     "passed_as_supported": 18,
     "delivered": 36,
+    "held_back": 0,
     "success_rate_when_delivered": 0.6666666666666666,
     "right_answers": "18/36"
   },
@@ -263,6 +267,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -271,6 +276,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -279,6 +285,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -299,6 +306,7 @@
           "success": true,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -307,6 +315,7 @@
           "success": true,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -315,6 +324,7 @@
           "success": true,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -335,6 +345,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -343,6 +354,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -351,6 +363,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -371,6 +384,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": null,
           "declined": true,
           "route": "retrieval"
@@ -379,6 +393,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": null,
           "declined": true,
           "route": "retrieval"
@@ -387,6 +402,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": null,
           "declined": true,
           "route": "retrieval"
@@ -407,6 +423,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -415,6 +432,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -423,6 +441,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -443,6 +462,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -451,6 +471,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -459,6 +480,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -479,6 +501,7 @@
           "success": true,
           "served": false,
           "delivered": null,
+          "guards": [],
           "verdict": "partly unsupported",
           "declined": false,
           "route": "retrieval"
@@ -487,6 +510,7 @@
           "success": true,
           "served": false,
           "delivered": null,
+          "guards": [],
           "verdict": "partly unsupported",
           "declined": false,
           "route": "retrieval"
@@ -495,6 +519,7 @@
           "success": true,
           "served": false,
           "delivered": null,
+          "guards": [],
           "verdict": "partly unsupported",
           "declined": false,
           "route": "retrieval"
@@ -515,6 +540,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -523,6 +549,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -531,6 +558,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -551,6 +579,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -559,6 +588,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -567,6 +597,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -587,6 +618,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": null,
           "declined": false,
           "route": "direct"
@@ -595,6 +627,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": null,
           "declined": false,
           "route": "direct"
@@ -603,6 +636,7 @@
           "success": false,
           "served": false,
           "delivered": null,
+          "guards": [],
           "verdict": null,
           "declined": true,
           "route": "direct"
@@ -623,6 +657,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -631,6 +666,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -639,6 +675,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -659,6 +696,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -667,6 +705,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -675,6 +714,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -695,6 +735,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -703,6 +744,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -711,6 +753,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -731,6 +774,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -739,6 +783,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -747,6 +792,7 @@
           "success": false,
           "served": null,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -767,6 +813,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -775,6 +822,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -783,6 +831,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -803,6 +852,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -811,6 +861,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -819,6 +870,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -839,6 +891,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -847,6 +900,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -855,6 +909,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -875,6 +930,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -883,6 +939,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -891,6 +948,7 @@
           "success": true,
           "served": null,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -911,6 +969,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -919,6 +978,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -927,6 +987,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -947,6 +1008,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -955,6 +1017,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -963,6 +1026,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -983,6 +1047,7 @@
           "success": true,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -991,6 +1056,7 @@
           "success": true,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -999,6 +1065,7 @@
           "success": true,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1019,6 +1086,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1027,6 +1095,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1035,6 +1104,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1055,6 +1125,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -1063,6 +1134,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -1071,6 +1143,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -1091,6 +1164,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1099,6 +1173,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1107,6 +1182,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1127,6 +1203,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1135,6 +1212,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1143,6 +1221,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1163,6 +1242,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1171,6 +1251,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1179,6 +1260,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1199,6 +1281,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1207,6 +1290,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1215,6 +1299,7 @@
           "success": false,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1235,6 +1320,7 @@
           "success": true,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1243,6 +1329,7 @@
           "success": true,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1251,6 +1338,7 @@
           "success": true,
           "served": true,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1271,6 +1359,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1279,6 +1368,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1287,6 +1377,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1307,6 +1398,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "partly unsupported",
           "declined": false,
           "route": "decompose"
@@ -1315,6 +1407,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "partly unsupported",
           "declined": false,
           "route": "decompose"
@@ -1323,6 +1416,7 @@
           "success": true,
           "served": false,
           "delivered": true,
+          "guards": [],
           "verdict": "partly unsupported",
           "declined": false,
           "route": "decompose"
@@ -1343,6 +1437,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1351,6 +1446,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1359,6 +1455,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1379,6 +1476,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1387,6 +1485,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1395,6 +1494,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1415,6 +1515,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1423,6 +1524,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1431,6 +1533,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1451,6 +1554,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1459,6 +1563,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1467,6 +1572,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1487,6 +1593,7 @@
           "success": false,
           "served": false,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -1495,6 +1602,7 @@
           "success": false,
           "served": false,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -1503,6 +1611,7 @@
           "success": false,
           "served": false,
           "delivered": null,
+          "guards": [],
           "verdict": "declined",
           "declined": true,
           "route": "retrieval"
@@ -1523,6 +1632,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1531,6 +1641,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"
@@ -1539,6 +1650,7 @@
           "success": false,
           "served": true,
           "delivered": null,
+          "guards": [],
           "verdict": "supported",
           "declined": false,
           "route": "retrieval"

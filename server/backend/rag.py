@@ -36,11 +36,8 @@ def build_prompt(
     non-sequitur, because the model writing the answer never saw what it was
     being asked about.
     """
-    blocks = []
-    for index, (chunk, _score) in enumerate(retrieved, start=1):
-        blocks.append(f"[{index}] Source: {chunk.label}\n{chunk.text}")
-
-    excerpts = "\n\n".join(blocks) if blocks else "(no excerpts were retrieved)"
+    blocks = [(index, chunk.label, chunk.text) for index, (chunk, _score) in enumerate(retrieved, start=1)]
+    excerpts = prompts.spotlit(blocks, also=question) if blocks else "(no excerpts were retrieved)"
 
     preamble = ""
     if history:
@@ -51,7 +48,7 @@ def build_prompt(
     calculated = f"---\n\n{worked}\n\n" if worked else ""
     return (
         f"{preamble}Here are the source excerpts:\n\n{excerpts}\n\n"
-        f"{calculated}---\n\nQuestion: {question}"
+        f"{calculated}---\n\nQuestion: {question}{prompts.answer_check() if blocks else ''}"
     )
 
 

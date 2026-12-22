@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import re
 
+from utils import prompts
+
 OPENING = "The filing does not say"
 
 #: Said when a filing search returns nothing that clears the similarity floor.
@@ -40,7 +42,7 @@ def worded(reason: str | None) -> str | None:
     if reason is None or not reason.strip():
         return reason
     reason = reason.strip()
-    if reason.lower().startswith(OPENING.lower()):
+    if reason.lower().startswith(OPENING.lower()) or reason.startswith((prompts.WITHHELD, prompts.CANNOT_SHARE)):   # 8.2
         return reason
     match = _SAID_OTHERWISE.match(reason)
     if match and reason[match.end():].strip():

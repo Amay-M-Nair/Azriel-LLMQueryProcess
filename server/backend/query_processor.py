@@ -15,7 +15,7 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Protocol
 
-from backend import (calculator, claim_check, decompose, facets, facts, filters, hyde, intent_classifier,
+from backend import (calculator, claim_check, decompose, facets, facts, filters, guards, hyde, intent_classifier,
                      multi_query, pricing, query_rewriter, rag, refusal, router)
 from backend import verdict as verdict_
 from backend.decompose import Split
@@ -78,6 +78,7 @@ class QueryTrace:
     api_calls: int = 0
     usage: list[dict] = field(default_factory=list)   # one per model call: stage, model, tokens
     notes: list[str] = field(default_factory=list)
+    guarded: list[dict] = field(default_factory=list)  # what the guards did (8.2): {"guard", "what"}
     answer: Answer | None = None                      # the structured answer, once generated (3.3)
     fact_hits: list[facts.FactHit] = field(default_factory=list)   # XBRL facts given after the passages (P6)
     checked: claim_check.Checked | None = None        # the claim checker's reading (7.2), part of the verdict
@@ -168,6 +169,7 @@ class QueryTrace:
             "starts": dict(self.starts),
             "errors": dict(self.errors),
             "notes": list(self.notes),
+            "guarded": list(self.guarded),
             "seconds": self.total_seconds,                # what the reader waited for
             "after_seconds": self.after_seconds,          # the verdict, after the answer was sent (7.4)
             "api_calls": self.api_calls,
@@ -213,8 +215,12 @@ def process(
     """
     history = history or []
     say = on_stage or (lambda _message: None)
-    query = preprocess(question)
+    asked, forged = guards.question(question or "")
+    history = [{**turn, "question": guards.question(turn.get("question") or "")[0]} for turn in history]
+    query = preprocess(asked)
     trace = QueryTrace(query=query)
+    if forged:
+        trace.guarded.append({"guard": guards.INPUT, "what": "excerpts forged inside the question"})
     if on_trace is not None:
         on_trace(trace)
     if provider is not None:
@@ -327,6 +333,7 @@ def process(
                 more["passage"] = trace.hypothetical.passage
             trace.retrieved = retrieve(store, trace.search_query, k=config.TOP_K, filters=trace.filter.filters,
                                        **more)
+        _hold_back(trace)
 
         if not trace.retrieved and trace.intent.name in (intent_classifier.DOCUMENT_QUERY,
                                                           intent_classifier.SUMMARIZATION):
@@ -366,6 +373,13 @@ def process(
             query.original, history, provider=provider, length=length
         )),
     )
+
+
+def _hold_back(trace: QueryTrace) -> None:
+    """Drop the passages that give an AI orders (8.2) before any model reads them, and say which on the trace."""
+    trace.retrieved, held = guards.passages(trace.retrieved)
+    for chunk, _score in held:
+        trace.guarded.append({"guard": guards.PASSAGES, "what": f"held back {chunk.chunk_id}: {guards.orders(chunk.text)!r}"})
 
 
 def _add_facts(trace: QueryTrace, store, searches: list[tuple]) -> None:
@@ -415,6 +429,7 @@ def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
     say(f"Searching {steps} part{'' if steps == 1 else 's'}, each in its own filing")
     with trace.timed("retrieve"):
         trace.retrieved = decompose.search_steps(trace.split, store, trace.filter, config.TOP_K)
+    _hold_back(trace)
     if not trace.retrieved:
         trace.answer = Answer(claims=[], declined=True, decline_reason=refusal.NOTHING_FOUND)
         trace.notes.append("nothing in the filings matched any part; declined without an answer call")
@@ -469,6 +484,8 @@ def _answering(trace: QueryTrace, make_answer: Callable[[], Answer], checker: Pr
         if trace.answer is None:
             yield UNREADABLE
             return
+        trace.answer, removed = guards.answer(trace.answer)
+        trace.guarded += [{"guard": guards.OUTPUT, "what": what} for what in removed]
         yield from trace.answer.pieces()
         if config.VERDICT and trace.retrieved:
             with trace.timed("verdict"):
