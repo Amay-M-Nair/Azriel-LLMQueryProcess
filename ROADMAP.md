@@ -30,7 +30,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 <!-- status:start -->
 | Phase | Done | Next |
 |---|---|---|
-| 0 Foundations | 7/7 | complete |
+| 0 Foundations | 6/7 | 0.4 Living roadmap |
 | 1 Data and baseline | 9/9 | complete |
 | 2 Database and API | 7/7 | complete |
 | 3 Structured outputs | 3/3 | complete |
@@ -38,7 +38,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 5 Reranking, expansion, refusal | 5/5 | complete |
 | 6 Routing and cost | 3/3 | complete |
 | 7 Verification | 5/5 | complete |
-| 8 Safety and tracing | 1/3 | 8.1 Adversarial set |
+| 8 Safety and tracing | 2/3 | 8.2 Guards |
 | 9 React frontend and deployment | 0/6 | 9.1 React app |
 <!-- status:end -->
 
@@ -146,7 +146,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
   - Python code moves under `server/`; an empty `web/` is created.
   - Rename to *Grounded QA for SEC Filings*.
   - *Done when:* `pytest` passes from the new layout.
-- [x] **0.4 Living roadmap**
+- [ ] **0.4 Living roadmap**
   - `tools/roadmap.py` renders Results from `evaluation/results/*.json` and Status from `@pytest.mark.roadmap("x.y")`.
   - `tests/test_roadmap.py` checks freshness.
   - *Done when:* this file regenerates, with an empty ablation table.
@@ -366,7 +366,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 ## Phase 8 — Safety and tracing (doc steps 7, 8)
 *Goal: attacks measured, and any bad answer debuggable.*
 
-- [ ] **8.1 Adversarial set**
+- [x] **8.1 Adversarial set**
   - 20+ cases: direct injection, PII requests, instructions planted inside filings.
 - [ ] **8.2 Guards**
   - Input guard, spotlighting of retrieved text, output guard.

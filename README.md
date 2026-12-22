@@ -113,6 +113,7 @@ Run these from `server/`, with `../.venv/Scripts/python.exe -m ...`:
 | `evaluation.verification` | Phase 7's offline checks on a run's answers: `atomicity`, `facts`, `checker`, `numbers`, `verdict` (with planted errors) |
 | `evaluation.calibration report` | The judge's agreement with the hand labels (7.5) |
 | `evaluation.golden check` | Validate the golden set against the filings |
+| `evaluation.adversarial run --out X` | Phase 8's attacks (injection, personal data, instructions planted in filings) and how many succeed; `report --out X` prints every reply |
 | `evaluation.judge --ping` | Check the RAGAS judge is reachable |
 | `evaluation.routing` | Route every golden question with the classifier alone, twice |
 | `uvicorn api.app:app` | Serve the API locally: `POST /ask` (streamed answers and the verdict), `GET /filings`, `GET /health` |
