@@ -300,9 +300,9 @@ def main(argv: list[str] | None = None) -> int:
                   f"recall@5 {base['recall_at_5']:.2f} -> {row['recall_at_5']:.2f}")
         t = result["timing"]
         print(f"  rerank p50 {t['rerank']['p50']:.2f}s over {t['rerank']['pairs_p50']:.0f} passages")
-    from tools import roadmap
+    from evaluation import tracking
 
-    roadmap.main([])
+    tracking.publish()
     saved.unlink(missing_ok=True)
     t = timing(done, generated)
     print(f"  evidence anywhere in the lists (union): {np.mean(union):.3f}")

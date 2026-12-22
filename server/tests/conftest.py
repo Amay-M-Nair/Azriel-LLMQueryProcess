@@ -55,6 +55,14 @@ def _without_facts(request, monkeypatch):
         monkeypatch.setattr(config, "FACTS", False)
 
 
+@pytest.fixture(autouse=True)
+def _without_tracing(monkeypatch):
+    """A machine with TRACING=1 in its .env must not fill its MLflow store with the tests' questions (8.3)."""
+    from utils import config
+
+    monkeypatch.setattr(config, "TRACING", False)
+
+
 @pytest.fixture(scope="session")
 def neon_admin():
     """One connection for creating and dropping schemas, shared: each new

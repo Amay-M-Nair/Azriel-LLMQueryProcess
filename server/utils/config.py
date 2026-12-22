@@ -230,6 +230,13 @@ API_MAX_HISTORY_CHARS = 4_000  # per turn
 API_TRUST_FORWARDED_FOR = os.environ.get("TRUST_FORWARDED_FOR", "") == "1"
 API_KEYWORD_RECHECK_SECONDS = 300   # how often to check whether the chunks changed
 
+# --- Tracing (8.3) -----------------------------------------------------------
+# MLflow keeps the ablation runs and a trace of each question. The evaluation always logs; the API only with
+# TRACING=1, because a trace holds the visitor's question.
+TRACING = os.environ.get("TRACING", "") == "1"
+MLFLOW_DIR = DATA_DIR / "mlflow"
+MLFLOW_URI = os.environ.get("MLFLOW_TRACKING_URI") or f"sqlite:///{(MLFLOW_DIR / 'mlflow.db').as_posix()}"
+
 # --- Logging ---------------------------------------------------------------
 # Set LOG_FILE to None to keep everything on stderr.
 LOG_LEVEL = "INFO"

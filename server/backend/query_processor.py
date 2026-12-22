@@ -73,6 +73,8 @@ class QueryTrace:
     split: Split | None = None                        # the split route's plan, searches and figures (6.1)
     retrieved: list[tuple[Chunk, float]] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)
+    starts: dict[str, int] = field(default_factory=dict)       # when each stage began, epoch nanoseconds (8.3)
+    errors: dict[str, str] = field(default_factory=dict)       # a stage that raised, and what it said (8.3)
     api_calls: int = 0
     usage: list[dict] = field(default_factory=list)   # one per model call: stage, model, tokens
     notes: list[str] = field(default_factory=list)
@@ -124,11 +126,58 @@ class QueryTrace:
 
     @contextmanager
     def timed(self, stage: str):
+        self.starts[stage] = time.time_ns()
         started = time.monotonic()
         try:
             yield
+        except Exception as exc:
+            self.errors[stage] = logs.redact(f"{type(exc).__name__}: {exc}")
+            raise
         finally:
             self.timings[stage] = time.monotonic() - started
+
+    def record(self, response: str | None) -> dict:
+        """Everything the question's journey left behind, as plain data. The evaluation caches it with each answer,
+        and `backend.tracing` turns it into an MLflow trace (8.3), so both describe the same run."""
+        return {
+            "question": self.query.original,
+            "response": response,
+            "contexts": [
+                {"chunk_id": c.chunk_id, "accession": c.accession, "start_char": c.start_char,
+                 "end_char": c.end_char, "text": c.text, "score": score, "kind": c.kind}
+                for c, score in self.retrieved
+            ],
+            "verdict": self.verdict.as_event() if self.verdict else None,
+            "checker_reason": self.checked.reason if self.checked else None,
+            "intent": self.intent.name if self.intent else None,
+            "intent_method": self.intent.method if self.intent else None,
+            "intent_reason": self.intent.reason if self.intent else None,
+            "rewrite_reason": self.rewrite.reason if self.rewrite else None,
+            "facets": self.facets.result.model_dump() if self.facets and self.facets.result else None,
+            "facets_reason": self.facets.reason if self.facets else None,
+            "filter": list(self.filter.filters.accessions) if self.filter and self.filter.filters else None,
+            "filter_reason": self.filter.reason if self.filter else None,
+            "route": self.route.name if self.route else None,
+            "search_query": self.search_query,
+            "search_queries": self.expansion.queries if self.expansion else None,
+            "expansion_reason": self.expansion.reason if self.expansion else None,
+            "hypothetical": self.hypothetical.passage if self.hypothetical else None,
+            "hypothetical_reason": self.hypothetical.reason if self.hypothetical else None,
+            "split": self.split.record() if self.split else None,
+            "timings": dict(self.timings),
+            "starts": dict(self.starts),
+            "errors": dict(self.errors),
+            "notes": list(self.notes),
+            "seconds": self.total_seconds,                # what the reader waited for
+            "after_seconds": self.after_seconds,          # the verdict, after the answer was sent (7.4)
+            "api_calls": self.api_calls,
+            "answer": self.answer.model_dump() if self.answer else None,
+            "declined": self.answer.declined if self.answer else None,
+            "invalid": self.invalid,
+            "usage": self.usage,
+            "tokens": self.tokens,
+            "cost": self.cost,
+        }
 
 
 @dataclass
@@ -153,16 +202,21 @@ def process(
     on_stage: Callable[[str], None] | None = None,
     length: str = prompts.DEFAULT_LENGTH,
     connect: Callable | None = None,
+    on_trace: Callable[[QueryTrace], None] | None = None,
 ) -> Plan:
     """Preprocess, classify, route, and prepare the answer.
 
     `connect` lends a database connection after the answer is sent, for the verdict's table reads (7.4); the
     API's connection is closed by then. Without it, the store's own is used if it has one.
+
+    `on_trace` is handed the trace as soon as it exists, so a question whose planning raises still leaves one (8.3).
     """
     history = history or []
     say = on_stage or (lambda _message: None)
     query = preprocess(question)
     trace = QueryTrace(query=query)
+    if on_trace is not None:
+        on_trace(trace)
     if provider is not None:
         provider = provider.metered(trace.usage.append, trace.record_invalid)
 

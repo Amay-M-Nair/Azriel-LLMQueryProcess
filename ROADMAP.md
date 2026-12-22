@@ -38,7 +38,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 5 Reranking, expansion, refusal | 5/5 | complete |
 | 6 Routing and cost | 3/3 | complete |
 | 7 Verification | 5/5 | complete |
-| 8 Safety and tracing | 0/3 | 8.1 Adversarial set |
+| 8 Safety and tracing | 1/3 | 8.1 Adversarial set |
 | 9 React frontend and deployment | 0/6 | 9.1 React app |
 <!-- status:end -->
 
@@ -371,7 +371,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 - [ ] **8.2 Guards**
   - Input guard, spotlighting of retrieved text, output guard.
   - *Done when:* attack success rate is reported before and after.
-- [ ] **8.3 MLflow tracing**
+- [x] **8.3 MLflow tracing**
   - A span per stage; ablation runs logged as MLflow runs.
   - *Done when:* a bad answer can be traced to its failing stage.
 

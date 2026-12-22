@@ -183,9 +183,9 @@ def main(argv: list[str] | None = None) -> int:
                                                           newline="\n")
         print(f"{label}: " + ", ".join(f"{k} {p['this']:.3f} ({p['difference']:+.3f} [{p['ci'][0]:+.3f}, "
                                        f"{p['ci'][1]:+.3f}])" for k, p in paired.items()), flush=True)
-    from tools import roadmap
+    from evaluation import tracking
 
-    roadmap.main([])
+    tracking.publish()
     return 0
 
 

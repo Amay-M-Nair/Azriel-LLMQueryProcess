@@ -167,9 +167,9 @@ def main(argv: list[str] | None = None) -> int:
                                        f"{p['ci'][1]:+.3f}])" for k, p in paired.items())
               + f"; cut short {seen[name]['short']}, top-1 cosine {result['floor']['median_top1_cosine']:.2f}",
               flush=True)
-    from tools import roadmap
+    from evaluation import tracking
 
-    roadmap.main([])
+    tracking.publish()
     return 0
 
 

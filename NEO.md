@@ -211,6 +211,28 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 
 ## Decisions within the roadmap
 
+### 8.3 — MLflow tracing (2026-12-22; built before 8.1 and 8.2, owner: "could we start with 8.3")
+**Built:**
+- `backend/tracing.py`: one question as an MLflow trace, a span per stage. Each span holds what the stage was given, what it gave, why, and its model calls (model, host, tokens, cost).
+- `evaluation/tracking.py`: each results file as an MLflow run (settings as parameters, metrics with their intervals, the file as an artifact), and a trace for each of a run's answers.
+- `QueryTrace` now also keeps when each stage began and what a stage that raised said. `QueryTrace.record` is the one description of a question, used by the answer cache and the traces.
+
+**Choices:**
+- **Traces are built after the answer, from its record,** not while it runs. MLflow cannot slow or break an answer, and answers cached before 8.3 became traces with no model call. Those older records have no start times, so their stages are laid end to end: the lengths are measured, the gaps between stages are not.
+- **A bad answer's failing stage** comes from the 5.5 taxonomy's cause: parsing and ranking → `retrieve`, filter → `facets`, rewrite → `rewrite`, generation and wrong refusal → `answer`. A question declined before the answer was written failed in the last stage that ran.
+- **In the app there is no reference answer,** so the trace only points at what the pipeline itself knew: a stage that raised, a call that failed and fell back, a decline before the answer, or claims the verdict rejects. An answer that is wrong but passes the verdict is not marked.
+- **The API traces only with `TRACING=1`,** because a trace holds the visitor's question. The evaluation always logs.
+- **The store is local** (`data/mlflow`, SQLite, not in git). It can be rebuilt from the results files and the answer cache. MLflow's usage telemetry is off in our code; the dashboard is started separately and needs `MLFLOW_DISABLE_TELEMETRY=true` itself (README).
+- New full runs save their settings in the results file. Earlier ones only have the answers' hash, so their MLflow runs have few parameters.
+
+**On the current build (row 49):** all 53 past runs are logged, and row 49 has 101 traces. 17 answers are tagged bad: **9 fail in `retrieve`, 8 in `answer`.**
+- These are the 5.5 rules' tags and have not been checked by hand. On the 5.4 run the rules over-counted (12 real of 23), mostly by marking a right answer down for leaving out context.
+- Worked example, `jnj-stelara-decline-fy2025`: the worldwide STELARA row ("6,078 | 10,361 | (41.3)") was not among the 26 excerpts, so `figures` read both steps as null, the calculator had nothing to subtract, and the answer used U.S. sales. The failing stage is `retrieve`, not `answer`.
+
+**Commands:** `python -m evaluation.tracking explain --run phase7_rewrite [--case X]`. `python -m evaluation.failures` overwrites 5.5's hand-checked `failure_taxonomy.json` whatever `--run` says; `explain` writes nothing.
+
+**Version checked (2026-12-22):** mlflow 3.19.0, the newest; it moved opentelemetry-api from 1.45.2 to 1.46.2, and `pip check` is clean. The full package is for this machine: the deployed service does not import it unless `TRACING=1`.
+
 ### 9.1–9.3 — The interface (2026-12-15; built ahead of order, D14)
 **Versions checked (2026-12-15):** Node.js 26.15.0 LTS (not installed on this PC: the official zip, checksum checked against `SHASUMS256.txt`, runs from the session's temp folder for now); npm 11.21.3; Vite 8.4.3; React / React DOM 19.3.1; TypeScript 7.0.2; @vitejs/plugin-react 6.3.1; Vitest 5.1.2. All pinned exactly in `web/package.json`.
 

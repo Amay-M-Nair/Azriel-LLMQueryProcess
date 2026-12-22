@@ -52,8 +52,8 @@ def facts_state(conn) -> dict:
     return {"count": count, "max_id": top}
 
 
-def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
-    """A short hash of everything that decides what an answer will be.
+def settings_of(store: PgVectorStore, snapshot: dict | None = None) -> dict:
+    """Everything that decides what an answer will be: what `fingerprint` hashes, and an MLflow run's parameters (8.3).
 
     The index is described by the chunks the store searches (count, highest
     id, total words, scope) and its keyword engine, so the FAISS-era answers
@@ -109,7 +109,12 @@ def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
         settings["cheap_host"] = config.CHEAP_HOST
     if config.ANSWER_HOST:
         settings["answer_host"] = config.ANSWER_HOST
-    blob = json.dumps(settings, sort_keys=True, default=str)
+    return settings
+
+
+def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
+    """A short hash of `settings_of`: the name of the answer set these settings make."""
+    blob = json.dumps(settings_of(store, snapshot), sort_keys=True, default=str)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
 
 
@@ -131,42 +136,8 @@ def answer(case: golden.GoldenCase, store: PgVectorStore, cache_dir: Path, provi
 
     plan = process(case.question, store=store, history=history_of(case), provider=provider or get_provider())
     response = answer_now(plan)
-    trace = plan.trace
-    record = {
-        "case_id": case.id,
-        "question": case.question,
-        "response": response,
-        "contexts": [
-            {"chunk_id": c.chunk_id, "accession": c.accession, "start_char": c.start_char,
-             "end_char": c.end_char, "text": c.text, "score": score, "kind": c.kind}
-            for c, score in plan.sources
-        ],
-        "verdict": trace.verdict.as_event() if trace.verdict else None,
-        "intent": trace.intent.name if trace.intent else None,
-        "intent_method": trace.intent.method if trace.intent else None,
-        "intent_reason": trace.intent.reason if trace.intent else None,
-        "rewrite_reason": trace.rewrite.reason if trace.rewrite else None,
-        "facets": trace.facets.result.model_dump() if trace.facets and trace.facets.result else None,
-        "facets_reason": trace.facets.reason if trace.facets else None,
-        "filter": list(trace.filter.filters.accessions) if trace.filter and trace.filter.filters else None,
-        "filter_reason": trace.filter.reason if trace.filter else None,
-        "route": trace.route.name if trace.route else None,
-        "search_query": trace.search_query,
-        "search_queries": trace.expansion.queries if trace.expansion else None,
-        "hypothetical": trace.hypothetical.passage if trace.hypothetical else None,
-        "split": trace.split.record() if trace.split else None,
-        "timings": trace.timings,
-        "seconds": trace.total_seconds,                # what the reader waited for
-        "after_seconds": trace.after_seconds,          # the verdict, after the answer was sent (7.4)
-        "api_calls": trace.api_calls,
-        "answer": trace.answer.model_dump() if trace.answer else None,
-        "declined": trace.answer.declined if trace.answer else None,
-        "invalid": trace.invalid,
-        "usage": trace.usage,
-        "tokens": trace.tokens,
-        "cost": trace.cost,
-        "answered_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-    }
+    record = {"case_id": case.id, **plan.trace.record(response), "question": case.question,
+              "answered_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
     return record

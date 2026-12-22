@@ -160,9 +160,9 @@ def main(argv: list[str] | None = None) -> int:
               f"recall@5 {base['recall_at_5']:.2f} -> {row['recall_at_5']:.2f}")
     if calls:
         print(f"  planner p50 {np.percentile(calls, 50):.1f}s, p95 {np.percentile(calls, 95):.1f}s")
-    from tools import roadmap
+    from evaluation import tracking
 
-    roadmap.main([])
+    tracking.publish()
     return 0
 
 

@@ -214,9 +214,9 @@ def main(argv: list[str] | None = None) -> int:
         "per_case": per,
     }
     (RESULTS_DIR / f"{out}.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
-    from tools import roadmap
+    from evaluation import tracking
 
-    roadmap.main([])
+    tracking.publish()
     saved.unlink(missing_ok=True)
     for key, p in paired.items():
         print(f"  {key:13} {p['before']:.3f} -> {p['after']:.3f}  diff {p['difference']:+.3f} "

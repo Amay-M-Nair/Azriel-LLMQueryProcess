@@ -22,7 +22,8 @@
               left to refusal accuracy (5.4).
   4. write    evaluation/results/{out}.json: every metric as a mean with a 95%
               bootstrap interval, plus $/query and p50/p95 latency (1.7). The
-              Results block of ROADMAP.md is re-rendered from it.
+              Results block of ROADMAP.md is re-rendered from it, and the run and
+              a trace of every answer go to MLflow (tracking.py, 8.3).
 """
 
 from __future__ import annotations
@@ -469,6 +470,7 @@ def run(args, snapshot: dict, store) -> int:
     config.BEDROCK_AFTER_WAIT = config.GROQ_MAX_WAIT
 
     cases = golden.load(golden.GOLDEN)
+    settings = answers.settings_of(store, snapshot)      # saved with the row, and an MLflow run's parameters (8.3)
     answer_set = answers.fingerprint(store, snapshot)
     answer_dir = config.ANSWER_CACHE_DIR / answer_set
     print(f"{len(cases)} cases, snapshot v{snapshot['version']}, {len(store)} chunks in Neon "
@@ -499,11 +501,13 @@ def run(args, snapshot: dict, store) -> int:
 
     result = build_result(args.name, args.order, cases, records, retrieval, grades, judge_name,
                           snapshot, answer_set, report.errors if report else [])
+    result["settings"] = settings
     path = RESULTS_DIR / f"{args.out}.json"
     path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
 
-    from tools import roadmap
-    roadmap.main([])
+    from evaluation import tracking
+
+    tracking.publish(args.out, traces=True)
 
     m = result["metrics"]
     show = lambda k, f: "—" if m.get(k) is None or (isinstance(m[k], dict) and np.isnan(m[k]["value"])) \

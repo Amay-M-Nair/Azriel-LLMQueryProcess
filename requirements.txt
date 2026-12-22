@@ -75,6 +75,12 @@ psycopg-pool==3.3.3       # the API's connection pool (2.5)
 fastapi==0.165.0
 uvicorn==0.55.0           # newest; taken in 2.5, which serves the API with it
 
+# --- Tracing (ROADMAP 8.3) --------------------------------------------------
+# The ablation runs and a trace of each answer, in a local SQLite store under
+# data/mlflow. Imported only when something is logged: the API needs it only
+# with TRACING=1. Checked newest 2026-12-22.
+mlflow==3.19.0
+
 # --- Development -----------------------------------------------------------
 pytest==9.2.0
 psutil==7.2.2             # memory measurement (ROADMAP 0.7)

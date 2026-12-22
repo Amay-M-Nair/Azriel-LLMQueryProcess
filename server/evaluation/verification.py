@@ -536,8 +536,9 @@ def main(argv: list[str] | None = None) -> int:
     result["answers"] = json.loads((RESULTS_DIR / f"{args.run}.json").read_text(encoding="utf-8"))["answers"]
     path = RESULTS_DIR / f"{args.out or out}.json"
     path.write_text(json.dumps(result, indent=2, default=str) + "\n", encoding="utf-8", newline="\n")
-    from tools import roadmap
-    roadmap.main([])
+    from evaluation import tracking
+
+    tracking.publish()
     show(args.what, result)
     return 0
 
