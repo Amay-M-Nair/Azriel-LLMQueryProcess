@@ -352,6 +352,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         save(path, rescore(result, cases) if args.command == "score" else result)
         result = json.loads(path.read_text(encoding="utf-8"))
+        tracking.log_quietly(args.out)
         print(f"{result['name']} -> {path.name}")
     show(result)
     return 0

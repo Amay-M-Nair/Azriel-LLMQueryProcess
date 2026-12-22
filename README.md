@@ -135,7 +135,8 @@ Run these from `server/`, with `../.venv/Scripts/python.exe -m ...`:
 | `evaluation.routing` | Route every golden question with the classifier alone, twice |
 | `uvicorn api.app:app` | Serve the API locally: `POST /ask` (streamed answers and the verdict), `GET /filings`, `GET /health` |
 
-The MLflow dashboard (runs side by side, and each answer's trace) opens at
+The MLflow dashboard (runs side by side, the attack runs, and each answer's
+trace; filter by `tags.guards != 'none'` for those a guard acted on) opens at
 http://127.0.0.1:5000, started from the repository root:
 
 ```powershell

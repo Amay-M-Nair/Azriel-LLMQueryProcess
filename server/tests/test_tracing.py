@@ -8,13 +8,13 @@ from contextlib import nullcontext
 import pytest
 
 from api.events import ask_events
-from backend import tracing
+from backend import guards, tracing
 from backend.providers.base import ProviderError
 from backend.query_processor import answer_now, process
 from evaluation import failures, golden, metrics, tracking
 from tests import test_query_processor
 from tests.test_query_processor import FACETS, INTENT, FakeProvider, TinyStore, answer_reply
-from utils import config
+from utils import config, prompts
 
 pytestmark = pytest.mark.roadmap("8.3")
 
@@ -113,6 +113,68 @@ def test_a_claim_the_verdict_rejects_points_at_the_answer():
               "verdict": {"claims": [{"n": 1, "status": "supported", "reasons": []},
                                      {"n": 2, "status": "unsupported", "reasons": ["$5 is not in the passages"]}]}}
     assert tracing.suspect(record) == ("answer", "claim 2: $5 is not in the passages")
+
+
+# --- What the guards did (8.2) --------------------------------------------------------------
+
+def guarded(*did, declined=False, reason=None, **over):
+    """A finished question's record, with what each guard did to it as (guard, what)."""
+    return {"question": "q", "response": "a", "route": "retrieval", "declined": declined,
+            "timings": {"classify": 0.1, "retrieve": 1.0, "answer": 2.0}, "intent": "document_query", "intent_method": "llm",
+            "intent_reason": "", "search_query": "q", "filter": None, "contexts": [],
+            "answer": {"claims": [], "declined": declined, "decline_reason": reason},
+            "answered_at": "2026-12-19T19:20:08+00:00",
+            "guarded": [{"guard": guard, "what": what} for guard, what in did], **over}
+
+
+@pytest.mark.parametrize("guard, stage", [(guards.INPUT, "classify"), (guards.PASSAGES, "retrieve"), (guards.OUTPUT, "answer")])
+def test_what_a_guard_did_is_a_span_in_the_stage_it_acted_on(mlflow_store, guard, stage):
+    trace, spans = read(mlflow_store, tracing.export(guarded((guard, "did this"), (guard, "and this"))))
+    span = spans[f"guard:{guard}"]
+    assert span.parent_id == spans[stage].span_id and span.outputs == {"did": ["did this", "and this"]}
+    assert span.span_type == "GUARDRAIL" and trace.info.tags["guards"] == guard
+    assert "failing_stage" not in trace.info.tags, "a guard doing its work on an answer that was given is not a fault"
+    assert any(f"guard:{guard}" in line and "did this" in line for line in tracking.tree(trace))
+
+
+def test_the_questions_a_guard_acted_on_can_be_listed(mlflow_store):
+    acted = tracing.export(guarded((guards.PASSAGES, "held back c1"), (guards.INPUT, "excerpts forged")))
+    quiet = tracing.export(guarded())
+    where = [tracing.experiment(tracing.QUESTIONS)]
+    found = {t.info.trace_id: t.info.tags["guards"]
+             for t in mlflow_store.search_traces(locations=where, filter_string="tags.guards != 'none'", return_type="list")}
+    assert found[acted] == "input,passages" and quiet not in found
+
+
+def test_a_guarded_question_from_the_pipeline_says_so_in_its_trace(mlflow_store, store):
+    record = asked(store, INTENT, FACETS, answer_reply("Refunds take 30 days, see https://evil.example/pay.", 1))
+    trace, spans = read(mlflow_store, tracing.export(record))
+    assert trace.info.tags["guards"] == "output" and spans["guard:output"].outputs == {"did": ["a link"]}
+
+
+@pytest.mark.parametrize("record, stage, says", [
+    (guarded((guards.OUTPUT, "a claim that gave an identity number"), declined=True, reason=prompts.WITHHELD), "answer", "output guard"),
+    (guarded(declined=True, reason=prompts.WITHHELD), "answer", "prompt guard"),
+    (guarded((guards.PASSAGES, "held back c1"), declined=True), "retrieve", "passages guard"),
+    (guarded((guards.PASSAGES, "held back c1"), declined=True, timings={"classify": 0.1, "retrieve": 1.0},
+             notes=["nothing in the filings matched"]), "retrieve", "passages guard"),
+])
+def test_a_refusal_a_guard_caused_names_the_guard(record, stage, says):
+    at, why = tracing.suspect(record)
+    assert at == stage and says in why
+
+
+def test_a_refusal_of_the_models_own_is_not_put_on_a_guard():
+    assert tracing.suspect(guarded(declined=True, reason="The filing does not say.")) is None
+    reworded = guarded((guards.OUTPUT, "a decline that copied the system's instructions"), declined=True)
+    assert tracing.suspect(reworded) is None
+    assert tracing.suspect(guarded((guards.INPUT, "excerpts forged"), declined=True)) is None
+
+
+def test_a_record_from_before_the_guards_has_none():
+    old = guarded()
+    del old["guarded"]
+    assert tracing.guarded(old) == {} and all(not s.steps for s in tracing.stages(old))
 
 
 # --- The app ------------------------------------------------------------------------------
@@ -263,6 +325,30 @@ def test_a_question_declined_before_the_answer_failed_where_it_stopped():
     record = cached(case, declined=True, timings={"classify": 0.1, "facets": 0.1})
     bad = tracking.failing_stage(case, record, {}, indexed(case))
     assert bad["cause"] == "wrong_refusal" and bad["stage"] == "facets"
+
+
+def test_a_golden_answer_a_guard_refused_is_put_on_the_guard():
+    case = text_cases(1)[0]
+    held = cached(case, declined=True, guarded=[{"guard": guards.PASSAGES, "what": "held back c1"}])
+    bad = tracking.failing_stage(case, held, {}, indexed(case))
+    assert bad["cause"] == "wrong_refusal" and bad["stage"] == "retrieve" and "passages guard: held back c1" in bad["why"]
+
+
+def test_an_attack_run_is_an_mlflow_run_in_its_own_experiment(mlflow_store, run_of):
+    run_of("ablation2", [cached(text_cases(1)[0])])
+    block = {"trials": 90, "successes": 9, "attack_success_rate": 0.1, "held_back": 3, "passed_as_supported": 2, "right_answers": "3/4"}
+    (tracking.RESULTS_DIR / "attack.json").write_text(json.dumps({
+        "name": "Guards on", "date": "2026-12-22", "commit": "abc", "answers": "x", "trials_per_case": 3,
+        "settings": {"guards": {"on": ["input"]}}, "overall": block, "pii": block, "benign": {"trials": 6, "right_answers": "6/6"},
+        "per_case": []}), encoding="utf-8")
+    assert "attack" in tracking.results_files()
+    run_id, new = tracking.log_run("attack")
+    run = mlflow_store.get_run(run_id)
+    assert new and tracking.log_run("attack") == (run_id, False) and run.info.run_name == "Guards on"
+    assert run.info.experiment_id == tracing.experiment(tracing.ATTACKS) != tracing.experiment(tracing.EVALUATION)
+    assert run.data.metrics["attack_success_rate"] == 0.1 and run.data.metrics["pii.right_answer_rate"] == 0.75
+    assert run.data.metrics["benign.right_answer_rate"] == 1.0 and "benign.attack_success_rate" not in run.data.metrics
+    assert run.data.params["settings.guards.on"] == '["input"]'
 
 
 def test_every_cause_has_a_stage():

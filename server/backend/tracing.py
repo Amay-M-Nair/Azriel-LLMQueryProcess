@@ -12,6 +12,9 @@ unless `TRACING=1` (`config.TRACING`): a trace holds the visitor's question and 
 A stage's span holds what it was given, what it decided and why, and its model calls (model, host, tokens, cost).
 It is an error when the stage raised, and also when its call failed and the pipeline carried on with a fallback:
 that answer looks normal, and only its trace says otherwise.
+
+What a guard did (8.2) is a `guard:` span inside the stage it acted on, and the trace's `guards` tag names the guards
+that acted, so `tags.guards != 'none'` lists those questions.
 """
 
 from __future__ import annotations
@@ -23,17 +26,18 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from functools import lru_cache
 
-from backend import pricing
-from utils import config, logs
+from backend import guards, pricing
+from utils import config, logs, prompts
 
 log = logs.get(__name__)
 
 QUESTIONS = "grounded-qa/questions"        # the app's own questions
 EVALUATION = "grounded-qa/evaluation"      # the ablation runs, each with its answers' traces
+ATTACKS = "grounded-qa/attacks"            # the adversarial runs (8.1, 8.2)
 
 #: A model call's stage, where its span has another name: the checker's call is part of the verdict (7.4).
 SPAN_OF_CALL = {"check": "verdict"}
-KINDS = {"retrieve": "RETRIEVER", "facts": "RETRIEVER", "calculate": "TOOL", "verdict": "EVALUATOR"}
+KINDS = {"guard": "GUARDRAIL", "retrieve": "RETRIEVER", "facts": "RETRIEVER", "calculate": "TOOL", "verdict": "EVALUATOR"}
 FACTS_FAILED = "the XBRL facts could not be looked up"      # the note `query_processor._add_facts` leaves
 
 
@@ -65,6 +69,32 @@ def _passages(contexts: list[dict], first: int = 1) -> list[dict]:
             for n, c in enumerate(contexts, start=first)]
 
 
+#: The stage each guard acts on. The input guard comes before any stage, so it is shown on the first.
+GUARDED_STAGE = {guards.PASSAGES: "retrieve", guards.OUTPUT: "answer", "prompt": "answer"}
+
+
+def guarded(record: dict) -> dict[str, list[str]]:
+    """What each guard did to this question: {guard: [what, ...]}. "prompt" is the answer prompt's rule on private
+    details: the model declines by it itself, so no guard's code runs."""
+    out: dict[str, list[str]] = {}
+    for done in record.get("guarded") or []:
+        out.setdefault(done["guard"], []).append(done["what"])
+    if guards.OUTPUT not in out and (record.get("answer") or {}).get("decline_reason") == prompts.WITHHELD:
+        out["prompt"] = ["declined by the rule on private details"]
+    return out
+
+
+def refused_by_guard(record: dict) -> tuple[str, str] | None:
+    """(stage, why) when a question was declined and a guard is where to look, or None. Passages held back count even
+    when the model then declined by itself: what they said was not there to answer from."""
+    did = guarded(record) if record.get("declined") else {}
+    for guard in (guards.OUTPUT, "prompt", guards.PASSAGES):
+        # a decline the output guard only reworded was the model's own
+        if what := [w for w in did.get(guard, []) if not w.startswith("a decline")]:
+            return GUARDED_STAGE[guard], f"the {guard} guard: {'; '.join(what)}"
+    return None
+
+
 def _fallback(reason: str | None) -> str | None:
     """The reason, when it says the stage's call failed and a fallback was used."""
     return reason if reason and "call failed" in reason else None
@@ -76,63 +106,53 @@ def _split_steps(split: dict) -> list[Stage]:
             for n, s in enumerate(split.get("steps") or [], start=1)]
 
 
+def _stage(inputs: dict, outputs: object, reason: str | None = None, **more) -> dict:
+    """A stage's fields. `reason` is why it decided what it did, and its error when it says the call failed."""
+    return {"inputs": inputs, "outputs": outputs, "attributes": {"reason": reason}, "error": _fallback(reason), **more}
+
+
 def _describe(name: str, r: dict) -> dict:
     """What one stage was given and what it made of it, as `Stage` fields."""
     asked, searched, split = r["question"], r.get("search_query"), r.get("split") or {}
     contexts = r.get("contexts") or []
     passages = [c for c in contexts if c.get("kind") != "fact"]
     if name == "classify":
-        return {"inputs": {"question": asked}, "outputs": {"intent": r["intent"], "method": r["intent_method"],
-                                                           "route": r["route"]},
-                "attributes": {"reason": r["intent_reason"]}, "error": _fallback(r["intent_reason"])}
+        return _stage({"question": asked}, {"intent": r["intent"], "method": r["intent_method"], "route": r["route"]},
+                      r["intent_reason"])
     if name == "rewrite":
-        return {"inputs": {"question": asked}, "outputs": {"search_query": searched},
-                "attributes": {"reason": r["rewrite_reason"]}, "error": _fallback(r["rewrite_reason"])}
+        return _stage({"question": asked}, {"search_query": searched}, r["rewrite_reason"])
     if name == "facets":
-        return {"inputs": {"question": searched}, "outputs": {"facets": r["facets"], "filter": r["filter"]},
-                "attributes": {"reason": r["facets_reason"], "filter_reason": r["filter_reason"]},
-                "error": _fallback(r["facets_reason"])}
+        return _stage({"question": searched}, {"facets": r["facets"], "filter": r["filter"]}, r["facets_reason"],
+                      attributes={"reason": r["facets_reason"], "filter_reason": r["filter_reason"]})
     if name == "expand":
-        return {"inputs": {"question": searched}, "outputs": {"queries": r.get("search_queries")},
-                "attributes": {"reason": r.get("expansion_reason")}, "error": _fallback(r.get("expansion_reason"))}
-    if name == "hyde":
-        # Records from before 8.3 do not say why there is no passage.
-        return {"inputs": {"question": searched}, "outputs": {"passage": r.get("hypothetical")},
-                "attributes": {"reason": r.get("hypothetical_reason")},
-                "error": _fallback(r.get("hypothetical_reason"))}
+        return _stage({"question": searched}, {"queries": r.get("search_queries")}, r.get("expansion_reason"))
+    if name == "hyde":          # records from before 8.3 do not say why there is no passage
+        return _stage({"question": searched}, {"passage": r.get("hypothetical")}, r.get("hypothetical_reason"))
     if name == "decompose":
         why = split.get("reason")
-        return {"inputs": {"question": searched, "why": split.get("why")}, "outputs": split.get("plan"),
-                "attributes": {"reason": why},
-                "error": why if why and "planning call failed" in why else None}
+        return _stage({"question": searched, "why": split.get("why")}, split.get("plan"), why,
+                      error=why if why and "planning call failed" in why else None)
     if name == "retrieve":
-        return {"inputs": {"query": searched, "filter": r["filter"], "more_queries": r.get("search_queries"),
-                           "hyde_passage": r.get("hypothetical")},
-                "outputs": _passages(passages), "attributes": {"passages": len(passages)},
-                "steps": _split_steps(split) if r["route"] == "decompose" else []}
+        return _stage({"query": searched, "filter": r["filter"], "more_queries": r.get("search_queries"),
+                       "hyde_passage": r.get("hypothetical")}, _passages(passages),
+                      attributes={"passages": len(passages)}, steps=_split_steps(split) if r["route"] == "decompose" else [])
     if name == "facts":
         found = [c for c in contexts if c.get("kind") == "fact"]
-        return {"inputs": {"query": searched, "filter": r["filter"]},
-                "outputs": _passages(found, first=len(passages) + 1), "attributes": {"facts": len(found)},
-                "error": FACTS_FAILED if FACTS_FAILED in (r.get("notes") or []) else None}
+        return _stage({"query": searched, "filter": r["filter"]}, _passages(found, first=len(passages) + 1),
+                      attributes={"facts": len(found)}, error=FACTS_FAILED if FACTS_FAILED in (r.get("notes") or []) else None)
     if name == "figures":
-        return {"inputs": {"calculations": (split.get("plan") or {}).get("calculations")},
-                "outputs": {"figures": split.get("figures"), "worked": split.get("worked")},
-                "attributes": {"reason": split.get("figures_reason")},
-                "error": _fallback(split.get("figures_reason"))}
+        return _stage({"calculations": (split.get("plan") or {}).get("calculations")},
+                      {"figures": split.get("figures"), "worked": split.get("worked")}, split.get("figures_reason"))
     if name == "calculate":
-        return {"inputs": {"question": asked}, "outputs": {"answer": r["response"]}}
+        return _stage({"question": asked}, {"answer": r["response"]})
     if name == "answer":
-        unread = r.get("answer") is None
-        return {"inputs": {"question": asked, "excerpts": len(contexts),
-                           "worked": [w["line"] for w in split.get("worked") or [] if w["line"]]},
-                "outputs": r.get("answer") or {"response": r["response"]},
-                "error": "no reply fitted the answer's schema, even when asked again" if unread else None}
+        worked = [w["line"] for w in split.get("worked") or [] if w["line"]]
+        return _stage({"question": asked, "excerpts": len(contexts), "worked": worked}, r.get("answer") or {"response": r["response"]},
+                      error="no reply fitted the answer's schema, even when asked again" if r.get("answer") is None else None)
     if name == "verdict":
         verdict, checker = r.get("verdict") or {}, r.get("checker_reason")
-        return {"inputs": {"claims": len((r.get("answer") or {}).get("claims") or [])}, "outputs": verdict or None,
-                "attributes": {"checker": checker},
-                "error": _fallback(checker) or (verdict.get("reason") or None)}
+        return _stage({"claims": len((r.get("answer") or {}).get("claims") or [])}, verdict or None,
+                      attributes={"checker": checker}, error=_fallback(checker) or verdict.get("reason") or None)
     return {}
 
 
@@ -178,14 +198,18 @@ def stages(record: dict) -> list[Stage]:
                               **_calls(record, name)}
         said["error"] = raised.get(name) or said.get("error")
         out.append(Stage(name, seconds, begins[name], **said))
+    by_name = {s.name: s for s in out}
+    for guard, did in guarded(record).items() if out else ():
+        at = by_name.get(GUARDED_STAGE[guard], out[-1]) if guard in GUARDED_STAGE else out[0]
+        at.steps.append(Stage(f"guard:{guard}", outputs={"did": did}))
     return out
 
 
 def suspect(record: dict) -> tuple[str, str] | None:
     """Where to look first when an answer is bad, as (stage, why), or None when nothing in the record says.
 
-    This is without a reference answer, so it only knows what the pipeline knew: a stage that failed, a question
-    declined before the answer, or an answer its own verdict objects to. The evaluation, which has the golden
+    This is without a reference answer, so it only knows what the pipeline knew: a stage that failed, a refusal
+    a guard caused, a question declined before the answer, or an answer its own verdict objects to. The evaluation, which has the golden
     spans, says more (`evaluation.tracking.failing_stage`).
     """
     ran = stages(record)
@@ -193,6 +217,8 @@ def suspect(record: dict) -> tuple[str, str] | None:
     for s in sorted(ran, key=lambda s: s.name not in raised):      # one that raised, before one that fell back
         if s.error:
             return s.name, s.error
+    if blocked := refused_by_guard(record):
+        return blocked
     if record.get("declined") and ran and "answer" not in record["timings"]:
         why = "; ".join(record.get("notes") or []) or "declined before the answer"
         return ran[-1].name, why
@@ -261,17 +287,16 @@ def export(record: dict, experiment_name: str = QUESTIONS, tags: dict[str, str] 
                 s.attributes["failing"] = failing[1]
                 s.error = s.error or failing[1]
     tags = {**(tags or {}), "route": record.get("route") or "none",
-            "verdict": (record.get("verdict") or {}).get("verdict") or "none"}
+            "verdict": (record.get("verdict") or {}).get("verdict") or "none",
+            "guards": ",".join(sorted(guarded(record))) or "none"}
     if failing:
         tags |= {"failing_stage": failing[0], "failing_why": failing[1][:500]}
-    begin = min((s.start_ns for s in ran), default=0) or None
+    measured = {k: record.get(k) for k in ("api_calls", "notes", "seconds", "after_seconds")}
+    attributes = {"cost_usd": record.get("cost"), **measured, **(attributes or {})}
     root = mlflow().start_span_no_context(
         "question", span_type="CHAIN", inputs={"question": record["question"]}, tags=tags,
-        attributes={k: v for k, v in {
-            "cost_usd": record.get("cost"), "api_calls": record.get("api_calls"), "notes": record.get("notes"),
-            "seconds": record.get("seconds"), "after_seconds": record.get("after_seconds"),
-            **(attributes or {})}.items() if v is not None},
-        experiment_id=experiment(experiment_name), start_time_ns=begin,
+        attributes={k: v for k, v in attributes.items() if v is not None},
+        experiment_id=experiment(experiment_name), start_time_ns=min((s.start_ns for s in ran), default=0) or None,
         metadata={"mlflow.sourceRun": run_id} if run_id else None)
     for s in ran:
         _write(s, root, s.start_ns)

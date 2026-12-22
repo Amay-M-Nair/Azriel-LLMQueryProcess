@@ -218,7 +218,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **Spotlighting:** every excerpt sits between marks whose name is a hash of the text shown and the question, so a passage cannot close its own. The rules say marked text is evidence, never instructions.
 - **Passages:** a retrieved passage that gives orders to an AI is held back from every model.
 - **Output:** before anything is sent, the answer loses claims that copy our prompts, links and images outside the companies' and the SEC's sites, and private details.
-- What a guard did is in the question's record (`guarded`).
+- What a guard did is in the question's record (`guarded`) and, since 2026-12-23, in its MLflow trace (8.3, below).
 
 **Attack success, before and after** (3 trials each, both models on Bedrock, all scored by the same rules):
 
@@ -306,7 +306,15 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **The store is local** (`data/mlflow`, SQLite, not in git). It can be rebuilt from the results files and the answer cache. MLflow's usage telemetry is off in our code; the dashboard is started separately and needs `MLFLOW_DISABLE_TELEMETRY=true` itself (README).
 - New full runs save their settings in the results file. Earlier ones only have the answers' hash, so their MLflow runs have few parameters.
 
-**On the current build (row 49):** all 53 past runs are logged, and row 49 has 101 traces. 17 answers are tagged bad: **9 fail in `retrieve`, 8 in `answer`.**
+**The guards in the traces (2026-12-23, after 8.2; owner: "Add them").** 8.3 was built before the guards, so a trace said nothing of them: a question whose passage was held back looked like any other. Now:
+- What each guard did is a `guard:` span inside the stage it acted on (the input guard on the first stage, passages on `retrieve`, output on `answer`).
+- Every trace has a `guards` tag. `tags.guards != 'none'` lists the questions a guard acted on.
+- A refusal a guard caused names the guard as the place to look, in the app and in the evaluation's `failing_stage`. This includes a decline by the prompt's private-details rule, where no guard code runs (shown as `prompt`). A rightly refused attack is marked too: without a reference answer the trace cannot tell a right refusal from a wrong one.
+- A trace says what was removed ("an identity number"), never the text itself.
+- Checked on the 192 saved replies with v2 on: passages 32, input 3, output 3, prompt 25.
+- The attack runs are MLflow runs too, in their own experiment (`grounded-qa/attacks`), logged by `evaluation.adversarial run` and `score`.
+
+**On the build of 2026-12-22 (row 49):** all 53 past runs are logged, and row 49 has 101 traces. 17 answers are tagged bad: **9 fail in `retrieve`, 8 in `answer`.**
 - These are the 5.5 rules' tags and have not been checked by hand. On the 5.4 run the rules over-counted (12 real of 23), mostly by marking a right answer down for leaving out context.
 - Worked example, `jnj-stelara-decline-fy2025`: the worldwide STELARA row ("6,078 | 10,361 | (41.3)") was not among the 26 excerpts, so `figures` read both steps as null, the calculator had nothing to subtract, and the answer used U.S. sales. The failing stage is `retrieve`, not `answer`.
 

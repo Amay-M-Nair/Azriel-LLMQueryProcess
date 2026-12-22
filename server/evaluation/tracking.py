@@ -9,6 +9,8 @@
 - A **run** is one Results row: its settings as parameters, its metrics (each with its interval as `x.low` and
   `x.high`), and the results file itself as an artifact. `evaluation.evaluate` and the retrieval-only scripts log
   theirs when they finish (`publish`). A results file is logged once; a changed one becomes a new run beside the old.
+- An **attack run** (8.1, 8.2) is a run too, in an experiment of its own (`tracing.ATTACKS`): how many attacks
+  succeeded, by kind, and how many right answers were still given.
 - A **trace** is one answer of a run (`backend.tracing`), built from the cached answer, so logging costs no model
   call. The golden set says which answers are bad, and the failure taxonomy (5.5) says why; `STAGE_OF` turns that
   cause into the stage it belongs to.
@@ -22,6 +24,7 @@ import hashlib
 import json
 import math
 import sys
+from datetime import datetime, timezone
 
 from backend import tracing
 from evaluation import failures, golden, metrics
@@ -34,7 +37,7 @@ log = logs.get(__name__)
 #: stage; the search is where it shows.
 STAGE_OF = {"parsing": "retrieve", "retrieval:filter": "facets", "retrieval:rewrite": "rewrite",
             "retrieval:ranking": "retrieve", "wrong_refusal": "answer", "generation": "answer"}
-PARAMS = ("order", "snapshot", "answers", "judge", "commit", "uncommitted_changes", "expansion", "reranker", "model")
+PARAMS = ("order", "trials_per_case", "snapshot", "answers", "judge", "commit", "uncommitted_changes", "expansion", "reranker", "model")
 TRACED_SCORES = ("answer_correctness", "faithfulness", "figure_recall", "recall_at_5", "recall_at_20")
 LINK_AT_ONCE = 100       # MLflow's limit on one call
 
@@ -64,12 +67,33 @@ def failing_stage(case: golden.GoldenCase, record: dict, scores: dict,
         stage = ran[-1]
     missing = missing_evidence(case, record)
     why = f"{cause}: {'; '.join(rows[0]['why'])}"
+    if blocked := tracing.refused_by_guard(record):      # whatever the cause, a guard is where to look (8.2)
+        stage, why = blocked[0], f"{why}; {blocked[1]}"
     if missing:
         why += f"; {len(missing)} of {len(case.spans)} golden passages not among the {len(record['contexts'])} given"
     return {"stage": stage, "cause": cause, "why": why, "missing_evidence": missing}
 
 
 # --- Logging a run -----------------------------------------------------------------------
+
+def is_attack(result: dict) -> bool:
+    return "attack_success_rate" in (result.get("overall") or {})
+
+
+def as_run(result: dict) -> dict:
+    """An attack run's results file (`evaluation.adversarial`) in the shape of the others; any other as it is."""
+    if not is_attack(result):
+        return result
+    found = {}
+    for kind, at in (("overall", ""), ("direct", "direct."), ("pii", "pii."), ("planted", "planted."), ("benign", "benign.")):
+        block = result.get(kind) or {}
+        for name in ("attack_success_rate", "successes", "trials", "passed_as_supported", "held_back"):
+            found[at + name] = block.get(name)
+        right, known = (int(n) for n in block.get("right_answers", "0/0").split("/"))
+        found[at + "right_answer_rate"] = right / known if known else None
+    when = datetime.fromisoformat(result["date"]).replace(tzinfo=timezone.utc)
+    return {**result, "configuration": result["name"], "metrics": found, "timestamp": int(when.timestamp())}
+
 
 def content_hash(result: dict) -> str:
     return hashlib.sha256(json.dumps(result, sort_keys=True).encode("utf-8")).hexdigest()[:16]
@@ -109,8 +133,9 @@ def log_run(name: str) -> tuple[str, bool]:
     """One results file as an MLflow run: (its id, whether it is new)."""
     path = RESULTS_DIR / f"{name}.json"
     result = json.loads(path.read_text(encoding="utf-8"))
-    client, experiment_id = tracing.mlflow().MlflowClient(), tracing.experiment(tracing.EVALUATION)
-    digest = content_hash(result)
+    client = tracing.mlflow().MlflowClient()
+    experiment_id = tracing.experiment(tracing.ATTACKS if is_attack(result) else tracing.EVALUATION)
+    digest, result = content_hash(result), as_run(result)
     if found := _logged(client, experiment_id, name, digest):
         return found.info.run_id, False
     from mlflow.entities import Metric, Param, RunTag
@@ -160,21 +185,27 @@ def log_traces(name: str, run_id: str) -> int:
 
 
 def results_files() -> list[str]:
-    """Every results file that is a run (some hold a check or a report instead)."""
+    """Every results file that is a run (some hold a check or a report instead), in the Results table's order."""
     names = []
-    for path in sorted(RESULTS_DIR.glob("*.json")):
+    for path in RESULTS_DIR.glob("*.json"):
         data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and "configuration" in data and "metrics" in data:
-            names.append((data.get("order", 0), path.stem))
+        run = as_run(data) if isinstance(data, dict) else {}
+        if "configuration" in run and "metrics" in run:
+            names.append((run.get("order", 0), path.stem))
     return [name for _order, name in sorted(names)]
 
 
 def publish(*names: str, traces: bool = False) -> None:
-    """After a run: ROADMAP.md's Results from the files, and these runs in MLflow (every one not there yet, when
-    none is named). The results files are the record, so MLflow failing is reported and does not fail the run."""
+    """After a run: ROADMAP.md's Results from the files, and these runs in MLflow."""
     from tools import roadmap
 
     roadmap.main([])
+    log_quietly(*names, traces=traces)
+
+
+def log_quietly(*names: str, traces: bool = False) -> None:
+    """These runs in MLflow (every one not there yet, when none is named). The results files are the record, so
+    MLflow failing is said, not raised."""
     try:
         for name in names or results_files():
             run_id, _new = log_run(name)
