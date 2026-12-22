@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import groq
 import httpx
+import openai
 import pytest
 
 from backend import llm
@@ -251,6 +252,34 @@ def test_a_rate_limited_120b_goes_to_bedrock_before_the_cheap_model(bedrock):
     assert sent["stream_options"] == {"include_usage": True}
     assert provider.last_usage["host"] == "bedrock" and provider.last_usage["model"] == TWIN
     assert client.slept == [], "the app never waits while Bedrock is free"
+
+
+def too_large():
+    return status_error(groq.APIStatusError, 413)
+
+
+def test_a_request_too_large_for_groq_goes_to_bedrock(bedrock):
+    """Groq's free tier refuses an answer prompt over its tokens a minute with a 413, not a 429."""
+    import schemas
+
+    client = bedrock({STRONG: [too_large(), too_large()], CHEAP: []},
+                     {TWIN: [[chunk(content="from Bedrock")], reply('{"question": "What was Apple revenue?"}')]})
+    assert "".join(GroqProvider().stream("s", "q")) == "from Bedrock"
+    assert GroqProvider().complete_structured("s", "q", schemas.RewriteResult).question == "What was Apple revenue?"
+    assert client.slept == []
+
+
+def test_too_large_everywhere_says_so_and_is_not_asked_again(fake):
+    client = fake({STRONG: [too_large()], CHEAP: [too_large()]})
+    with pytest.raises(ProviderError, match="too long for Groq"):
+        list(GroqProvider().stream("s", "q"))
+    assert len(client.requests) == 2 and client.slept == []
+
+
+def test_a_busy_bedrock_is_still_tried_again_when_groq_finds_it_too_large(bedrock):
+    bedrock({STRONG: [too_large(), too_large()], CHEAP: [too_large()]},
+            {TWIN: [openai_error(openai.InternalServerError, 503), [chunk(content="second time")]]})
+    assert "".join(GroqProvider().stream("s", "q")) == "second time"
 
 
 def test_a_structured_reply_on_bedrock_asks_for_the_schema_in_the_prompt(bedrock):

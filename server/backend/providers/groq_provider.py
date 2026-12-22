@@ -25,6 +25,14 @@ HOST_NAMES = {GROQ: "Groq", BEDROCK: "Bedrock"}
 
 # Worth trying again, possibly on another model: rate limited, or overloaded.
 RETRYABLE_CODES = {429, 498, 500, 502, 503}
+# Groq's limit on one request is its tokens-a-minute quota (8K for 120b on the free tier), so an ordinary answer prompt
+# can be over it. Bedrock has no such limit: worth another host, though never worth waiting for.
+TOO_LARGE = 413
+
+
+def _elsewhere(code: int | None, host: str) -> bool:
+    """Whether another model or host might take a call that failed with `code`."""
+    return code in RETRYABLE_CODES or (host == GROQ and code == TOO_LARGE)
 
 
 class _ModelUnavailable(Exception):
@@ -160,6 +168,8 @@ class GroqProvider(Provider):
 
         for round_number in range(config.GROQ_RETRY_ROUNDS):
             if round_number:
+                if last is not None and last.code == TOO_LARGE:
+                    break                          # too large everywhere: asking again changes nothing
                 asked = last.retry_after if last else None
                 time.sleep(min(asked or config.GROQ_RETRY_BACKOFF * round_number,
                                config.GROQ_MAX_WAIT))
@@ -175,7 +185,7 @@ class GroqProvider(Provider):
                             waits += 1
                             continue
                         busy.append(exc.label)
-                        last = exc
+                        last = _worth_reporting(last, exc)
                         break
 
         raise _gave_up(busy, last)
@@ -190,6 +200,8 @@ class GroqProvider(Provider):
 
         for round_number in range(config.GROQ_RETRY_ROUNDS):
             if round_number:
+                if last is not None and last.code == TOO_LARGE:
+                    break                          # too large everywhere: asking again changes nothing
                 asked = last.retry_after if last else None
                 time.sleep(min(asked or config.GROQ_RETRY_BACKOFF * round_number,
                                config.GROQ_MAX_WAIT))
@@ -208,7 +220,7 @@ class GroqProvider(Provider):
                             waits += 1
                             continue
                         busy.append(exc.label)
-                        last = exc
+                        last = _worth_reporting(last, exc)
                         break
                     return validate_reply(schema, raw, sources)
 
@@ -246,7 +258,7 @@ class GroqProvider(Provider):
         try:
             response = self._create(host, model, system, prompt, **extra)
         except sdk.APIStatusError as exc:
-            if exc.status_code in RETRYABLE_CODES:
+            if _elsewhere(exc.status_code, host):
                 raise _ModelUnavailable(model, exc, host) from exc
             raise ProviderError(_explain(exc, model, host)) from exc
         except sdk.APIConnectionError as exc:
@@ -284,7 +296,7 @@ class GroqProvider(Provider):
                         yielded = True
                         yield text
         except sdk.APIStatusError as exc:
-            if not yielded and exc.status_code in RETRYABLE_CODES:
+            if not yielded and _elsewhere(exc.status_code, host):
                 raise _ModelUnavailable(model, exc, host) from exc
             raise ProviderError(_explain(exc, model, host)) from exc
         except sdk.APIConnectionError as exc:
@@ -319,10 +331,17 @@ class GroqProvider(Provider):
         })
 
 
+def _worth_reporting(last: "_ModelUnavailable | None", new: "_ModelUnavailable") -> "_ModelUnavailable":
+    """The failure to wait on and report: a busy host over one the request is too large for."""
+    return last if last is not None and new.code == TOO_LARGE else new
+
+
 def _gave_up(busy: list[str], last: "_ModelUnavailable | None") -> ProviderError:
     """The error once every model was busy on every round."""
     tried = ", ".join(dict.fromkeys(busy))
     name = HOST_NAMES[last.host] if last is not None else "Groq"
+    if last is not None and last.code == TOO_LARGE:
+        return ProviderError(_explain(last.cause, last.model, last.host))
     if last is not None and last.code == 429:
         return ProviderError(
             f"{name} rate limit reached on: {tried}. Wait a minute and try "
@@ -351,6 +370,6 @@ def _explain(exc, model: str, host: str = GROQ) -> str:
         )
     if code in (401, 403):
         return f"Groq rejected the API key: {message}"
-    if code == 413:
+    if code == TOO_LARGE:
         return "The question and excerpts were too long for Groq's request limit."
     return f"Groq request failed: {message}"
