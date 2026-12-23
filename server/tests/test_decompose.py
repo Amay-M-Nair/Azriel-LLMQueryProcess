@@ -260,6 +260,44 @@ def test_a_q4_from_the_wrong_column_is_not_worked_out():
     assert split.worked[0].value == -800, "a loss is not checked: its shares mean nothing"
 
 
+def test_a_figure_that_lost_its_scale_is_not_used():
+    split = q4_split([figure(1, 94193, [1], scale="units"), figure(2, 69629, [4])])
+    decompose.work_out(split, sources=6)
+    assert split.worked[0].withheld and "no scale" in split.worked[0].missing
+    plan = Decomposition.parse(json.dumps({"steps": [step(), step(year=2025)], "calculations": [
+        {"operation": "difference", "inputs": [1, 2], "label": "a"}]}))
+    split = decompose.Split("test", plan=plan, reason=decompose.PLANNED)
+    split.figures = StepFigures.parse(json.dumps({"figures": [figure(1, 94193, [1], scale="units"),
+                                                             figure(2, 88821, [4])]}))
+    decompose.work_out(split, sources=6)
+    assert all(w.withheld for w in split.worked), "a change too, not only a fourth quarter"
+
+
+def test_the_models_own_sum_is_removed_when_the_calculator_withheld_it():
+    from schemas import Answer
+
+    split = q4_split([figure(1, 94193, [1], scale="units"), figure(2, 69629, [4])])
+    decompose.work_out(split, sources=6)
+    texts = ["worldwide sales increased 6.0% to $94.2 billion", "Sales to customers | $69,629"]
+
+    def said(*claims):
+        return Answer(claims=[{"text": c, "citations": [1]} for c in claims], declined=False)
+
+    own = "Sales in the fourth quarter of fiscal 2025 were $24.571 billion."
+    year = "Sales for fiscal 2025 were $94.2 billion."
+    reply = decompose.without_own_sums(said(year, own), split, texts)
+    assert [c.text for c in reply.claims] == [year]
+    assert reply.decline_reason.startswith("The filing does not say") and not reply.declined
+    alone = decompose.without_own_sums(said(own), split, texts)
+    assert alone.declined and alone.claims == []
+    fine = said(year)
+    assert decompose.without_own_sums(fine, split, texts) is fine
+    worked = q4_split([figure(1, 478834, [1]), figure(2, 364357, [4])])
+    decompose.work_out(worked, sources=6)
+    any_answer = said(own)
+    assert decompose.without_own_sums(any_answer, worked, texts) is any_answer, "only when one was withheld"
+
+
 def test_a_change_is_worked_out_both_as_an_amount_and_as_a_rate():
     plan = Decomposition.parse(json.dumps({"steps": [step("2026"), step("2025", year=2025)], "calculations": [
         {"operation": "growth", "inputs": [1, 2], "label": "Services growth"}]}))

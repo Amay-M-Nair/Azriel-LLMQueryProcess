@@ -30,7 +30,7 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from backend import calculator, filters
+from backend import calculator, filters, refusal
 from backend.filters import FacetFilter
 from backend.intent_classifier import SUMMARIZATION, Intent
 from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady
@@ -39,6 +39,7 @@ from ingestion.chunker import Chunk
 from ingestion.pipeline import retrieve
 from schemas import AskedPeriod, Calculation, Decomposition, QueryFacets, StepFigure, StepFigures, SubQuestion
 from utils import config, logs, prompts
+from utils.numbers import figures_in
 
 log = logs.get(__name__)
 
@@ -338,6 +339,42 @@ def implausible(calc: Calculation, a: StepFigure, b: StepFigure) -> str | None:
             "so it may be from the wrong column")
 
 
+#: Two figures this far apart, one of them read with no scale, are not the same kind of reading.
+SCALE_APART = 10_000
+
+
+def unscaled(a: StepFigure, b: StepFigure) -> str | None:
+    """Why one figure looks to have lost its scale, or None.
+
+    A piece of a table cut off from its "in millions" heading prints 94,193 with no scale, and it was
+    read as 94,193 dollars beside 69,629 million (J&J's fourth quarter).
+    """
+    if a.unit != b.unit or a.scale == b.scale or "units" not in (a.scale, b.scale):
+        return None
+    pa, pb = (abs(f.value) * calculator.SCALES[f.scale] for f in (a, b))
+    if not pa or not pb or max(pa, pb) / min(pa, pb) < SCALE_APART:
+        return None
+    bare = a if a.scale == "units" else b
+    return f"the figure read as {_number(bare.value)} came with no scale, so it may be in millions"
+
+
+def without_own_sums(answer, split: Split | None, texts: list[str]):
+    """`answer` less the claims stating a figure the model worked out itself after the calculator withheld it.
+
+    Only when a calculation was withheld. A figure counts as the model's own when no excerpt and no
+    calculator line prints it, rounded or in another scale.
+    """
+    if split is None or answer.declined or not any(w.withheld for w in split.worked):
+        return answer
+    printed = _numbers(" ".join([*texts, *(w.line for w in split.worked if w.line)]))
+    kept = [c for c in answer.claims if all(_states(printed, f) for f in figures_in(c.text))]
+    if len(kept) == len(answer.claims):
+        return answer
+    labels = "; ".join(w.calculation.label for w in split.worked if w.withheld)
+    reason = f"{refusal.OPENING} {labels}: it could not be worked out."
+    return answer.model_copy(update={"claims": kept, "declined": not kept, "decline_reason": reason})
+
+
 def work_out(split: Split, sources: int) -> None:
     """Every calculation the plan names (and each change's companion), from the figures read, into `split.worked`."""
     split.worked, split.sources = [], sources
@@ -348,7 +385,7 @@ def work_out(split: Split, sources: int) -> None:
             split.worked.append(Worked(calc, missing=f"no excerpt gives the figure for step "
                                                      f"{' or '.join(map(str, gone))}"))
             continue
-        if (why := implausible(calc, a, b)) is not None:
+        if (why := unscaled(a, b) or implausible(calc, a, b)) is not None:
             split.worked.append(Worked(calc, missing=why, withheld=True))
             continue
         try:

@@ -255,7 +255,9 @@ excerpt prints it, and the numbers of the excerpts that print it.
   money, shares for share counts, percent for a percentage, other otherwise.
 - When one excerpt prints the figure rounded in a sentence ("$3.2 billion") and
   another prints it in full (a table's 3,187 in millions), give the full one and
-  cite the excerpt that prints it.
+  cite the excerpt that prints it, but only if that excerpt shows its scale (a
+  heading such as "in millions"). A piece of a table cut off from its heading
+  shows none: give the rounded figure, which states its own.
 - An excerpt that begins "XBRL fact" is a figure the filing tagged: its period,
   segment and value are exact. When one is the figure a step asks for, read it
   from there, in the unit and scale its value is written in, and cite it.

@@ -446,10 +446,15 @@ def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
     trace.api_calls += 1
     say(f"Writing from {len(trace.retrieved)} excerpts")
     query, worked, figures = trace.query, decompose.worked_block(trace.split), decompose.required(trace.split)
-    return Plan(trace, stream=_answering(trace, lambda: rag.answer(
-        query.original, trace.retrieved, provider=provider, length=length, history=history, worked=worked,
-        figures=figures,
-    ), provider, connect))
+    def split_answer() -> Answer:
+        reply = rag.answer(query.original, trace.retrieved, provider=provider, length=length, history=history,
+                           worked=worked, figures=figures)
+        checked = decompose.without_own_sums(reply, trace.split, [chunk.text for chunk, _ in trace.retrieved])
+        if checked is not reply:
+            trace.notes.append("a figure the model worked out itself was removed from the answer")
+        return checked
+
+    return Plan(trace, stream=_answering(trace, split_answer, provider, connect))
 
 
 #: What the reader is told when no reply validated, even when asked again.

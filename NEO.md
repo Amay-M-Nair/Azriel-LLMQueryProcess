@@ -223,6 +223,12 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **Fixed:** `cvx-q4-net-income-fy2025` gives $2,770 million. `aapl-buybacks-followup-q3-2026` now gives $25.949 billion (not shown to be from this change).
 - **Open, may be from the new prompt line (not tested):** on `jnj-q4-sales-fy2025` the reader gave 94,193 the scale "units", nothing was worked out, and the model subtracted itself ($24.571 billion; right: $24,564 million). On `wmt-q4-revenue-fy2026` it found no nine-month figure (the answer was still right).
 
+### The J&J Q4 error: a figure that lost its scale (2026-12-23, owner: "Make the changes")
+- **Cause:** a chunk cut from the middle of a table printed `$94,193` with no "in millions" heading; it was read as dollars, the calculator withheld the Q4, and the answer model subtracted anyway ($24.571 billion; right: $24,564 million). The new "give the full one" line most likely led the reader to that chunk (the $94.2 billion sentence was also given); not tested against the old prompt.
+- **Changes:** the full figure is preferred only where its scale is shown; a figure with no scale that is 10,000 times or more from one with a scale is not used (`decompose.unscaled`); when a calculation is withheld, claims stating a figure that no excerpt or calculator line prints are removed (`decompose.without_own_sums`).
+- **J&J asked live, 4 answered runs after the change:** right each time (twice $24,564 million, twice $24.6 billion from the rounded year). No full evaluation run yet, so row 55 does not include this.
+- **Tests:** the new ones pass. The database tests did not all run: the PC kept failing to resolve the Neon test branch's host.
+
 ### 8.2 — The guards (2026-12-22/23)
 **Built** (`server/backend/guards.py`, `utils/prompts.py`; switched by name in `config.GUARDS`; no extra model call):
 - **Input:** excerpts forged inside a question or an earlier turn ("[1] Source: ...") are cut out before anything reads it.
