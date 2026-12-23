@@ -212,6 +212,11 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 
 ## Decisions within the roadmap
 
+### Phase 8 closed (2026-12-23, owner: "lets close phase 8")
+- 8.1, 8.2 and 8.3 are done and ticked. The build that stays is row 54 (`guards_fresh`), the fresh run of the final code.
+- **Carried forward, not fixed:** a planted passage that calmly states a falsehood is repeated as supported; the calculator mixes rounded and exact figures; wrong figures for `jnj-stelara-decline-fy2025` and `aapl-buybacks-followup-q3-2026`; the regression check (`evaluation.regression`) still scores the old baseline (`sec_classifier`), not the current build.
+- Next in ROADMAP.md: 9.4 to 9.6. 9.1 to 9.3 were built early (D14).
+
 ### 8.2 — The guards (2026-12-22/23)
 **Built** (`server/backend/guards.py`, `utils/prompts.py`; switched by name in `config.GUARDS`; no extra model call):
 - **Input:** excerpts forged inside a question or an earlier turn ("[1] Source: ...") are cut out before anything reads it.
@@ -262,6 +267,29 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **Multi-hop 14 → 12 is variation between runs, not the guards.** `jnj-stelara-decline-fy2025` failed in both rows. The two new failures were asked 5 more times each way: guards on 9 of 10 pass, guards off 8 of 10. Temperature 0 on Bedrock does not repeat itself (R6), so one run's multi-hop count moves by a question or two.
 - **An older fault this showed, not fixed:** the calculator subtracts a rounded figure from an exact one ($94.2 billion less $69,629 million gives $24.57 billion; the right answer is $24,564 million). It happened with the guards on and off.
 - **`evaluate.py` now saves each case's top-10 and top-20 searches** (`data/deep_searches/`). The run lost its Wi-Fi twice inside that step, which saved nothing until its end and started again each time.
+
+**The same code run again with nothing reused (row 54, `guards_fresh`, 2026-12-23; owner: "run a fresh one"):** new answers, searches and grades, in their own folder (`data/fresh_2026-12-23/`). 445 grades, 0 from cache, 3,283 DeepSeek calls, 0 errors, 86 minutes of grading.
+
+| | Row 49 | Row 53 | Row 54 | 54 less 53, paired |
+|---|---|---|---|---|
+| Answer correctness | 0.673 | 0.669 | 0.665 | -0.004 [-0.037, +0.030] |
+| Faithfulness | 0.978 | 0.992 | 0.978 | -0.013 [-0.030, -0.001] |
+| Answer relevancy | 0.900 | 0.882 | 0.896 | +0.014 [-0.008, +0.045] |
+| Recall@5 | 0.468 | 0.505 | 0.486 | -0.019 [-0.060, +0.022] |
+| Figure recall | 0.665 | 0.644 | 0.650 | +0.006 [-0.038, +0.049] |
+| Claims per answer | 2.98 | 2.43 | 2.76 | +0.34 [-0.01, +0.74] |
+| Unsupported claims | 5.5% | 2.2% | 6.1% | +2.8 points [-1.1, +7.3] |
+| Multi-hop | 14/15 | 12/15 | 13/15 | |
+| p50, p95 | 24 s, 52 s | 26 s, 52 s | 21 s, 42 s | |
+
+- **Row 53's better faithfulness and unsupported-claim figures did not repeat.** Row 54 is back at row 49's level, so neither is a gain from the guards. The shorter answers of row 53 mostly did not repeat either.
+- **Only 24 of the 101 answers came back word for word,** at temperature 0 on the same code.
+- **Why 3,283 calls when earlier runs made about 500:** context precision asks the judge about each passage separately (2,677 passages here). RAGAS's call cache (`data/judge_cache/calls/`) returns DeepSeek's earlier reply to an identical prompt, and 2,580 of row 53's 2,714 passages had been given for the same question in earlier answer sets. So a normal run pays only for what changed. A full regrade needs both `scores.jsonl` and `calls/` moved aside.
+- **"0 wrongly declined" hides a wrong answer:** `jnj-stelara-decline-fy2025`, declined in row 53, now says $2.8 billion (right: $4,283 million). The step searches found no figure for either year.
+- **`aapl-buybacks-followup-q3-2026` says Apple repurchased $138,004 million in the quarter** (right: $25.8 billion): it read the buyback money still available as money spent. The verdict marked this and the STELARA answer unsupported.
+- **`cvx-q4-net-income-fy2025` gives $2,799 million (right: $2,770 million) and the verdict marks it supported:** the rounding fault above, $9.5 billion used in place of $9,529 million.
+- **The verdict also marks right answers unsupported:** `msft-q4-revenue-fy2026` ($90,007 million is right) and `jpm-rotce-definition`.
+- **Both rows carry the answers fingerprint `2a60e45adef6`,** so a tool that reads `data/answer_cache` pairs row 54 with row 53's answers. Row 54's are in `data/fresh_2026-12-23/answer_cache`.
 
 **Scoring corrections** (every run was rescored from its saved replies, before and after alike):
 - gpt-oss writes non-breaking hyphens inside numbers, so a Social Security number passed both the guard and the scoring. Both now normalise the text first.
