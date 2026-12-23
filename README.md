@@ -55,12 +55,12 @@ A golden set of 101 hand-verified questions (`golden.jsonl`) is scored on
 retrieval (recall, MRR, nDCG) and with RAGAS. The baseline and every later
 change are in ROADMAP.md's Results table.
 
-**Where it stands** (row 56, the latest full run, 101 questions):
+**Where it stands** (row 57, the current build, 101 questions):
 
 | Measure | Value |
 |---|---|
 | Answer correctness (RAGAS) | 0.645 |
-| Faithfulness (RAGAS) | 0.966 |
+| Faithfulness (RAGAS) | 0.968 |
 | Figure recall (the golden answer's figures stated) | 0.623 |
 | Multi-hop questions passed | 13 of 15 (moves by one or two between runs; NEO, 8.2) |
 | Unanswerable questions declined | 12 of 12 |

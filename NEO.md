@@ -237,7 +237,8 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **Trace panel:** the "reranker scores" range took in XBRL facts, which are scored by shared words. Facts are now left out and counted apart.
 - **Replay:** 1 saved answer of all sets loses a claim (row 55's J&J). Of row 56's 28 split questions, only the Chevron one is worked out differently. Six calculation questions asked live are right.
 - **Known limits:** a rounded sum of the model's own, other than a fourth quarter, can still match some printed figure by chance; a growth rate from one rounded and one exact figure still shows a decimal.
-- **To do:** a full run on this code. The prompts did not change, so the answers fingerprint is the same: move the Chevron answer out of `data/answer_cache/7e9fb5dcce41` first, or the old one is reused.
+- **Scored (row 57, `phase9_recheck`, commit dc6703b, 0 judge errors, regression check passes):** only the Chevron question was answered again; the other 100 are row 56's answers, which the replay showed this code leaves unchanged. So this is not a second independent run. Only the Chevron case's scores moved: faithfulness 0.75 -> 1.00, unsupported claims 25% -> 0 (overall 0.966 -> 0.968, 2.4% -> 2.1%); correctness 0.645 and figure recall 0.623 are the same. The reader read 12,299 this time, so the new check was not needed there.
+- **Row 56's own answers** are in `data/row56_answers`: the prompts did not change, so both rows have the answers fingerprint `7e9fb5dcce41`.
 
 ### 8.2 — The guards (2026-12-22/23)
 **Built** (`server/backend/guards.py`, `utils/prompts.py`; switched by name in `config.GUARDS`; no extra model call):
