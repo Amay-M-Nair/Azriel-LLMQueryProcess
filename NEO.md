@@ -226,8 +226,9 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 ### The J&J Q4 error: a figure that lost its scale (2026-12-23, owner: "Make the changes")
 - **Cause:** a chunk cut from the middle of a table printed `$94,193` with no "in millions" heading; it was read as dollars, the calculator withheld the Q4, and the answer model subtracted anyway ($24.571 billion; right: $24,564 million). The new "give the full one" line most likely led the reader to that chunk (the $94.2 billion sentence was also given); not tested against the old prompt.
 - **Changes:** the full figure is preferred only where its scale is shown; a figure with no scale that is 10,000 times or more from one with a scale is not used (`decompose.unscaled`); when a calculation is withheld, claims stating a figure that no excerpt or calculator line prints are removed (`decompose.without_own_sums`).
-- **J&J asked live, 4 answered runs after the change:** right each time (twice $24,564 million, twice $24.6 billion from the rounded year). No full evaluation run yet, so row 55 does not include this.
-- **Tests:** the new ones pass. The database tests did not all run: the PC kept failing to resolve the Neon test branch's host.
+- **J&J asked live, 4 answered runs after the change:** right each time (twice $24,564 million, twice $24.6 billion from the rounded year). Row 55 does not include this change; row 56 does.
+- **Tests:** the new ones pass, and so do all 122 database tests (run later with `PGHOSTADDR` set, because the PC kept failing to resolve the Neon hosts).
+- **Full run (row 56, `scale_fix`, commit 7e41ba7, 101 cases, 0 judge errors, regression check passes):** `jnj-q4-sales-fy2025` correctness 0.40 → 0.86, figure recall 0 → 1 (as in row 54). Overall against row 55: correctness 0.639 → 0.645, figure recall 0.617 → 0.623, faithfulness 0.983 → 0.966, unsupported claims 5.2% → 2.4%; 12/12 unanswerable declined, 0/89 wrongly declined. Paired against rows 54 and 55, the intervals for correctness, figure recall, faithfulness and relevancy all include 0. Two earlier tries stopped before this one finished (a dropped database connection among the causes); saved answers were reused.
 
 ### 8.2 — The guards (2026-12-22/23)
 **Built** (`server/backend/guards.py`, `utils/prompts.py`; switched by name in `config.GUARDS`; no extra model call):
