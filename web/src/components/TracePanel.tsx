@@ -1,6 +1,21 @@
-import type { Turn } from "../api";
+import type { Period, Turn } from "../api";
 import { looksLikeTable } from "../citations";
 import { routeLabel } from "./SourceLine";
+
+// The stages that run after the reader has the answer, so they are not part of the total
+// (AFTER_ANSWER in server/backend/query_processor.py).
+const AFTER_ANSWER = ["verdict"];
+
+export function periodLabel(p: Period): string {
+  // "FY2026" already says the whole year; "FY" is only needed when no year was named.
+  const period = p.fiscal_year && p.fiscal_period === "FY" ? null : p.fiscal_period;
+  return [p.ticker ?? "any company", p.fiscal_year ? `FY${p.fiscal_year}` : null, period].filter(Boolean).join(" ");
+}
+
+/** Lowest and highest score. The sources are not in score order, so both are looked for. */
+export function scoreRange(scores: number[]): [number, number] {
+  return [Math.min(...scores), Math.max(...scores)];
+}
 
 /** What the pipeline did for one question (9.3): intent, route, rewrites, chunks, tokens, $, timings. */
 export function TracePanel({ turn }: { turn: Turn }) {
@@ -38,7 +53,7 @@ export function TracePanel({ turn }: { turn: Turn }) {
                   {route.facets.periods.length === 0 && !route.facets.metric && <span className="muted">nothing specific</span>}
                   {route.facets.periods.map((p, i) => (
                     <span key={i} className="tag">
-                      {[p.ticker ?? "any company", p.fiscal_year ? `FY${p.fiscal_year}` : null, p.fiscal_period].filter(Boolean).join(" ")}
+                      {periodLabel(p)}
                     </span>
                   ))}
                   {route.facets.metric && <span className="tag metric">{route.facets.metric}</span>}
@@ -77,7 +92,7 @@ export function TracePanel({ turn }: { turn: Turn }) {
             <dt>Chunks</dt>
             <dd>
               {turn.sources.length} given ({turn.sources.filter((s) => s.kind === "table" || looksLikeTable(s.text)).length} tables) ·
-              reranker scores {turn.sources[turn.sources.length - 1].score.toFixed(3)}–{turn.sources[0].score.toFixed(3)}
+              reranker scores {scoreRange(turn.sources.map((s) => s.score)).map((s) => s.toFixed(3)).join("–")}
               <ScoreBars scores={turn.sources.map((s) => s.score)} />
             </dd>
           </>
@@ -125,23 +140,25 @@ function Timings({ seconds, total }: { seconds: Record<string, number>; total: n
   const entries = Object.entries(seconds);
   if (!entries.length) return <span className="muted">—</span>;
   const max = Math.max(...entries.map(([, s]) => s), 0.001);
+  const row = ([stage, s]: [string, number], label = stage) => (
+    <tr key={stage}>
+      <th scope="row">{label}</th>
+      <td className="bar-cell">
+        <span className="bar" style={{ width: `${Math.max(2, (s / max) * 100)}%` }} />
+      </td>
+      <td className="num">{s.toFixed(2)} s</td>
+    </tr>
+  );
   return (
     <table className="timings">
       <tbody>
-        {entries.map(([stage, s]) => (
-          <tr key={stage}>
-            <th scope="row">{stage}</th>
-            <td className="bar-cell">
-              <span className="bar" style={{ width: `${Math.max(2, (s / max) * 100)}%` }} />
-            </td>
-            <td className="num">{s.toFixed(2)} s</td>
-          </tr>
-        ))}
+        {entries.filter(([stage]) => !AFTER_ANSWER.includes(stage)).map((e) => row(e))}
         <tr className="total">
           <th scope="row">total</th>
           <td />
           <td className="num">{total.toFixed(2)} s</td>
         </tr>
+        {entries.filter(([stage]) => AFTER_ANSWER.includes(stage)).map((e) => row(e, `${e[0]} (after the answer)`))}
       </tbody>
     </table>
   );

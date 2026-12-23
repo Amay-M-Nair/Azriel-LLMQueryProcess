@@ -37,6 +37,16 @@ def test_q4_is_the_year_less_nine_months_in_the_first_figures_scale():
     assert (round(value, 3), unit, scale) == (24.564, "USD", "billions")
 
 
+def test_a_change_from_a_rounded_figure_is_no_more_precise_than_it():
+    # Chevron's Q4: nine months read as "$9.5 billion" beside a year of "12,299 million" (right: 2,770).
+    value, _, scale = calculator.work_out("q4", (12299, "USD", "millions"), (9.5, "USD", "billions"))
+    assert (value, scale) == (2800, "millions")
+    assert calculator.work_out("difference", (94.2, "USD", "billions"), (69629, "USD", "millions"))[0] == \
+        pytest.approx(24.6)
+    # Figures in one scale are left as they are: 4.9 is 4.90, not a rounded figure.
+    assert calculator.work_out("difference", (6.57, "USD", "units"), (4.9, "USD", "units"))[0] == pytest.approx(1.67)
+
+
 def test_difference_growth_and_share():
     assert calculator.work_out("difference", (713163, "USD", "millions"), (680985, "USD", "millions"))[0] == 32178
     growth, unit, _ = calculator.work_out("growth", (713163, "USD", "millions"), (680985, "USD", "millions"))

@@ -69,11 +69,18 @@ h1, h2, h3 { margin: 0; line-height: 1.25; }
 .conversation { flex: 1; overflow-y: auto; padding: 28px clamp(16px, 4vw, 48px) 12px; }
 .conversation > * { max-width: 860px; margin-left: auto; margin-right: auto; }
 
+.panels { display: flex; flex-direction: column; gap: 18px; }
+.menu-toggle { display: none; }
+
+/* Narrow screens: a top bar and the chat fill the screen, so the question box is always in
+   view. The filters and samples unfold from the bar. */
 @media (max-width: 860px) {
-  .app { grid-template-columns: 1fr; height: auto; }
-  .sidebar { border-right: none; border-bottom: 1px solid var(--line); }
-  .main { height: auto; min-height: 70vh; }
-  .conversation { overflow: visible; }
+  .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  .sidebar { flex: none; max-height: 75%; border-right: none; border-bottom: 1px solid var(--line); padding: 10px 16px; }
+  .main { flex: 1; min-height: 0; height: auto; }
+  .menu-toggle { display: block; margin-left: auto; padding: 5px 12px; font-size: 0.85rem; }
+  .panels { display: none; }
+  .sidebar.open .panels { display: flex; }
 }
 
 /* Brand */

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   apply,
   ask,
+  endTurn,
   fetchFilings,
   historyOf,
   newTurn,
@@ -22,6 +23,8 @@ export default function App() {
   const [filters, setFilters] = useState<FilterChoice>(NO_FILTER);
   const [filings, setFilings] = useState<FilingsState>({ status: "loading" });
   const [draft, setDraft] = useState("");
+  // Narrow screens only: whether the filters and samples are unfolded above the chat.
+  const [menuOpen, setMenuOpen] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const nextId = useRef(1);
   const bottom = useRef<HTMLDivElement>(null);
@@ -49,18 +52,13 @@ export default function App() {
       const history = historyOf(turns);
       setTurns((all) => [...all, newTurn(id, text)]);
       setDraft("");
+      setMenuOpen(false);
       const controller = new AbortController();
       abort.current = controller;
       const update = (fn: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id ? fn(t) : t)));
       ask(text, history, filters, (event) => update((t) => apply(t, event)), controller.signal).finally(() => {
         // A stream that ended without done or error (or was stopped) still finishes the turn.
-        update((t) =>
-          t.status === "working"
-            ? controller.signal.aborted
-              ? { ...t, status: "error", error: { message: "Stopped." } }
-              : { ...t, status: "error", error: { message: "The answer stream ended early." } }
-            : t,
-        );
+        update((t) => endTurn(t, controller.signal.aborted));
         if (abort.current === controller) abort.current = null;
       });
     },
@@ -80,16 +78,27 @@ export default function App() {
 
   return (
     <div className="app">
-      <aside className="sidebar">
+      <aside className={menuOpen ? "sidebar open" : "sidebar"}>
         <header className="brand">
           <div className="brand-mark" aria-hidden="true" />
           <div>
             <h1>Azriel</h1>
             <p>SEC 10-K and 10-Q filings</p>
           </div>
+          <button
+            type="button"
+            className="button secondary menu-toggle"
+            aria-expanded={menuOpen}
+            aria-controls="panels"
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {menuOpen ? "Close" : "Filters & samples"}
+          </button>
         </header>
-        <FilterPanel filings={filings} filters={filters} onChange={setFilters} onRetry={loadFilings} />
-        <SampleQuestions disabled={working} hasHistory={turns.some((t) => t.status === "done")} onPick={submit} />
+        <div className="panels" id="panels">
+          <FilterPanel filings={filings} filters={filters} onChange={setFilters} onRetry={loadFilings} />
+          <SampleQuestions disabled={working} hasHistory={turns.some((t) => t.status === "done")} onPick={submit} />
+        </div>
       </aside>
 
       <main className="main">
@@ -101,7 +110,7 @@ export default function App() {
                 Every answer cites the passages or tables it came from. When the filings don't hold the
                 answer, it says <q>The filing does not say</q> rather than guessing.
               </p>
-              <p className="muted">Pick a sample on the left, or type a question below.</p>
+              <p className="muted">Pick a sample question, or type your own below.</p>
             </section>
           ) : (
             turns.map((turn) => <TurnView key={turn.id} turn={turn} />)

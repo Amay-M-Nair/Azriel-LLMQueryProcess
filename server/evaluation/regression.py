@@ -2,6 +2,7 @@
 
     python -m evaluation.regression --set baseline    # thresholds from results/baseline.json
     python -m evaluation.regression                   # check that run against them
+    python -m evaluation.regression --run NAME        # check another run against them
 """
 
 from __future__ import annotations
@@ -72,6 +73,7 @@ def load_result(name: str) -> dict:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--set", metavar="RESULT", help="write thresholds from results/RESULT.json")
+    parser.add_argument("--run", metavar="RESULT", help="check results/RESULT.json against the thresholds")
     args = parser.parse_args(argv)
     if args.set:
         thresholds = thresholds_from(load_result(args.set), args.set)
@@ -83,7 +85,7 @@ def main(argv: list[str]) -> int:
             print(f"  {key:20} <= {ceiling:g}")
         return 0
     thresholds = json.loads(THRESHOLDS.read_text(encoding="utf-8"))
-    problems = check(load_result(thresholds["result"]), thresholds)
+    problems = check(load_result(args.run or thresholds["result"]), thresholds)
     for p in problems:
         print(f"  FAIL {p}")
     print("passes" if not problems else f"{len(problems)} problem(s)")

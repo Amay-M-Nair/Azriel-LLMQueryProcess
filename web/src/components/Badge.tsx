@@ -7,6 +7,7 @@ type Tone = "good" | "warn" | "neutral" | "bad" | "busy";
  *  each claim cites a passage. */
 export function verdictOf(turn: Turn): { label: string; tone: Tone; title: string } | null {
   if (turn.status === "working") return { label: "Working", tone: "busy", title: "The answer is on its way." };
+  if (turn.status === "stopped") return { label: "Stopped", tone: "neutral", title: "You stopped this question." };
   if (turn.status === "error") return { label: "Failed", tone: "bad", title: turn.error?.message ?? "" };
 
   if (turn.verdict) {

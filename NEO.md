@@ -217,6 +217,12 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **Carried forward, not fixed:** a planted passage that calmly states a falsehood is repeated as supported; the calculator mixes rounded and exact figures; wrong figures for `jnj-stelara-decline-fy2025` and `aapl-buybacks-followup-q3-2026`; the regression check (`evaluation.regression`) still scores the old baseline (`sec_classifier`), not the current build.
 - Next in ROADMAP.md: 9.4 to 9.6. 9.1 to 9.3 were built early (D14).
 
+### Before 9.4: exact figures in the calculator, and the regression check (2026-12-23, owner: "just do 1 and 2")
+- **Calculator:** the figure reader is told to take the figure printed in full over a rounded one; a change from figures in two scales is no more precise than the rounder. `thresholds.json` now comes from row 54, and `evaluation.regression --run NAME` checks another run.
+- **Full run (row 55, `exact_figures`, answers `07fd1b4cd8f8`):** passes the regression floors. Against row 54: correctness 0.665 -> 0.639 (paired -0.026 [-0.062, +0.010]), figure recall 0.650 -> 0.617 (-0.033 [-0.084, +0.012]), faithfulness 0.978 -> 0.983. Only 23 of 89 answers came back word for word.
+- **Fixed:** `cvx-q4-net-income-fy2025` gives $2,770 million. `aapl-buybacks-followup-q3-2026` now gives $25.949 billion (not shown to be from this change).
+- **Open, may be from the new prompt line (not tested):** on `jnj-q4-sales-fy2025` the reader gave 94,193 the scale "units", nothing was worked out, and the model subtracted itself ($24.571 billion; right: $24,564 million). On `wmt-q4-revenue-fy2026` it found no nine-month figure (the answer was still right).
+
 ### 8.2 — The guards (2026-12-22/23)
 **Built** (`server/backend/guards.py`, `utils/prompts.py`; switched by name in `config.GUARDS`; no extra model call):
 - **Input:** excerpts forged inside a question or an earlier turn ("[1] Source: ...") are cut out before anything reads it.
@@ -362,6 +368,14 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **Run it:** API from `server/` (`uvicorn api.app:app --port 8000`), then `npm run dev` in `web/` (port 5173, which passes `/api` to the API, so there is no CORS step). A deployed build sets `VITE_API_URL`.
 - **Checked by hand on the live API** (2026-12-15): a table lookup (cited, table opened), a follow-up (rewritten, split route), and an unanswerable question with the AAPL filter (declined, "The filing does not say …"). About 30–45 s a question on this desktop.
 - **Found while checking, for 6.1:** "And how did that compare with the year before?" after Apple's FY2026 net sales: the planner gave the difference's inputs in the wrong order, so the calculator worked out `416,161 - 478,834 = -62,673` and `-13.1%` (over the wrong base), and the answer said FY2026 sales were "lower". The right figures are +62,673 million and +15.1%. `Calculation.inputs` says "[earlier, later]" for a difference, but nothing checks that the steps' years agree.
+
+**Rechecked and fixed (2026-12-23, owner: "fix the problems")** — all seven sample questions answered in the browser, then five display faults fixed:
+- On narrow screens the filters and samples pushed the question box far down. They now unfold from a button in a top bar, and the chat fills the screen.
+- The trace's reranker score range was read from the first and last sources, which are not in score order. It now takes the lowest and highest.
+- The verdict's time was listed above a total that leaves it out. It is now below the total, marked "after the answer".
+- A stopped question said "Failed". It now says "Stopped".
+- A whole-year facet read "FY2026 FY".
+- Web tests: 15. **For 9.4:** search took 13–19 s of 22–36 s a question on this desktop, so time it on Cloud Run.
 
 ### 6.1 — The split route (2026-12-15; on the filing text, as the owner chose: "start 6.1 on the filing text")
 P6 (XBRL facts) stays an open proposal; this builds 6.1 as ROADMAP.md words it.

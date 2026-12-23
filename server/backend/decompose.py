@@ -361,7 +361,7 @@ def work_out(split: Split, sources: int) -> None:
         x, y = _number(a.value), _number(b.value)
         how = {"q4": f"{x} - {y}", "difference": f"{x} - {y}",
                "growth": f"({x} - {y}) / {y}", "share": f"{x} / {y}"}[calc.operation]
-        if calc.operation in ("growth", "share") and a.scale != b.scale:
+        if a.scale != b.scale:
             how += f" (in {a.scale} and {b.scale})"
         cited = sorted(set(a.citations) | set(b.citations))
         split.worked.append(Worked(calc, line=f"{calc.label} = {how} = {result}", citations=cited,

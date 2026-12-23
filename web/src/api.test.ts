@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { apply, answerText, historyOf, newTurn, readNdjson, type AskEvent, type Turn } from "./api";
+import { apply, answerText, endTurn, historyOf, newTurn, readNdjson, type AskEvent, type Turn } from "./api";
 import { splitCitations, tableRows } from "./citations";
 import { verdictOf } from "./components/Badge";
+import { periodLabel, scoreRange } from "./components/TracePanel";
 
 function streamOf(pieces: string[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -100,6 +101,29 @@ describe("apply", () => {
     expect(verdictOf(supported)?.title).toContain("marked \"check\"");
     const unchecked = apply(base, { type: "verdict", verdict: "unchecked", reason: "neither check could run" });
     expect(verdictOf(unchecked)).toMatchObject({ label: "Not checked", tone: "neutral", title: "neither check could run" });
+  });
+});
+
+describe("endTurn", () => {
+  it("shows a stopped question as stopped, not failed, and leaves a finished one alone", () => {
+    const stopped = endTurn(newTurn(1, "q"), true);
+    expect(stopped.error).toBeUndefined();
+    expect(verdictOf(stopped)).toMatchObject({ label: "Stopped", tone: "neutral" });
+    expect(verdictOf(endTurn(newTurn(1, "q"), false))).toMatchObject({ label: "Failed", tone: "bad" });
+    const done = { ...newTurn(1, "q"), status: "done" as const };
+    expect(endTurn(done, true)).toBe(done);
+  });
+});
+
+describe("trace labels", () => {
+  it("takes the score range from all the scores, whatever their order", () => {
+    expect(scoreRange([0.832, 1.575, 0.739, 0.787])).toEqual([0.739, 1.575]);
+  });
+
+  it("says the fiscal year once", () => {
+    expect(periodLabel({ ticker: "AAPL", fiscal_year: 2026, fiscal_period: "FY" })).toBe("AAPL FY2026");
+    expect(periodLabel({ ticker: "AAPL", fiscal_year: 2026, fiscal_period: "Q3" })).toBe("AAPL FY2026 Q3");
+    expect(periodLabel({ ticker: null, fiscal_year: null, fiscal_period: "FY" })).toBe("any company FY");
   });
 });
 

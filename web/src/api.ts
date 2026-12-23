@@ -86,7 +86,7 @@ export type AskEvent =
 export type Turn = {
   id: number;
   question: string;
-  status: "working" | "done" | "error";
+  status: "working" | "done" | "error" | "stopped";
   stages: string[];
   route?: RouteEvent;
   sources: Source[];
@@ -127,6 +127,13 @@ export function apply(turn: Turn, event: AskEvent): Turn {
     default:
       return turn; // an event type this page does not know yet is ignored
   }
+}
+
+/** A turn whose stream is over but never said done or error: the reader stopped it, or it broke off. */
+export function endTurn(turn: Turn, stopped: boolean): Turn {
+  if (turn.status !== "working") return turn;
+  if (stopped) return { ...turn, status: "stopped" };
+  return { ...turn, status: "error", error: { message: "The answer stream ended early." } };
 }
 
 /** Each JSON object of a newline-delimited stream, as it arrives. */

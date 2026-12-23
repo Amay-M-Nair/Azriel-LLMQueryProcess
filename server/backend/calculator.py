@@ -12,6 +12,7 @@ no path from a typed question to attribute access, a name lookup, or a call.
 import ast
 import operator
 import re
+from decimal import Decimal
 
 # Only these survive the walk. Anything else - a name, a call, a subscript,
 # an attribute - raises, which is what keeps this safe rather than clever.
@@ -201,6 +202,12 @@ def _plain(value: float, scale: str) -> float:
     return value * SCALES[scale]
 
 
+def _step(value: float, scale: str) -> float:
+    """The place a figure is given to: 9.5 billions is given to 100,000,000, 9,529 millions to 1,000,000."""
+    places = -Decimal(repr(float(value))).normalize().as_tuple().exponent
+    return SCALES[scale] * 10.0 ** -max(places, 0)
+
+
 def work_out(operation: str, a: tuple[float, str, str], b: tuple[float, str, str]) -> tuple[float, str, str]:
     """Work out `operation` from two figures, each (value, unit, scale) as the filing prints it.
 
@@ -218,7 +225,13 @@ def work_out(operation: str, a: tuple[float, str, str], b: tuple[float, str, str
         raise CannotWorkOut("a figure has no known scale")
     pa, pb = _plain(va, sa), _plain(vb, sb)
     if operation in ("q4", "difference"):
-        return (pa - pb) / SCALES[sa], ua, sa
+        change = pa - pb
+        if sa != sb:
+            # "$9.5 billion" beside "$12,299 million": the result is only good to 100 million, so it is
+            # not written as 2,799 million (the right figure was 2,770).
+            step = max(_step(va, sa), _step(vb, sb))
+            change = round(change / step) * step
+        return change / SCALES[sa], ua, sa
     if pb == 0:
         raise CannotWorkOut("division by zero")
     if operation == "growth":
