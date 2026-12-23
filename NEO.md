@@ -240,6 +240,13 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **Scored (row 57, `phase9_recheck`, commit dc6703b, 0 judge errors, regression check passes):** only the Chevron question was answered again; the other 100 are row 56's answers, which the replay showed this code leaves unchanged. So this is not a second independent run. Only the Chevron case's scores moved: faithfulness 0.75 -> 1.00, unsupported claims 25% -> 0 (overall 0.966 -> 0.968, 2.4% -> 2.1%); correctness 0.645 and figure recall 0.623 are the same. The reader read 12,299 this time, so the new check was not needed there.
 - **Row 56's own answers** are in `data/row56_answers`: the prompts did not change, so both rows have the answers fingerprint `7e9fb5dcce41`.
 
+### Automated checks on GitHub (2026-12-23, owner: "Set up the checks")
+- **`.github/workflows/checks.yml`** runs on every push to `main` and every pull request: web tests and build; lint and the Python tests on Linux. It holds no model keys, so the paid evaluation stays manual.
+- **Database tests** need the repository secret `TEST_DATABASE_URL` (the test branch, never the live one); without it they skip.
+- **Always skipped there:** tests that read the pinned filings or the live EDGAR site, which need files or a contact address only this PC has.
+- **A push that changes the pipeline without a new evaluation run fails on purpose** (`test_results_are_not_older_than_the_pipeline`).
+- **For 9.4:** deploy only when these checks pass.
+
 ### 8.2 — The guards (2026-12-22/23)
 **Built** (`server/backend/guards.py`, `utils/prompts.py`; switched by name in `config.GUARDS`; no extra model call):
 - **Input:** excerpts forged inside a question or an earlier turn ("[1] Source: ...") are cut out before anything reads it.

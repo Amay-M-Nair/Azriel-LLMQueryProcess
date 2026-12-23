@@ -1,0 +1,59 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The database tests share one Neon test branch: one run at a time.
+    concurrency:
+      group: test-database
+    steps:
+      # The whole history: a test compares the last evaluation run with the
+      # pipeline's last commit.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # The models the tests load are downloaded from Hugging Face once, then reused.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: huggingface-${{ hashFiles('server/utils/config.py') }}
+          restore-keys: huggingface-
+      - run: ruff check .
+      # No model keys: the paid evaluation is never run here. Without the
+      # TEST_DATABASE_URL secret the database tests skip.
+      - run: pytest -q -rfEs
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+          GROUNDEDQA_NO_ROADMAP: "1"

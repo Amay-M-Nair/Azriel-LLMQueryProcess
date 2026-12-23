@@ -133,6 +133,7 @@ Run these from `server/`, with `../.venv/Scripts/python.exe -m ...`:
 | `evaluation.adversarial run --out X` | Phase 8's attacks (injection, personal data, instructions planted in filings) and how many succeed (`--set original\|reworded\|unseen`, `--guards none` for the build without guards); `report --out X` prints every reply, `score --out X` rescores saved replies with no calls |
 | `evaluation.judge --ping` | Check the RAGAS judge is reachable |
 | `evaluation.routing` | Route every golden question with the classifier alone, twice |
+| `pytest`, `ruff check .` (from the repository root) | The tests and lint. GitHub runs both, and the web tests and build, on every push (`.github/workflows/checks.yml`); the paid evaluation is never run there |
 | `uvicorn api.app:app` | Serve the API locally: `POST /ask` (streamed answers and the verdict), `GET /filings`, `GET /health` |
 
 The MLflow dashboard (runs side by side, the attack runs, and each answer's
