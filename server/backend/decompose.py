@@ -30,16 +30,17 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from backend import calculator, filters, refusal
+from backend import calculator, filters, numeric_check, refusal
 from backend.filters import FacetFilter
 from backend.intent_classifier import SUMMARIZATION, Intent
 from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady
 from backend.providers.base import OutOfTokens
 from ingestion.chunker import Chunk
 from ingestion.pipeline import retrieve
-from schemas import AskedPeriod, Calculation, Decomposition, QueryFacets, StepFigure, StepFigures, SubQuestion
+from schemas import (Answer, AskedPeriod, Calculation, Decomposition, QueryFacets, StepFigure, StepFigures,
+                     SubQuestion)
 from utils import config, logs, prompts
-from utils.numbers import figures_in
+from utils.numbers import numbers_in
 
 log = logs.get(__name__)
 
@@ -358,26 +359,78 @@ def unscaled(a: StepFigure, b: StepFigure) -> str | None:
     return f"the figure read as {_number(bare.value)} came with no scale, so it may be in millions"
 
 
-def without_own_sums(answer, split: Split | None, texts: list[str]):
+_FOURTH_QUARTER = re.compile(r"\bfourth[\s-]+quarter|\bq4\b|\b4q", re.IGNORECASE)
+
+
+def _prints(p: numeric_check.Printed, fig: numeric_check.ClaimFigure) -> bool:
+    """`p` is the claim's figure, printed at least as exactly as the claim states it.
+
+    Stricter than the verifier's `agrees`, which takes the coarser rounding of the two: that let a table's
+    "0.0" stand for $24.571 billion (0.02 in trillions), the very sum this is here to catch.
+    """
+    slack = fig.tolerance * (1 + 1e-9) + 1e-9
+    if fig.unit == "percent" or p.unit == "percent":
+        return (fig.unit == "percent" and p.unit in ("percent", None)          # "5.8 | %": the sign in its own cell
+                and abs(fig.value - abs(p.value)) <= slack)
+    if fig.scale == 1.0 and abs(fig.value - abs(p.value)) <= slack:            # the claim left out "million"
+        return True
+    scales = calculator.SCALES.values() if p.scale is None else (p.scale,)     # a table row does not say its scale
+    return any(abs(fig.base - abs(p.value) * scale) <= slack for scale in scales)
+
+
+def without_own_sums(answer: Answer, split: Split | None, texts: list[str]) -> Answer:
     """`answer` less the claims stating a figure the model worked out itself after the calculator withheld it.
 
-    Only when a calculation was withheld. A figure counts as the model's own when no excerpt and no
-    calculator line prints it, rounded or in another scale.
+    Only when a calculation was withheld. A figure counts as the model's own when no excerpt (`texts`) and
+    no calculator line prints it. When a fourth quarter was withheld, a claim about one needs its figure
+    printed as a fourth quarter's: among hundreds of figures, a rounded sum is printed somewhere by chance.
     """
-    if split is None or answer.declined or not any(w.withheld for w in split.worked):
+    withheld = [w for w in split.worked if w.withheld] if split else []
+    if answer.declined or not withheld:
         return answer
-    printed = _numbers(" ".join([*texts, *(w.line for w in split.worked if w.line)]))
-    kept = [c for c in answer.claims if all(_states(printed, f) for f in figures_in(c.text))]
+    printed = [p for n, text in enumerate(texts, 1) for p in numeric_check.prose_printed(n, text, False)]
+    printed += numeric_check.calculator_results([w.line for w in split.worked if w.line])
+    fourth = [p for p in printed if _FOURTH_QUARTER.search(p.label)]
+    q4_withheld = any(w.calculation.operation == "q4" for w in withheld)
+
+    def stands(text: str) -> bool:
+        source = fourth if q4_withheld and _FOURTH_QUARTER.search(text) else printed
+        return all(any(_prints(p, fig) for p in source)
+                   for fig in numeric_check.read_figures(text) if numeric_check.checkable(fig))
+
+    kept = [c for c in answer.claims if stands(c.text)]
     if len(kept) == len(answer.claims):
         return answer
-    labels = "; ".join(w.calculation.label for w in split.worked if w.withheld)
-    reason = f"{refusal.OPENING} {labels}: it could not be worked out."
+    # The plan's own names: a companion ("... (in percent)") is the same gap said twice.
+    planned = [c.label for c in split.plan.calculations]
+    labels = [w.calculation.label for w in withheld]
+    labels = [label for label in labels if label in planned] or labels
+    reason = f"{refusal.OPENING} {'; '.join(dict.fromkeys(labels))}: it could not be worked out."
+    if answer.decline_reason:                    # the model may have named another gap, or this one already
+        said = "could not be worked out" in answer.decline_reason
+        reason = answer.decline_reason if said else f"{answer.decline_reason} {reason}"
     return answer.model_copy(update={"claims": kept, "declined": not kept, "decline_reason": reason})
 
 
-def work_out(split: Split, sources: int) -> None:
-    """Every calculation the plan names (and each change's companion), from the figures read, into `split.worked`."""
+def _places(figure: StepFigure, texts: list[str]) -> int | None:
+    """How many decimals the cited excerpts print the figure with, or None when they do not print it as read."""
+    return max((places for n in figure.citations if n <= len(texts)
+                for value, places, _, _ in numbers_in(texts[n - 1]) if value == abs(figure.value)), default=None)
+
+
+def _misread(figure: StepFigure, texts: list[str]) -> bool:
+    """No excerpt prints the figure: Chevron's 12,299 was once read as 12,399, and the change worked out from it."""
+    return bool(texts) and not any(value == abs(figure.value) for text in texts for value, _, _, _ in numbers_in(text))
+
+
+def work_out(split: Split, sources: int, texts: list[str] | None = None) -> None:
+    """Every calculation the plan names (and each change's companion), from the figures read, into `split.worked`.
+
+    `texts` is the excerpts the figures were read from: a figure none of them prints is not used, and they
+    show how exactly each one is printed.
+    """
     split.worked, split.sources = [], sources
+    texts = texts or []
     for calc in calculations(split.plan):
         a, b = (_figure(split, n, sources) for n in calc.inputs)
         if a is None or b is None:
@@ -385,12 +438,17 @@ def work_out(split: Split, sources: int) -> None:
             split.worked.append(Worked(calc, missing=f"no excerpt gives the figure for step "
                                                      f"{' or '.join(map(str, gone))}"))
             continue
+        if wrong := [f for f in (a, b) if _misread(f, texts)]:
+            split.worked.append(Worked(calc, missing=f"no excerpt prints the figure read for step "
+                                                     f"{' or '.join(f'{f.step} ({_number(f.value)})' for f in wrong)}"))
+            continue
         if (why := unscaled(a, b) or implausible(calc, a, b)) is not None:
             split.worked.append(Worked(calc, missing=why, withheld=True))
             continue
         try:
             value, unit, scale = calculator.work_out(calc.operation, (a.value, a.unit, a.scale),
-                                                     (b.value, b.unit, b.scale))
+                                                     (b.value, b.unit, b.scale),
+                                                     (_places(a, texts), _places(b, texts)))
         except calculator.CannotWorkOut as exc:
             split.worked.append(Worked(calc, missing=str(exc), withheld=True))
             continue

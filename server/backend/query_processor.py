@@ -436,20 +436,22 @@ def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
         return Plan(trace, answer=trace.answer.text())
     _add_facts(trace, store, [(s.filter.filters, s.sub.question, [s.sub.fiscal_period], config.FACT_STEP_K)
                               for s in trace.split.steps])
+    texts = [chunk.text for chunk, _ in trace.retrieved]
     if trace.split.plan.calculations:
         say("Reading the figures")
         with trace.timed("figures"):
             decompose.read_figures(trace.split, trace.retrieved, provider)
         if trace.split.figures_cost_a_call:
             trace.api_calls += 1
-        decompose.work_out(trace.split, len(trace.retrieved))
+        decompose.work_out(trace.split, len(trace.retrieved), texts)
     trace.api_calls += 1
     say(f"Writing from {len(trace.retrieved)} excerpts")
     query, worked, figures = trace.query, decompose.worked_block(trace.split), decompose.required(trace.split)
+
     def split_answer() -> Answer:
         reply = rag.answer(query.original, trace.retrieved, provider=provider, length=length, history=history,
                            worked=worked, figures=figures)
-        checked = decompose.without_own_sums(reply, trace.split, [chunk.text for chunk, _ in trace.retrieved])
+        checked = decompose.without_own_sums(reply, trace.split, texts)
         if checked is not reply:
             trace.notes.append("a figure the model worked out itself was removed from the answer")
         return checked

@@ -19,7 +19,7 @@ from backend.providers.base import OutOfTokens, Provider
 from backend.query_processor import answer_now, process
 from db.store import Filters
 from ingestion.chunker import Chunk
-from schemas import AskedPeriod, Decomposition, QueryFacets, StepFigure, StepFigures
+from schemas import Answer, AskedPeriod, Decomposition, QueryFacets, StepFigure, StepFigures
 from utils import config
 
 pytestmark = pytest.mark.roadmap("6.1")
@@ -45,6 +45,23 @@ def test_a_change_from_a_rounded_figure_is_no_more_precise_than_it():
         pytest.approx(24.6)
     # Figures in one scale are left as they are: 4.9 is 4.90, not a rounded figure.
     assert calculator.work_out("difference", (6.57, "USD", "units"), (4.9, "USD", "units"))[0] == pytest.approx(1.67)
+
+
+def test_a_round_figure_keeps_the_decimals_the_filing_prints():
+    # "$94.0 billion" arrives as the number 94: without its decimal the result was "24 billion".
+    year, nine = (94.0, "USD", "billions"), (69629, "USD", "millions")
+    assert calculator.work_out("q4", year, nine, places=(1, 0))[0] == pytest.approx(24.4)
+    assert calculator.work_out("q4", (94.2, "USD", "billions"), (69.629, "USD", "billions"),
+                               places=(1, 3))[0] == pytest.approx(24.6), "one scale, but not one precision"
+    assert calculator.work_out("difference", (6.57, "USD", "units"), (4.9, "USD", "units"),
+                               places=(2, 1))[0] == pytest.approx(1.67), "amounts per share are left alone"
+
+
+@pytest.mark.parametrize("operation", ["difference", "growth"])
+def test_a_change_lost_in_the_rounding_is_not_given_as_none(operation):
+    with pytest.raises(calculator.CannotWorkOut, match="rounded too far"):
+        calculator.work_out(operation, (1.2, "USD", "billions"), (1180, "USD", "millions"))
+    assert calculator.work_out(operation, (1200, "USD", "millions"), (1200, "USD", "millions"))[0] == 0, "no change"
 
 
 def test_difference_growth_and_share():
@@ -273,15 +290,66 @@ def test_a_figure_that_lost_its_scale_is_not_used():
     assert all(w.withheld for w in split.worked), "a change too, not only a fourth quarter"
 
 
-def test_the_models_own_sum_is_removed_when_the_calculator_withheld_it():
-    from schemas import Answer
+def test_a_figure_no_excerpt_prints_is_not_used():
+    # Row 56: the reader gave 12,399 for Chevron's 12,299, and the calculator worked from it.
+    texts = ["Net income attributable to Chevron | $12,299 | $17,661"]
+    split = q4_split([figure(1, 12399, [1]), figure(2, 9529, [1])])
+    decompose.work_out(split, sources=1, texts=[texts[0] + " | 9,529"])
+    assert split.worked[0].line is None and "step 1 (12,399)" in split.worked[0].missing
+    assert not split.worked[0].withheld, "the answer model may still answer from the excerpts"
+    split = q4_split([figure(1, 12299, [1]), figure(2, 9529, [1])])
+    decompose.work_out(split, sources=1, texts=[texts[0] + " | 9,529"])
+    assert split.worked[0].value == 2770
 
+
+def test_the_excerpts_say_how_exactly_a_figure_is_printed():
+    split = q4_split([figure(1, 94.0, [1], scale="billions"), figure(2, 69629, [2])])
+    decompose.work_out(split, sources=2, texts=["Sales were $94.0 billion in 2025.", "Sales | $69,629"])
+    assert split.worked[0].line.endswith("= 94 - 69,629 (in billions and millions) = 24.4 billion USD")
+
+
+def said(*claims, reason=None):
+    return Answer(claims=[{"text": c, "citations": [1]} for c in claims], declined=False, decline_reason=reason)
+
+
+#: What J&J's real excerpts hold besides the figures: a table's "0.0", which $24.571 billion once matched, and
+#: other amounts near $24.6 billion.
+JNJ_TEXTS = ["Worldwide sales increased 6.0% to $94.2 billion in fiscal 2025.", "Sales to customers | $69,629 | $66,299",
+             "Volume | 8.4 | % | 5.9 | % Price | (3.1) | 0.0 Currency | 0.7", "Total debt was $24.6 billion."]
+
+
+@pytest.mark.parametrize("own", ["$24.571 billion", "approximately $24.6 billion", "$24,571 million"])
+def test_the_models_own_fourth_quarter_is_removed_whatever_else_the_excerpts_print(own):
+    split = q4_split([figure(1, 94193, [1], scale="units"), figure(2, 69629, [2])])
+    decompose.work_out(split, sources=6)
+    year, nine = "Sales for fiscal 2025 were $94.2 billion.", "Sales for the first nine months were $69,629 million."
+    reply = decompose.without_own_sums(said(year, nine, f"Sales in the fourth quarter were {own}."), split, JNJ_TEXTS)
+    assert [c.text for c in reply.claims] == [year, nine]
+
+
+def test_a_fourth_quarter_the_filing_prints_is_kept():
+    split = q4_split([figure(1, 94193, [1], scale="units"), figure(2, 69629, [2])])
+    decompose.work_out(split, sources=6)
+    printed = said("Sales in the fourth quarter were $24.6 billion.")
+    texts = [*JNJ_TEXTS, "Fourth quarter sales were $24,564 million."]
+    assert decompose.without_own_sums(printed, split, texts) is printed
+
+
+def test_removing_a_sum_keeps_the_other_gap_the_model_named():
+    split = q4_split([figure(1, 94193, [1], scale="units"), figure(2, 69629, [2])])
+    decompose.work_out(split, sources=6)
+    claims = ("Sales for fiscal 2025 were $94.2 billion.", "Sales in the fourth quarter were $24.571 billion.")
+    other = "The filing does not say sales by country."
+    reply = decompose.without_own_sums(said(*claims, reason=other), split, JNJ_TEXTS)
+    assert reply.decline_reason.startswith(other) and "could not be worked out" in reply.decline_reason
+    same = "The filing does not say Q4 sales; it could not be worked out."
+    assert decompose.without_own_sums(said(*claims, reason=same), split, JNJ_TEXTS).decline_reason == same
+
+
+def test_the_models_own_sum_is_removed_when_the_calculator_withheld_it():
     split = q4_split([figure(1, 94193, [1], scale="units"), figure(2, 69629, [4])])
     decompose.work_out(split, sources=6)
     texts = ["worldwide sales increased 6.0% to $94.2 billion", "Sales to customers | $69,629"]
-
-    def said(*claims):
-        return Answer(claims=[{"text": c, "citations": [1]} for c in claims], declined=False)
 
     own = "Sales in the fourth quarter of fiscal 2025 were $24.571 billion."
     year = "Sales for fiscal 2025 were $94.2 billion."
@@ -485,8 +553,9 @@ def test_the_figures_an_answer_must_state_and_whether_it_does():
 @pytest.mark.decompose_on
 def test_an_answer_that_leaves_out_a_worked_figure_is_asked_again(plain_search, monkeypatch):
     monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
+    store = FilingStore({"a-fy26-0": "Total net sales 478,834", "a-q3-26-0": "Nine months total net sales 364,357"})
     provider = Queue(Q4_FACETS, Q4_PLAN, Q4_FIGURES, Q4_TERSE, Q4_ANSWER)
-    plan = process(QUESTION, store=FilingStore(), provider=provider)
+    plan = process(QUESTION, store=store, provider=provider)
     text = answer_now(plan)
     assert "478,834" in text and "364,357" in text
     assert "left out or changed: 478,834 million USD; 364,357 million USD" in provider.prompts[-1][1]

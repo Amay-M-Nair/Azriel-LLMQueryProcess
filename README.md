@@ -55,17 +55,17 @@ A golden set of 101 hand-verified questions (`golden.jsonl`) is scored on
 retrieval (recall, MRR, nDCG) and with RAGAS. The baseline and every later
 change are in ROADMAP.md's Results table.
 
-**Where it stands** (row 54, the build with Phase 8's guards, 101 questions):
+**Where it stands** (row 56, the latest full run, 101 questions):
 
 | Measure | Value |
 |---|---|
-| Answer correctness (RAGAS) | 0.665 |
-| Faithfulness (RAGAS) | 0.978 |
-| Figure recall (the golden answer's figures stated) | 0.650 |
+| Answer correctness (RAGAS) | 0.645 |
+| Faithfulness (RAGAS) | 0.966 |
+| Figure recall (the golden answer's figures stated) | 0.623 |
 | Multi-hop questions passed | 13 of 15 (moves by one or two between runs; NEO, 8.2) |
 | Unanswerable questions declined | 12 of 12 |
-| Recall@10 | 0.669 |
-| Cost per question / latency p50, p95 | $0.0025 / 21 s, 42 s |
+| Recall@10 | 0.688 |
+| Cost per question / latency p50, p95 | $0.0025 / 27 s, 54 s |
 
 Planted errors (a changed figure, unit, period, direction, company or citation)
 reach the reader unmarked 339 times without the verdict and 3 times with it.

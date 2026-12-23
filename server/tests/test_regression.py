@@ -62,3 +62,12 @@ def test_the_current_pipeline_clears_its_thresholds():
     thresholds = json.loads(regression.THRESHOLDS.read_text(encoding="utf-8"))
     problems = regression.check(regression.load_result(thresholds["result"]), thresholds)
     assert not problems, "\n".join(problems)
+
+
+def test_run_checks_the_named_result_not_the_one_the_thresholds_came_from(tmp_path, monkeypatch, capsys):
+    good, bad = run(), run(value=0.39)
+    monkeypatch.setattr(regression, "THRESHOLDS", tmp_path / "thresholds.json")
+    regression.THRESHOLDS.write_text(json.dumps(regression.thresholds_from(good, "good")), encoding="utf-8")
+    monkeypatch.setattr(regression, "load_result", {"good": good, "bad": bad}.__getitem__)
+    assert regression.main([]) == 0
+    assert regression.main(["--run", "bad"]) == 1 and "recall_at_5" in capsys.readouterr().out

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { apply, answerText, endTurn, historyOf, newTurn, readNdjson, type AskEvent, type Turn } from "./api";
+import { apply, answerText, endTurn, historyOf, newTurn, readNdjson, type AskEvent, type Source, type Turn } from "./api";
 import { splitCitations, tableRows } from "./citations";
 import { verdictOf } from "./components/Badge";
-import { periodLabel, scoreRange } from "./components/TracePanel";
+import { periodLabel, rerankerScores } from "./components/TracePanel";
 
 function streamOf(pieces: string[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -116,8 +116,9 @@ describe("endTurn", () => {
 });
 
 describe("trace labels", () => {
-  it("takes the score range from all the scores, whatever their order", () => {
-    expect(scoreRange([0.832, 1.575, 0.739, 0.787])).toEqual([0.739, 1.575]);
+  it("leaves XBRL facts out of the reranker's scores: they are scored another way", () => {
+    const source = (kind: string, score: number) => ({ kind, score }) as Source;
+    expect(rerankerScores([source("text", 0.832), source("table", 0.739), source("fact", 1.575)])).toEqual([0.832, 0.739]);
   });
 
   it("says the fiscal year once", () => {

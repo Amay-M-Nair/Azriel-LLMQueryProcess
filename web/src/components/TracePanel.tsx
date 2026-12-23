@@ -1,4 +1,4 @@
-import type { Period, Turn } from "../api";
+import type { Period, Source, Turn } from "../api";
 import { looksLikeTable } from "../citations";
 import { routeLabel } from "./SourceLine";
 
@@ -12,14 +12,17 @@ export function periodLabel(p: Period): string {
   return [p.ticker ?? "any company", p.fiscal_year ? `FY${p.fiscal_year}` : null, period].filter(Boolean).join(" ");
 }
 
-/** Lowest and highest score. The sources are not in score order, so both are looked for. */
-export function scoreRange(scores: number[]): [number, number] {
-  return [Math.min(...scores), Math.max(...scores)];
+/** The reranker's scores. An XBRL fact is scored by the words it shares with the question, which is
+ *  another scale, so facts are left out. */
+export function rerankerScores(sources: Source[]): number[] {
+  return sources.filter((s) => s.kind !== "fact").map((s) => s.score);
 }
 
 /** What the pipeline did for one question (9.3): intent, route, rewrites, chunks, tokens, $, timings. */
 export function TracePanel({ turn }: { turn: Turn }) {
   const { route, done } = turn;
+  const scores = rerankerScores(turn.sources);
+  const facts = turn.sources.length - scores.length;
   const summary = [
     done && `${done.total_seconds.toFixed(1)} s`,
     done?.cost != null && money(done.cost),
@@ -91,9 +94,14 @@ export function TracePanel({ turn }: { turn: Turn }) {
           <>
             <dt>Chunks</dt>
             <dd>
-              {turn.sources.length} given ({turn.sources.filter((s) => s.kind === "table" || looksLikeTable(s.text)).length} tables) ·
-              reranker scores {scoreRange(turn.sources.map((s) => s.score)).map((s) => s.toFixed(3)).join("–")}
-              <ScoreBars scores={turn.sources.map((s) => s.score)} />
+              {turn.sources.length} given ({turn.sources.filter((s) => s.kind === "table" || looksLikeTable(s.text)).length} tables
+              {facts > 0 && `, ${facts} XBRL facts`})
+              {scores.length > 0 && (
+                <>
+                  {" · "}reranker scores {Math.min(...scores).toFixed(3)} to {Math.max(...scores).toFixed(3)}
+                  <ScoreBars scores={scores} />
+                </>
+              )}
             </dd>
           </>
         )}

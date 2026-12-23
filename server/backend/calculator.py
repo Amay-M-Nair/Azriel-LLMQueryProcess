@@ -202,19 +202,25 @@ def _plain(value: float, scale: str) -> float:
     return value * SCALES[scale]
 
 
-def _step(value: float, scale: str) -> float:
-    """The place a figure is given to: 9.5 billions is given to 100,000,000, 9,529 millions to 1,000,000."""
-    places = -Decimal(repr(float(value))).normalize().as_tuple().exponent
-    return SCALES[scale] * 10.0 ** -max(places, 0)
+def _step(value: float, scale: str, places: int | None) -> float:
+    """The place a figure is given to: 9.5 billions is given to 100,000,000, 9,529 millions to 1,000,000.
+
+    `places` is how many decimals the filing prints: "$94.0 billion" is read as the number 94, which
+    alone would look like a figure given to the billion.
+    """
+    shown = -Decimal(repr(float(value))).normalize().as_tuple().exponent
+    return SCALES[scale] * 10.0 ** -max(shown, places or 0, 0)
 
 
-def work_out(operation: str, a: tuple[float, str, str], b: tuple[float, str, str]) -> tuple[float, str, str]:
+def work_out(operation: str, a: tuple[float, str, str], b: tuple[float, str, str],
+             places: tuple[int | None, int | None] = (None, None)) -> tuple[float, str, str]:
     """Work out `operation` from two figures, each (value, unit, scale) as the filing prints it.
 
     Returns (result, unit, scale). A q4 or a difference stays in the first
     figure's unit and is given in the first figure's scale; a growth rate or a
-    share is a percentage. Raises CannotWorkOut when the units differ, or the
-    divisor is zero.
+    share is a percentage. Raises CannotWorkOut when the units differ, the
+    divisor is zero, or the figures are too rounded to show the change.
+    `places` is the decimals each is printed with, where known.
     """
     if operation not in OPERATIONS:
         raise CannotWorkOut(f"unknown operation {operation!r}")
@@ -224,13 +230,17 @@ def work_out(operation: str, a: tuple[float, str, str], b: tuple[float, str, str
     if sa not in SCALES or sb not in SCALES:
         raise CannotWorkOut("a figure has no known scale")
     pa, pb = _plain(va, sa), _plain(vb, sb)
+    change = pa - pb
+    # Without the printed decimals, two figures in one scale are left as they are: 4.9 may be 4.90.
+    if sa != sb or (sa != "units" and None not in places):
+        # "$9.5 billion" beside "$12,299 million": the result is only good to 100 million, so it is
+        # not written as 2,799 million (the right figure was 2,770).
+        step = max(_step(va, sa, places[0]), _step(vb, sb, places[1]))
+        rounded = round(change / step) * step
+        if change and not rounded and operation != "share":
+            raise CannotWorkOut("the figures are rounded too far to show the change between them")
+        change = rounded
     if operation in ("q4", "difference"):
-        change = pa - pb
-        if sa != sb:
-            # "$9.5 billion" beside "$12,299 million": the result is only good to 100 million, so it is
-            # not written as 2,799 million (the right figure was 2,770).
-            step = max(_step(va, sa), _step(vb, sb))
-            change = round(change / step) * step
         return change / SCALES[sa], ua, sa
     if pb == 0:
         raise CannotWorkOut("division by zero")
