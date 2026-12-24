@@ -251,7 +251,9 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **"Wrong" is asked for directly** for that reason: the judge says right, partly or wrong, twice, without knowing which build answered, and every "wrong" was then read by hand against the filing. "Really wrong" leaves out the questions whose reference is itself wrong (another date, segment or region) or one of two printed figures; both builds are marked alike on them.
 - **Still wrong on new filings:** Chevron's working capital, asked in both sets (rows headed "decrease (increase)" read the wrong way round), and J&J's net interest expense (the line before interest income was taken). **One got worse:** the drivers of J&J's Vision growth, which the old build gave and the new one says the filing does not.
 - **How row 59 was made:** all 101 were asked one at a time. Two small fixes came after (the last two under "A period given by its date"); looking up every saved question's figures again showed they could touch 9 answers, which were asked again.
-- **The cost limit was raised with it** (owner, 2026-12-24): from $0.0038 to $0.0084 a question, 1.5 times row 59's cost, as the tool sets it. `thresholds.json` now checks row 59 and passes; the quality floors stay those of row 54.
+- **The cost limit was raised with it** (owner, 2026-12-24): from $0.0038 to $0.0084 a question, 1.5 times row 59's cost, as the tool sets it.
+- **The quality floors were raised to row 59 too** (owner, 2026-12-24: "Raise the floors"; `evaluation.regression --set wide_pool_sorter`): recall@5 >= 0.684, recall@10 >= 0.746, MRR >= 0.571, nDCG@10 >= 0.584, faithfulness >= 0.975, answer relevancy >= 0.872, context precision >= 0.683, context recall >= 0.941, correctness >= 0.628; p95 <= 76.4 s. Row 59 passes; row 57 now fails on six of the nine.
+- **A floor now always leaves room for two answers to go wrong** (`regression.ROOM`). The lower end of the interval, 1.9's rule, was 0.995 for faithfulness: one badly graded answer of 89 would have failed it, and the score moved by 0.017 between rows 54 and 57. No other floor changes.
 
 **Where the losses came from**
 - By what reached the model on the new filings, the old build scored **0.66** when the right passage did, **0.56** when the right filing was searched and the passage missed, and **0.21** when the wrong filing was searched (8 of 48). So the errors that mattered came from what the model was given, not from how it writes.
@@ -1992,7 +1994,7 @@ Logged here, not in ROADMAP.md's *Versions checked* table, since ROADMAP.md is n
   - **Ceilings:** $/query may grow by half (≤ $0.000714) and p95 latency may double (≤ 32.4 s), since latency moves with the network and the machine. An unknown cost fails.
   - **Same set:** a run on another snapshot, or with ungraded cases, fails: its numbers are not comparable.
 - **How it works with the rest:** `tests/test_roadmap.py` already fails when the pipeline changes after the last run, so a change has to be re-measured (`python -m evaluation.evaluate`), and `tests/test_regression.py` then fails if the new numbers fall below the floors.
-- **Raising the floors** is done on purpose, with `python -m evaluation.regression --set <result>`, once an improvement is the new current pipeline.
+- **Raising the floors** is done on purpose, with `python -m evaluation.regression --set <result>`, once an improvement is the new current pipeline. (Last raised to row 59, 2026-12-24.)
 - **Phase 1 is complete (9/9).**
 
 ### 1.8 — The baseline (2026-11-27)

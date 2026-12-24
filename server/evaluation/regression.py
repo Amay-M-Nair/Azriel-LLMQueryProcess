@@ -21,15 +21,19 @@ FLOORED = ("recall_at_5", "recall_at_10", "mrr", "ndcg_at_10", "faithfulness", "
            "context_precision", "context_recall", "answer_correctness")
 COST_HEADROOM = 1.5
 LATENCY_HEADROOM = 2.0
+#: Every floor leaves room for this many answers to go wrong. The interval alone does not once a score is nearly
+#: perfect: faithfulness at 0.998 had 0.995 for its lower end, which one badly graded answer of 89 fails.
+ROOM = 2
 
 
 def thresholds_from(result: dict, name: str) -> dict:
     m = result["metrics"]
     floors = {}
     for key in FLOORED:
-        low = (m.get(key) or {}).get("ci", [math.nan])[0]
+        metric = m.get(key) or {}
+        low = metric.get("ci", [math.nan])[0]
         if low is not None and not math.isnan(low):
-            floors[key] = math.floor(low * 1000) / 1000
+            floors[key] = math.floor(min(low, metric["value"] - ROOM / metric["n"]) * 1000) / 1000
     return {
         "result": name,
         "configuration": result["configuration"],

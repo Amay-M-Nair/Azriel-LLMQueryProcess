@@ -27,6 +27,11 @@ def test_floors_are_the_lower_ends_of_the_intervals_and_ceilings_have_headroom()
     assert t["ceilings"] == {"cost_per_query": 0.00075, "p95_seconds": 20.0}
 
 
+def test_a_nearly_perfect_score_still_leaves_room_for_two_answers():
+    t = regression.thresholds_from(run(value=0.998, low=0.995), "baseline")
+    assert t["floors"]["faithfulness"] == 0.975, "0.995 would fail on one badly graded answer of 89"
+
+
 def test_the_run_the_thresholds_came_from_passes():
     assert regression.check(run(), regression.thresholds_from(run(), "baseline")) == []
 

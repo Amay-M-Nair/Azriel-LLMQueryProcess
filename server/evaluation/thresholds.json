@@ -1,24 +1,24 @@
 {
   "result": "wide_pool_sorter",
-  "configuration": "Guards, fresh run (8.2)",
+  "configuration": "Wide pool, sorter and period rules",
   "snapshot": "v1",
   "set_from": {
-    "date": "2026-12-23",
-    "commit": "f6a799112b9138c9b4a4910b049bd80826d27e57"
+    "date": "2026-12-24",
+    "commit": "1ba9e5b31d3db907286271f2aba837efa9fd9966"
   },
   "floors": {
-    "recall_at_5": 0.384,
-    "recall_at_10": 0.573,
-    "mrr": 0.344,
-    "ndcg_at_10": 0.376,
-    "faithfulness": 0.956,
+    "recall_at_5": 0.684,
+    "recall_at_10": 0.746,
+    "mrr": 0.571,
+    "ndcg_at_10": 0.584,
+    "faithfulness": 0.975,
     "answer_relevancy": 0.872,
-    "context_precision": 0.457,
-    "context_recall": 0.903,
-    "answer_correctness": 0.62
+    "context_precision": 0.683,
+    "context_recall": 0.941,
+    "answer_correctness": 0.628
   },
   "ceilings": {
     "cost_per_query": 0.008412,
-    "p95_seconds": 83.9
+    "p95_seconds": 76.4
   }
 }
