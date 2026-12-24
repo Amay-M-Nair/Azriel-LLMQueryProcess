@@ -51,12 +51,17 @@ evaluation with DeepSeek on AWS Bedrock as the judge.
  people's details.
 ```
 
-The evaluation runs on a **pinned snapshot**: 6 companies (AAPL, MSFT, JPM,
-JNJ, WMT, CVX) x 3 fiscal years x one 10-K and three 10-Qs = 72 filings,
-fixed by accession number and SHA-256 in `server/evaluation/snapshot.json`.
-A golden set of 101 hand-verified questions (`golden.jsonl`) is scored on
-retrieval (recall, MRR, nDCG) and with RAGAS. The baseline and every later
-change are in ROADMAP.md's Results table.
+**15 companies:** Apple, Microsoft, JPMorgan Chase, Johnson & Johnson, Walmart,
+Chevron, NVIDIA, Amazon, Alphabet, Meta, Tesla, Coca-Cola, Disney, Boeing and
+UnitedHealth. Each has its last three complete fiscal years and the 10-Qs since.
+
+The evaluation runs on a **pinned snapshot**: the 15 companies x 3 fiscal years
+x one 10-K and three 10-Qs = 180 filings, fixed by accession number and SHA-256
+in `server/evaluation/snapshot.json`. A golden set of 101 hand-verified
+questions on the first six companies (`golden.jsonl`) is scored on retrieval
+(recall, MRR, nDCG) and with RAGAS; 48 more on the other nine
+(`golden_added.jsonl`) were checked by script, not yet by a person. The baseline
+and every later change are in ROADMAP.md's Results table.
 
 **Where it stands** (row 59, the current build, 101 questions):
 

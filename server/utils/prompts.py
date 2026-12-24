@@ -73,8 +73,10 @@ Companies (ticker: names):
 Fiscal years are each company's own, numbered by the calendar year they end in:
 - Apple's ends in late September, Microsoft's on June 30, and Walmart's on
   January 31 (Walmart's fiscal 2026 ended January 31, 2026).
-- JPMorgan Chase, Johnson & Johnson and Chevron use the calendar year, so "2025"
-  or "the fourth quarter of 2025" is their fiscal 2025.
+- Disney's ends around the end of September, and NVIDIA's on the last Sunday of
+  January (NVIDIA's fiscal 2026 ended January 25, 2026).
+- The others use the calendar year, so "2025" or "the fourth quarter of 2025" is
+  their fiscal 2025.
 
 Periods:
 - A whole year is FY. A quarter is Q1 to Q4.
@@ -133,7 +135,9 @@ Companies (ticker: names):
 Fiscal years are each company's own, numbered by the calendar year they end in:
 - Apple's ends in late September, Microsoft's on June 30, and Walmart's on
   January 31 (Walmart's fiscal 2026 ended January 31, 2026).
-- JPMorgan Chase, Johnson & Johnson and Chevron use the calendar year.
+- Disney's ends around the end of September, and NVIDIA's on the last Sunday of
+  January (NVIDIA's fiscal 2026 ended January 25, 2026).
+- The others use the calendar year.
 
 Which filing reports what:
 - The 10-K (FY) reports the whole year, and the two years before it beside it.

@@ -28,7 +28,7 @@ def test_tickers_are_the_tracked_companies_or_null():
 
 
 @pytest.mark.parametrize("bad", [
-    {"ticker": "TSLA", "fiscal_year": 2026, "fiscal_period": "FY"},      # not tracked
+    {"ticker": "XOM", "fiscal_year": 2026, "fiscal_period": "FY"},       # not tracked
     {"ticker": "AAPL", "fiscal_year": 26, "fiscal_period": "FY"},        # not a year
     {"ticker": "AAPL", "fiscal_year": 2026, "fiscal_period": "H1"},      # not a period
     {"ticker": "AAPL", "fiscal_year": "2026", "fiscal_period": "FY"},    # a string

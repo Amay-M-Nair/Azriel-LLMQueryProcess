@@ -175,7 +175,7 @@ def test_the_real_snapshot_is_well_formed_and_reproduces_from_the_cache():
     snapshot = snap.load()
     filings = snapshot["filings"]
     assert snapshot["version"] >= 1
-    assert 5 <= len(snapshot["companies"]) <= 8
+    assert snapshot["companies"] == list(config.TRACKED_TICKERS)
     assert len({f["accession"] for f in filings}) == len(filings), "an accession is pinned twice"
     for ticker in snapshot["companies"]:
         rows = [(f["fiscal_year"], f["fiscal_period"], f["form"]) for f in filings if f["ticker"] == ticker]

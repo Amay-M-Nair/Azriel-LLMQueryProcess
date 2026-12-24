@@ -1,6 +1,10 @@
 """The golden set (ROADMAP 1.4): hand-verified questions over the pinned snapshot.
 
     python -m evaluation.golden       # validate it against the filings
+
+`golden.jsonl` is the owner's 101 questions, on the first six companies. `golden_added.jsonl` holds 48 on the nine added
+on 2026-12-25 (NEO D16): drafted by an AI assistant from the filings, every quote located and every figure checked against
+the filings' own tagged facts by script. No person has reviewed those yet, so they are kept apart, with no `verified` stamp.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from ingestion.filings import load_filing_text
 from utils import config, numbers
 
 GOLDEN = config.PROJECT_ROOT / "evaluation" / "golden.jsonl"
+ADDED = config.PROJECT_ROOT / "evaluation" / "golden_added.jsonl"
 
 MIN_CASES, MAX_CASES = 60, 101   # 101: every reviewed draft was approved (2026-11-26)
 MIN_PER_TYPE = 8
@@ -209,7 +214,12 @@ def main() -> int:
     print("  " + ", ".join(f"{t} {n}" for t, n in cov["by_type"].items()))
     for line in [f"PROBLEM {p}" for p in bad] + shortfalls(cases):
         print(f"  {line}")
-    return int(bool(bad))
+    added = load(ADDED)
+    bad_added, cov = problems(cases + added), coverage(added)
+    print(f"{ADDED.name}: {cov['cases']} cases, {cov['from_10q']} from 10-Qs, {cov['verified']} verified")
+    for line in bad_added:
+        print(f"  PROBLEM {line}")
+    return int(bool(bad or bad_added))
 
 
 if __name__ == "__main__":

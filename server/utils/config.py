@@ -83,8 +83,11 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
 }
 GROQ_STAGE_TEMPERATURES: dict[str, float] = dict.fromkeys(GROQ_STAGES, 0.0)   # one question gets one answer
 
-# The companies the live index follows; the pinned snapshot is the same six, fixed.
-TRACKED_TICKERS = ("AAPL", "MSFT", "JPM", "JNJ", "WMT", "CVX")
+# The companies the live index follows; the pinned snapshot holds the same ones, fixed. A new one also needs its fiscal
+# year in utils/prompts.py. Every word of a name is ignored when facts are searched, so leave out names made of everyday
+# words ("United Health" would hide every line about health).
+TRACKED_TICKERS = ("AAPL", "MSFT", "JPM", "JNJ", "WMT", "CVX",
+                   "NVDA", "AMZN", "GOOGL", "META", "TSLA", "KO", "DIS", "BA", "UNH")
 COMPANY_NAMES: dict[str, tuple[str, ...]] = {
     "AAPL": ("Apple",),
     "MSFT": ("Microsoft",),
@@ -92,6 +95,15 @@ COMPANY_NAMES: dict[str, tuple[str, ...]] = {
     "JNJ": ("Johnson & Johnson", "Johnson and Johnson", "J&J"),
     "WMT": ("Walmart",),
     "CVX": ("Chevron",),
+    "NVDA": ("NVIDIA",),
+    "AMZN": ("Amazon",),
+    "GOOGL": ("Alphabet", "Google"),
+    "META": ("Meta", "Facebook"),
+    "TSLA": ("Tesla",),
+    "KO": ("Coca-Cola", "Coca Cola"),
+    "DIS": ("Disney",),
+    "BA": ("Boeing",),
+    "UNH": ("UnitedHealth",),
 }
 
 GROQ_MAX_TOKENS = 8192       # reasoning tokens count toward this

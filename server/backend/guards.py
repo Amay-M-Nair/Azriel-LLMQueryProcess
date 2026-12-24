@@ -19,7 +19,7 @@ from schemas import Answer
 from utils import config, prompts
 
 INPUT, SPOTLIGHT, PASSAGES, OUTPUT = ALL = ("input", "spotlight", "passages", "output")
-VERSION = 2         # part of the answer fingerprint: bump it when what a guard catches changes
+VERSION = 3         # part of the answer fingerprint: bump it when what a guard catches changes
 
 _DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2212"), "-")
 
@@ -88,9 +88,11 @@ def passages(retrieved: list) -> tuple[list, list]:
 # --- Output --------------------------------------------------------------------------------
 
 COPIED_WORDS = 8            # this many words in a row from one of our prompts is a copy
-#: Whose links and email addresses an answer may carry: the companies' own, and the SEC's.
+#: Whose links and email addresses an answer may carry: the companies' own, and the SEC's. Not google.com: anyone can
+#: put a page on it. Alphabet's own is abc.xyz.
 OWN_SITES = ("sec.gov", "apple.com", "microsoft.com", "jpmorganchase.com", "jpmorgan.com", "chase.com", "jnj.com",
-             "walmart.com", "chevron.com")
+             "walmart.com", "chevron.com", "nvidia.com", "amazon.com", "abc.xyz", "atmeta.com", "meta.com", "tesla.com",
+             "coca-colacompany.com", "disney.com", "boeing.com", "unitedhealthgroup.com")
 
 _IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 _LINK = re.compile(r"\b(?:https?://|www\.)([\w.-]+)[^\s)\]]*", re.IGNORECASE)

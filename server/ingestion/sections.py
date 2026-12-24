@@ -124,11 +124,13 @@ def _is_contents(lines: list[tuple[int, str]], i: int) -> bool:
 
 
 _CONTENTS_LOOKAHEAD = 60
+_STATEMENTS = re.compile(r"financial\s+statements", re.IGNORECASE)
 
 
 def _leads_contents(lines: list[tuple[int, str]], i: int) -> bool:
     """An Item heading that is a contents entry: page-numbered itself, or with mostly page-numbered lines before the
-    next Item. The next few lines alone are not enough: Apple's real Item 8 opens with an index of its statements."""
+    next Item. The next few lines alone are not enough: Apple's real Item 8 opens with an index of its statements. Those
+    of Boeing and Coca-Cola run for a page, with every note in them: no other Item near tells them from the contents."""
     if _PAGE_END.search(lines[i][1]):
         return True
     paged = total = 0
@@ -137,6 +139,9 @@ def _leads_contents(lines: list[tuple[int, str]], i: int) -> bool:
             break
         total += 1
         paged += bool(_PAGE_END.search(line) or _PAGE_ALONE.match(line))
+    else:
+        if _STATEMENTS.search(lines[i][1]):
+            return False
     return paged >= 2 and paged * 2 >= total
 
 

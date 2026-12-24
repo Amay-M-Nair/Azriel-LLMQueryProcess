@@ -23,8 +23,9 @@ log = logs.get(__name__)
 
 SNAPSHOT = config.PROJECT_ROOT / "evaluation" / "snapshot.json"
 
-# Six industries and five kinds of fiscal year, so nothing can be tuned to one company's layout or calendar.
-DEFAULT_COMPANIES = ("AAPL", "MSFT", "JPM", "JNJ", "WMT", "CVX")
+# Many industries and kinds of fiscal year, so nothing can be tuned to one company's layout or calendar. The first six
+# are version 1; the other nine came with version 2 (owner, 2026-12-25).
+DEFAULT_COMPANIES = config.TRACKED_TICKERS
 YEARS = 3
 PERIODS = ("Q1", "Q2", "Q3", "FY")
 

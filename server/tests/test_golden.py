@@ -142,6 +142,16 @@ def test_shortfalls_name_what_is_missing():
 
 # --- The real file -------------------------------------------------------------------------
 
+def test_the_added_questions_hold_and_claim_no_review_they_have_not_had():
+    old, added = golden.load(golden.GOLDEN), golden.load(golden.ADDED)
+    assert {c.about[0].ticker for c in added}.isdisjoint({c.about[0].ticker for c in old})
+    assert {c.type for c in added} == set(QuestionType)
+    try:
+        assert golden.problems(old + added) == []
+    except FileNotFoundError:
+        pytest.skip("the pinned filings are not cached: run  python -m evaluation.snapshot")
+
+
 def test_the_golden_set_is_complete_and_verified():
     cases = golden.load(golden.GOLDEN)
     try:

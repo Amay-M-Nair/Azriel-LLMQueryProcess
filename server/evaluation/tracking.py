@@ -149,7 +149,8 @@ def log_traces(name: str, run_id: str) -> int:
         return 0
     result = json.loads((RESULTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
     folder = config.ANSWER_CACHE_DIR / str(result.get("answers"))
-    cases = [c for c in golden.load(golden.GOLDEN) if (folder / f"{c.id}.json").exists()]
+    cases = [c for c in golden.load(golden.GOLDEN) + golden.load(golden.ADDED)
+             if c.id in result["per_case"] and (folder / f"{c.id}.json").exists()]
     if not cases:
         raise FileNotFoundError(f"no cached answers for {name} in {folder}")
     indexed = failures.indexed_chunks({s.accession for c in cases for s in c.spans})

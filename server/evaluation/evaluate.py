@@ -1,6 +1,7 @@
 """Run the pipeline over the golden set and write one Results row (ROADMAP 1.8).
 
     python -m evaluation.evaluate --name "What changed" --out what_changed --order 60 --answer-host bedrock
+    ... --added                       # with the questions on the nine added companies too (golden_added.jsonl)
 
   1. answer    every case, through the pipeline as it runs (answers.py caches each).
   2. retrieve  score the passages the answer model was given, in order, against the golden spans (metrics.py). XBRL
@@ -277,6 +278,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--name", required=True, help="the Results row's label")
     parser.add_argument("--out", required=True, help="results file name, without .json")
     parser.add_argument("--order", type=int, required=True, help="the row's position in the Results table")
+    parser.add_argument("--added", action="store_true", help="also ask golden_added.jsonl, on the nine added companies")
     parser.add_argument("--answers-only", action="store_true", help="generate answers and stop")
     parser.add_argument("--no-judge", action="store_true", help="write the row without RAGAS")
     parser.add_argument("--answer-host", choices=("bedrock",),
@@ -295,7 +297,7 @@ def run(args, snapshot: dict, store) -> int:
     config.GROQ_FALLBACK_MODELS = []
     config.BEDROCK_AFTER_WAIT = config.GROQ_MAX_WAIT
 
-    cases = golden.load(golden.GOLDEN)
+    cases = golden.load(golden.GOLDEN) + (golden.load(golden.ADDED) if args.added else [])
     settings = answers.settings_of(store, snapshot)      # saved with the row, and an MLflow run's parameters (8.3)
     answer_set = answers.fingerprint(store, snapshot)
     answer_dir = config.ANSWER_CACHE_DIR / answer_set

@@ -76,6 +76,17 @@ def test_an_item_that_opens_with_an_index_is_still_the_heading():
     assert names(sections.sections(text, "10-K")) == [COVER, "MD&A", "Financial Statements"]
 
 
+def test_an_item_8_over_a_page_long_index_of_its_notes_is_still_the_heading():
+    """Boeing's and Coca-Cola's list every note with its page: more page-numbered lines than text for a whole page."""
+    text = ten_k("Item 7A. Quantitative and Qualitative Disclosures About Market Risk", FILLER,
+                 "Item 8. Financial Statements and Supplementary Data", "Index to the Consolidated Financial Statements",
+                 "Page", *[f"Note {n} - Something Disclosed | {60 + n}" for n in range(1, 40)],
+                 *["The amounts are in millions."] * 25, FILLER, FILLER,
+                 "Item 9A. Controls and Procedures", FILLER)
+    assert names(sections.sections(text, "10-K")) == [
+        COVER, "Market Risk", "Financial Statements", "Controls and Procedures"]
+
+
 def test_a_contents_entry_listing_statements_under_it_is_not_the_heading():
     """JPMorgan's 10-Q: "Item 1. | Financial Statements" with its statements
     listed under it, page by page - and no page number of its own."""

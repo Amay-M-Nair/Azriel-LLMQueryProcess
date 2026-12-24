@@ -93,4 +93,6 @@ def test_the_smallest_pinned_filing_of_each_company_is_chunked_as_neon_holds_it(
     if not all(p.exists() for p in paths):
         pytest.skip("pinned filings missing: run  python -m evaluation.snapshot --fresh  (from server/)")
     assert {f["ticker"]: check(ingest.Source(f, p)) for f, p in zip(smallest, paths)} == {
-        "AAPL": 85, "MSFT": 281, "JPM": 843, "JNJ": 251, "WMT": 175, "CVX": 189}
+        "AAPL": 85, "MSFT": 281, "JPM": 843, "JNJ": 251, "WMT": 175, "CVX": 189,
+        "NVDA": 194, "AMZN": 230, "GOOGL": 185, "META": 535, "TSLA": 149,
+        "KO": 266, "DIS": 190, "BA": 171, "UNH": 107}

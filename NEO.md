@@ -216,6 +216,16 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **What it costs:** about twice as much per question, since the sorter reads about 18,000 tokens.
 - **For 9.4:** the server no longer needs the reranker's 284 MB, which eases D12's memory budget; the timing of the reranker on Cloud Run is no longer needed.
 
+### D16. Fifteen companies, not six
+- **Status:** decided by the owner on 2026-12-25: "the filings only have 6 companies which is too small in scale", then "add these 9 with same number of years as the prev 6 ... Then push it if it doesnt significantly reduce the project metrics". Details and scores: "Before 9.4: nine more companies" below.
+- **ROADMAP.md says:** 1.2 pins 5 to 8 companies and names six (AAPL, MSFT, JPM, JNJ, WMT, CVX); 1.4 caps the golden set at 101 questions.
+- **What changes:**
+  - NVIDIA, Amazon, Alphabet, Meta, Tesla, Coca-Cola, Disney, Boeing and UnitedHealth are tracked and pinned beside the six: three complete fiscal years each (108 filings), and the 10-Qs since (24).
+  - The snapshot is version 2: 15 companies, 180 filings. Its first 72 are version 1's, unchanged.
+  - 48 questions on the nine are in `golden_added.jsonl`, apart from the owner's 101: no person has reviewed them yet.
+- **What stays the same:** the search, the prompts' rules, the models and the limits. The two prompts that name the companies gained nine names and two fiscal years (NVIDIA's and Disney's).
+- **To add another company:** a line in `config.TRACKED_TICKERS` and `COMPANY_NAMES`, its fiscal year in `utils/prompts.py` if it is not the calendar year, its own website in `guards.OWN_SITES`, then `python -m evaluation.snapshot --build` and `python -m db.ingest --snapshot`. Avoid names made of everyday words (Target, Visa, Home Depot): the search ignores a company's own words when it looks up figures.
+
 ---
 
 ## Decisions within the roadmap
