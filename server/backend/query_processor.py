@@ -13,10 +13,11 @@ the app is exactly what gets measured.
 import time
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
+from itertools import chain, zip_longest
 from typing import Callable, Iterator, Protocol
 
 from backend import (calculator, claim_check, decompose, facets, facts, filters, guards, hyde, intent_classifier,
-                     multi_query, pricing, query_rewriter, rag, refusal, router)
+                     multi_query, pricing, query_rewriter, rag, refusal, router, sorter)
 from backend import verdict as verdict_
 from backend.decompose import Split
 from backend.facets import Facets
@@ -28,7 +29,7 @@ from backend.llm import InvalidReply, Provider
 from backend.query_rewriter import Rewrite
 from backend.router import Route
 from ingestion.chunker import Chunk
-from ingestion.pipeline import retrieve
+from ingestion.pipeline import pool, retrieve
 from schemas import Answer
 from utils import config, logs, prompts
 
@@ -72,6 +73,7 @@ class QueryTrace:
     hypothetical: Hypothetical | None = None          # the passage HyDE searched with (5.3), when on
     split: Split | None = None                        # the split route's plan, searches and figures (6.1)
     retrieved: list[tuple[Chunk, float]] = field(default_factory=list)
+    sorting: sorter.Sorting | None = None             # how the sorter chose them from the pool, when it is on
     timings: dict[str, float] = field(default_factory=dict)
     starts: dict[str, int] = field(default_factory=dict)       # when each stage began, epoch nanoseconds (8.3)
     errors: dict[str, str] = field(default_factory=dict)       # a stage that raised, and what it said (8.3)
@@ -80,7 +82,7 @@ class QueryTrace:
     notes: list[str] = field(default_factory=list)
     guarded: list[dict] = field(default_factory=list)  # what the guards did (8.2): {"guard", "what"}
     answer: Answer | None = None                      # the structured answer, once generated (3.3)
-    fact_hits: list[facts.FactHit] = field(default_factory=list)   # XBRL facts given after the passages (P6)
+    fact_hits: list[facts.FactHit] = field(default_factory=list)   # XBRL facts given with the passages (P6)
     checked: claim_check.Checked | None = None        # the claim checker's reading (7.2), part of the verdict
     verdict: verdict_.Verdict | None = None           # the answer's verdict (7.4), after the answer is sent
     invalid: list[dict] = field(default_factory=list)  # one per reply that did not validate (3.3)
@@ -165,6 +167,7 @@ class QueryTrace:
             "hypothetical": self.hypothetical.passage if self.hypothetical else None,
             "hypothetical_reason": self.hypothetical.reason if self.hypothetical else None,
             "split": self.split.record() if self.split else None,
+            "sorting": self.sorting.record() if self.sorting else None,
             "timings": dict(self.timings),
             "starts": dict(self.starts),
             "errors": dict(self.errors),
@@ -296,6 +299,12 @@ def process(
             trace.facets = facets.extract(trace.search_query, provider=provider)
         if trace.facets.cost_a_call:
             trace.api_calls += 1
+        if config.DATED_PERIODS:
+            # "The three months ended September 30, 2026": the filings say whose quarter that is, not the model.
+            found = filters.settled(trace.search_query, trace.facets.result, store)
+            if found is not trace.facets.result:
+                trace.facets.result = found
+                trace.notes.append("the periods asked about were settled by the question's words and the filings' dates")
         if config.DECLINE_OUTSIDE_INDEX and (why := filters.outside_index(trace.facets.result, store)):
             # Nothing the index holds can answer it, so no search and no answer
             # call: the decline is exact and free (NEO, R3).
@@ -331,8 +340,9 @@ def process(
             more = {"queries": trace.expansion.queries} if trace.expansion and trace.expansion.queries else {}
             if trace.hypothetical and trace.hypothetical.passage:
                 more["passage"] = trace.hypothetical.passage
-            trace.retrieved = retrieve(store, trace.search_query, k=config.TOP_K, filters=trace.filter.filters,
-                                       **more)
+            trace.retrieved = (pool(store, trace.search_query, config.SORT_POOL, filters=trace.filter.filters, **more)
+                               if config.SORT_POOL else
+                               retrieve(store, trace.search_query, k=config.TOP_K, filters=trace.filter.filters, **more))
         _hold_back(trace)
 
         if not trace.retrieved and trace.intent.name in (intent_classifier.DOCUMENT_QUERY,
@@ -353,7 +363,8 @@ def process(
         else:
             _add_facts(trace, store, [(trace.filter.filters, trace.search_query,
                                        [p.fiscal_period for p in (trace.facets.result.periods if trace.facets.result else [])],
-                                       config.FACT_K)])
+                                       config.FACT_POOL if config.SORT_POOL else config.FACT_K)])
+            _sort(trace, provider, say, config.FACT_K)
             trace.api_calls += 1
             say(f"Writing from {len(trace.retrieved)} excerpts")
             return Plan(
@@ -383,16 +394,17 @@ def _hold_back(trace: QueryTrace) -> None:
 
 
 def _add_facts(trace: QueryTrace, store, searches: list[tuple]) -> None:
-    """Add the XBRL facts that fit the question (P6) after the passages, as excerpts the answer can cite.
+    """Add the XBRL facts that fit the question (P6) to the passages, as excerpts the answer can cite.
 
     `searches` is each search to make, as (filters, question, fiscal periods asked, how many facts): one for a
-    question, one per step on the split route. A fact two searches find is added once. Nothing is added, and
-    nothing fails, when the store has no database, a search names no filing, or the lookup fails.
+    question, one per step on the split route, which take turns when the sorter chooses among them. A fact two
+    searches find is added once. Nothing is added, and nothing fails, when the store has no database, a search names no
+    filing, or the lookup fails.
     """
     conn = getattr(store, "conn", None)
     if not config.FACTS or conn is None:
         return
-    seen = {h.id for h in trace.fact_hits}
+    seen, lists = {h.id for h in trace.fact_hits}, []
     with trace.timed("facts"):
         for filters_, question, periods, k in searches:
             accessions = filters_.accessions if filters_ is not None else ()
@@ -403,12 +415,29 @@ def _add_facts(trace: QueryTrace, store, searches: list[tuple]) -> None:
             except Exception:  # facts only add to the answer
                 log.warning("looking up facts failed", exc_info=True)
                 trace.notes.append("the XBRL facts could not be looked up")
-                return
-            for hit in found:
-                if hit.id not in seen:
-                    seen.add(hit.id)
-                    trace.fact_hits.append(hit)
-                    trace.retrieved.append((hit.as_chunk(), hit.score))
+                break                                      # those already found still count
+            lists.append(found)
+        in_order = (hit for turn in zip_longest(*lists) for hit in turn if hit) if config.SORT_POOL else chain(*lists)
+        for hit in in_order:
+            if hit.id not in seen:
+                seen.add(hit.id)
+                trace.fact_hits.append(hit)
+                trace.retrieved.append((hit.as_chunk(), hit.score))
+
+
+def _sort(trace: QueryTrace, provider, say, facts_kept: int, parts: list[str] | tuple[str, ...] = ()) -> None:
+    """Put the pool in order and keep the best `config.TOP_K` passages and `facts_kept` facts of it (`backend.sorter`).
+    Before anything reads the excerpts by number: the figure reader, the answer and its citations."""
+    if not config.SORT_POOL:
+        return
+    say(f"Reading {len(trace.retrieved)} excerpts")
+    with trace.timed("sort"):
+        trace.retrieved, trace.sorting = sorter.sort(trace.search_query, trace.retrieved, config.TOP_K, provider, parts,
+                                                     facts_kept)
+        given = {chunk.chunk_id for chunk, _score in trace.retrieved}
+        trace.fact_hits = [hit for hit in trace.fact_hits if hit.as_chunk().chunk_id in given]
+    if trace.sorting.cost_a_call:
+        trace.api_calls += 1
 
 
 def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
@@ -418,7 +447,8 @@ def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
     question then takes the retrieval route as before, and the trace says why."""
     say("Splitting the question into parts")
     with trace.timed("decompose"):
-        trace.split = decompose.plan(trace.search_query, trace.facets.result, why, provider)
+        calendar = filters.calendar(trace.facets.result, store) if config.DATED_PERIODS else []
+        trace.split = decompose.plan(trace.search_query, trace.facets.result, why, provider, calendar)
     if trace.split.cost_a_call:
         trace.api_calls += 1
     if trace.split.plan is None:
@@ -428,19 +458,23 @@ def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
     steps = len(trace.split.plan.steps)
     say(f"Searching {steps} part{'' if steps == 1 else 's'}, each in its own filing")
     with trace.timed("retrieve"):
-        trace.retrieved = decompose.search_steps(trace.split, store, trace.filter, config.TOP_K)
+        trace.retrieved = decompose.search_steps(trace.split, store, trace.filter, config.SORT_POOL or config.TOP_K,
+                                                 trace.search_query)
     _hold_back(trace)
     if not trace.retrieved:
         trace.answer = Answer(claims=[], declined=True, decline_reason=refusal.NOTHING_FOUND)
         trace.notes.append("nothing in the filings matched any part; declined without an answer call")
         return Plan(trace, answer=trace.answer.text())
-    _add_facts(trace, store, [(s.filter.filters, s.sub.question, [s.sub.fiscal_period], config.FACT_STEP_K)
+    _add_facts(trace, store, [(s.filter.filters, s.sub.question, [s.sub.fiscal_period],
+                               config.FACT_STEP_POOL if config.SORT_POOL else config.FACT_STEP_K)
                               for s in trace.split.steps])
+    _sort(trace, provider, say, config.FACT_STEP_K * steps, [s.sub.question for s in trace.split.steps])
     texts = [chunk.text for chunk, _ in trace.retrieved]
     if trace.split.plan.calculations:
         say("Reading the figures")
         with trace.timed("figures"):
             decompose.read_figures(trace.split, trace.retrieved, provider)
+            trace.notes += decompose.right_lengths(trace.split, trace.fact_hits, trace.retrieved)
         if trace.split.figures_cost_a_call:
             trace.api_calls += 1
         decompose.work_out(trace.split, len(trace.retrieved), texts)

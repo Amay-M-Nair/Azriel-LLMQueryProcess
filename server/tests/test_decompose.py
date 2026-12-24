@@ -399,6 +399,51 @@ def test_a_figure_not_found_or_miscited_is_not_worked_out():
     assert "withheld (the figures are in different units" in decompose.worked_block(split)
 
 
+# --- A figure of the wrong length of time ----------------------------------------------------
+
+def filed(n, value, duration, concept="us-gaap:Revenues", dimensions="ProductOrServiceAxis=GroceryMember", decimals=-6,
+          unit="USD"):
+    from datetime import date
+
+    from backend.facts import FactHit
+    return FactHit(n, "w-q3-26", concept, "Grocery", date(2025, 8, 1), date(2025, 10, 31), duration, unit, value, decimals,
+                   dimensions, True, "WMT", "10-Q", 2026, "Q3", date(2025, 10, 31))
+
+
+def read_as(value, question, scale="millions", hits=()):
+    plan = Decomposition.parse(json.dumps({"steps": [step(question, ticker="WMT", period="Q3")], "calculations": []}))
+    split = decompose.Split("why", plan=plan)
+    split.figures = StepFigures.parse(json.dumps({"figures": [figure(1, value, [2], scale=scale)]}))
+    notes = decompose.right_lengths(split, list(hits), [(h.as_chunk(), 1.0) for h in hits])
+    got = split.figures.figures[0]
+    return got.value, got.scale, got.citations, bool(notes)
+
+
+def test_a_nine_month_figure_read_for_the_quarter_is_swapped_for_the_filed_one():
+    quarter, nine = filed(1, 71_713e6, "3M"), filed(2, 210_636e6, "9M")
+    asked = "U.S. grocery sales for the third quarter ended October 31, 2025"
+    assert read_as(210636, asked, hits=[quarter, nine]) == (71713, "millions", [1], True)
+    assert read_as(210.6, asked, "billions", hits=[quarter, nine]) == (71713, "millions", [1], True), "a rounded one too"
+    assert read_as(71713, asked, hits=[quarter, nine]) == (71713, "millions", [2], False), "right already"
+    assert read_as(71713, "grocery sales for the nine months ended October 31, 2025",
+                   hits=[quarter, nine]) == (210636, "millions", [2], True), "and the other way round"
+
+
+def test_only_the_same_line_of_the_right_length_is_swapped_in():
+    asked = "U.S. grocery sales for the third quarter ended October 31, 2025"
+    nine = filed(2, 210_636e6, "9M")
+    assert read_as(210636, asked, hits=[nine]) == (210636, "millions", [2], False), "the right one was not given"
+    assert read_as(210636, asked, hits=[filed(1, 5e9, "3M", concept="us-gaap:Costs"), nine])[0] == 210636, "another line"
+    assert read_as(210636, asked, hits=[filed(1, 5e9, "3M", dimensions=""), nine])[0] == 210636, "another segment"
+    assert read_as(123456, asked, hits=[filed(1, 71_713e6, "3M"), nine])[0] == 123456, "a figure that is no fact's"
+    shares = [filed(1, 71_713e6, "3M", unit="shares"), filed(2, 210_636e6, "9M", unit="shares")]
+    assert read_as(210636, asked, hits=shares)[0] == 210636, "dollars are not shares"
+    assert read_as(210636, "grocery sales in the third quarter and the nine months", hits=[filed(1, 71_713e6, "3M"), nine])[0] \
+        == 210636, "either length was asked for"
+    fourth = [filed(1, 210_636e6, "FY"), filed(2, 71_713e6, "3M")]
+    assert read_as(71713, "grocery sales in the fourth quarter", hits=fourth)[0] == 71713, "a fourth quarter could mean two"
+
+
 # --- The whole route -------------------------------------------------------------------------
 
 class Queue(Provider):
@@ -449,6 +494,18 @@ def test_a_q4_question_is_split_searched_per_filing_and_worked_out(plain_search,
     assert {"decompose", "retrieve", "figures", "answer"} <= set(trace.timings)
     record = trace.split.record()
     assert record["steps"][1]["filter"] == ["a-q3-26"] and record["worked"][0]["value"] == 114477
+
+
+@pytest.mark.decompose_on
+def test_the_planner_is_told_when_the_periods_ended(plain_search, monkeypatch):
+    from datetime import date
+
+    monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
+    store = FilingStore({"a-fy26-0": "Total net sales 478,834", "a-q3-26-0": "Nine months total net sales 364,357"})
+    store.period_ends = lambda: {"a-fy26": date(2026, 9, 26), "a-q3-26": date(2026, 6, 27)}
+    provider = Queue(Q4_FACETS, Q4_PLAN, Q4_FIGURES, Q4_ANSWER)
+    answer_now(process(QUESTION, store=store, provider=provider))
+    assert "- AAPL fiscal 2026: Q3 ended June 27, 2026; the year ended September 26, 2026" in provider.prompts[1][1]
 
 
 @pytest.mark.decompose_on

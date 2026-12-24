@@ -61,12 +61,13 @@ class Stage:
 
 # --- Reading a record -------------------------------------------------------------------
 
-def _passages(contexts: list[dict], first: int = 1) -> list[dict]:
-    """Passages in the shape MLflow's page shows as documents, numbered as the answer cites them."""
+def _passages(contexts: list[dict], facts: bool) -> list[dict]:
+    """The XBRL facts, or the passages, in the shape MLflow's page shows as documents, numbered as the answer cites
+    them (the sorter mixes the two)."""
     return [{"page_content": c["text"], "id": c["chunk_id"],
              "metadata": {"n": n, "accession": c["accession"], "score": c["score"], "kind": c.get("kind"),
                           "start_char": c["start_char"], "end_char": c["end_char"]}}
-            for n, c in enumerate(contexts, start=first)]
+            for n, c in enumerate(contexts, start=1) if (c.get("kind") == "fact") is facts]
 
 
 #: The stage each guard acts on. The input guard comes before any stage, so it is shown on the first.
@@ -115,7 +116,6 @@ def _describe(name: str, r: dict) -> dict:
     """What one stage was given and what it made of it, as `Stage` fields."""
     asked, searched, split = r["question"], r.get("search_query"), r.get("split") or {}
     contexts = r.get("contexts") or []
-    passages = [c for c in contexts if c.get("kind") != "fact"]
     if name == "classify":
         return _stage({"question": asked}, {"intent": r["intent"], "method": r["intent_method"], "route": r["route"]},
                       r["intent_reason"])
@@ -133,13 +133,18 @@ def _describe(name: str, r: dict) -> dict:
         return _stage({"question": searched, "why": split.get("why")}, split.get("plan"), why,
                       error=why if why and "planning call failed" in why else None)
     if name == "retrieve":
+        passages = _passages(contexts, facts=False)
         return _stage({"query": searched, "filter": r["filter"], "more_queries": r.get("search_queries"),
-                       "hyde_passage": r.get("hypothetical")}, _passages(passages),
+                       "hyde_passage": r.get("hypothetical")}, passages,
                       attributes={"passages": len(passages)}, steps=_split_steps(split) if r["route"] == "decompose" else [])
     if name == "facts":
-        found = [c for c in contexts if c.get("kind") == "fact"]
-        return _stage({"query": searched, "filter": r["filter"]}, _passages(found, first=len(passages) + 1),
+        found = _passages(contexts, facts=True)
+        return _stage({"query": searched, "filter": r["filter"]}, found,
                       attributes={"facts": len(found)}, error=FACTS_FAILED if FACTS_FAILED in (r.get("notes") or []) else None)
+    if name == "sort":
+        done = r.get("sorting") or {}
+        return _stage({"question": searched, "read": done.get("read")},
+                      {"groups": done.get("groups"), "given": [c["chunk_id"] for c in contexts]}, done.get("reason"))
     if name == "figures":
         return _stage({"calculations": (split.get("plan") or {}).get("calculations")},
                       {"figures": split.get("figures"), "worked": split.get("worked")}, split.get("figures_reason"))

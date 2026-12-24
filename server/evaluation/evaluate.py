@@ -14,7 +14,11 @@
               comes from a top-20 search of its own (NEO, R1): the list a
               reranker (5.1) would re-order, so it shows how much evidence a
               reranker has to work with. It is searched apart so that the
-              top-10 scores stay comparable with every earlier row.
+              top-10 scores stay comparable with every earlier row. With the
+              sorter on (NEO, "A wide pool and a sorter") nothing is searched
+              again: the passages the answer model was given are its ranking.
+              XBRL facts are left out of every list, as they always were from
+              those searches: a fact has no place in a filing's text.
      score    refusals and figures, from the answers alone (NEO, R2 and R5):
               unanswerable cases declined and answerable cases wrongly declined,
               and whether each answer states the reference's figures (figures.py).
@@ -70,11 +74,19 @@ def _located(ranges: list[metrics.Range | None]) -> list[metrics.Range]:
     return [r if r is not None else metrics.Range("", 0, 1) for r in ranges]
 
 
+def passages_of(record: dict) -> list[dict]:
+    """The filing passages the answer model was given, in order, without the XBRL facts among them. Until the sorter
+    the facts came after every passage, so leaving them out changes no earlier score."""
+    return [c for c in record["contexts"] if c.get("kind") != "fact"]
+
+
 def deep_contexts(store, record: dict, k: int = DEEP_K) -> list[dict]:
     """The top `k` (10 unless asked) for the same query and the same filter (4.3),
     or the same split searches (6.1), or nothing when the pipeline did not retrieve."""
     if record["route"] not in ("retrieval", "decompose") or not record["contexts"]:
         return []
+    if record.get("sorting"):
+        return [{key: c[key] for key in ("accession", "start_char", "end_char")} for c in passages_of(record)[:k]]
     from db.store import Filters
 
     if record["route"] == "decompose":
@@ -97,6 +109,8 @@ def searches_of(store, case_id: str, record: dict, folder: Path) -> tuple[list[d
     """The top-10 and top-20 searches behind one case's retrieval scores, saved in the answer set's `folder` as each is
     done, so a run that loses its network does not start again (8.2). A record that asks for another search is
     searched again. Only where the passages lie is saved: the scores always use the golden spans as they are now."""
+    if record.get("sorting"):
+        return deep_contexts(store, record), deep_contexts(store, record, k=WIDE_K)      # its own passages, no search
     asked = [record.get(key) for key in ("route", "search_query", "search_queries", "hypothetical", "filter", "split")]
     described = json.dumps([asked, bool(record["contexts"]), DEEP_K, WIDE_K], sort_keys=True)
     asked = hashlib.sha256(described.encode("utf-8")).hexdigest()
@@ -148,7 +162,7 @@ def retrieval_scores(case: golden.GoldenCase, record: dict, deep: list[dict],
     """Recall@5 on what the answer model saw; recall@10, MRR and nDCG@10 on the top 10;
     recall@20 on the top 20, when it is given."""
     spans = span_ranges(case)
-    seen = _located(chunk_ranges(record["contexts"]))
+    seen = _located(chunk_ranges(passages_of(record)))
     ranked = _located(chunk_ranges(deep))
     five = metrics.score_question(seen, spans, ks=(5,))
     ten = metrics.score_question(ranked, spans, ks=(10,))

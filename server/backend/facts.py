@@ -4,7 +4,7 @@ Passages hold figures, but the answer model has to find the right row and column
 them and tell dollars from shares. Every filing also tags each figure as an XBRL fact
 (`ingestion.facts`, stored in `facts`): its exact value, unit, period and segment. This
 picks the facts a question is likely to need from the filings its filter already chose
-(4.3, or each step's on the split route, 6.1), and adds them after the passages as
+(4.3, or each step's on the split route, 6.1), and adds them to the passages as
 excerpts the answer can cite. The numeric verifier (7.3) reads a fact like any excerpt,
 with its exact period. No model is called.
 
@@ -159,6 +159,23 @@ class FactHit:
                     self.duration or "", f"the period from {date_words(self.start)} to {end}")
 
     @property
+    def scale(self) -> str:
+        """The scale its value is written in (`show_value`), by the name the calculator uses."""
+        for places, name, step in ((-9, "billions", 1e9), (-6, "millions", 1e6), (-3, "thousands", 1e3)):
+            if self.unit in ("USD", "shares") and self.decimals is not None and self.decimals <= places and abs(self.value) >= step:
+                return name if name != "billions" or self.unit == "USD" else "millions"
+        return "units"
+
+    @property
+    def shown(self) -> str:
+        """Its value in words. The standard counts an increase as positive in every "IncreaseDecreaseIn..." concept, and
+        a cash flow statement prints the same line as "decrease (increase)", so a change says which way it went: a
+        bare figure was read as a decrease (Chevron's working capital)."""
+        if self.value and self.concept.split(":")[-1].startswith("IncreaseDecreaseIn"):
+            return f"{'an increase' if self.value > 0 else 'a decrease'} of {show_value(abs(self.value), self.unit, self.decimals)}"
+        return show_value(self.value, self.unit, self.decimals)
+
+    @property
     def filing_period(self) -> str:
         return "full year" if self.fiscal_period == "FY" else self.fiscal_period
 
@@ -168,7 +185,7 @@ class FactHit:
         segment = f" Segment: {self.segment}." if self.segment else ""
         return (f"XBRL fact from the {self.ticker} {self.form} for fiscal {self.fiscal_year} {self.filing_period}: "
                 f"{self.label}. Period: {self.period_phrase}.{segment} Concept: {self.concept.split(':')[-1]}. "
-                f"Value: {show_value(self.value, self.unit, self.decimals)}.")
+                f"Value: {self.shown}.")
 
     def as_chunk(self) -> Chunk:
         """The fact as a retrieved passage: citable like one, and never located in the filing's text."""

@@ -6,8 +6,9 @@ So such a question is split:
    calculations to make from their figures (`schemas.Decomposition`).
 2. **Search** (`search`): each sub-question is searched only in its own filing
    (an earlier year in the newer filing that prints it beside its own,
-   `comparatives`), with its own reranked top k. The lists are merged by the
-   reranker's score (`merge`) into the k passages the answer is given.
+   `comparatives`). The steps' lists, and the question's own, take turns in
+   one pool, which the sorter puts in order for the whole question
+   (`backend.sorter`).
 3. **Figures** (`read_figures`): when the plan has a calculation, the figures
    it needs are read from those passages, one per step, as printed
    (`schemas.StepFigures`, the "figures" stage).
@@ -30,13 +31,13 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from backend import calculator, filters, numeric_check, refusal
+from backend import calculator, facts, filters, numeric_check, refusal
 from backend.filters import FacetFilter
 from backend.intent_classifier import SUMMARIZATION, Intent
 from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady
 from backend.providers.base import OutOfTokens
 from ingestion.chunker import Chunk
-from ingestion.pipeline import retrieve
+from ingestion.pipeline import interleave, retrieve
 from schemas import (Answer, AskedPeriod, Calculation, Decomposition, QueryFacets, StepFigure, StepFigures,
                      SubQuestion)
 from utils import config, logs, prompts
@@ -139,11 +140,13 @@ def describe(facets: QueryFacets | None) -> str:
     return json.dumps(facets.model_dump(), ensure_ascii=False)
 
 
-def plan(question: str, facets: QueryFacets | None, why: str, provider: Provider | None) -> Split:
-    """The sub-questions and calculations for `question`, or a Split with no plan and the reason."""
+def plan(question: str, facets: QueryFacets | None, why: str, provider: Provider | None,
+         calendar: list[str] | tuple[str, ...] = ()) -> Split:
+    """The sub-questions and calculations for `question`, or a Split with no plan and the reason. `calendar` says
+    when the periods asked about ended (`filters.calendar`)."""
     if provider is None:
         return Split(why, reason="no provider to plan with")
-    system, user = prompts.decompose_prompt(question, describe(facets))
+    system, user = prompts.decompose_prompt(question, describe(facets), calendar)
     staged, reason = provider.for_stage("decompose"), PLANNED
     try:
         try:
@@ -206,36 +209,29 @@ def merge(lists: list[list[tuple[Chunk, float]]], k: int) -> list[tuple[Chunk, f
     return [best[key] for key in ranked[:k]]
 
 
-def interleave(lists: list[list[tuple[Chunk, float]]], k: int) -> list[tuple[Chunk, float]]:
-    """Each list's first, then each list's second, ..., each chunk once, the first k.
-    Every step gets an equal share of the passages, best first."""
-    out, seen = [], set()
-    for rank in range(max((len(h) for h in lists), default=0)):
-        for hits in lists:
-            if rank < len(hits) and hits[rank][0].chunk_id not in seen:
-                seen.add(hits[rank][0].chunk_id)
-                out.append(hits[rank])
-    return out[:k]
-
-
 def search(store, steps: list[tuple[str, object]], k: int) -> tuple[list[list[tuple[Chunk, float]]],
                                                                    list[tuple[Chunk, float]]]:
-    """Each (sub-question, Filters or None) searched with its own reranked top k, and the lists
-    merged by the reranker's score (`merge`); taking turns (`interleave`) when the reranker is off.
+    """Each (sub-question, Filters or None) searched for its own top k, and one list of k made of them: taking turns
+    (`interleave`) for the sorter to read, or, with the sorter off, reranked and merged by the reranker's score (`merge`).
 
     Also how the evaluation searches a recorded plan again (recall@10, MRR, recall@20).
     """
-    scored = config.RERANKER is not None
-    lists = [retrieve(store, question, k=k, filters=narrowed, rerank_scores=scored) for question, narrowed in steps]
+    scored = config.RERANKER is not None and not config.SORT_POOL
+    lists = [retrieve(store, question, k=k, filters=narrowed, rerank=scored, rerank_scores=scored)
+             for question, narrowed in steps]
     return lists, merge(lists, k) if scored else interleave(lists, k)
 
 
-def search_steps(split: Split, store, fallback: FacetFilter, k: int) -> list[tuple[Chunk, float]]:
-    """Search every step of the plan; the interleaved passages, which the answer is given."""
+def search_steps(split: Split, store, fallback: FacetFilter, k: int, question: str = "") -> list[tuple[Chunk, float]]:
+    """Search every step of the plan; the `k` passages of all of them, for the sorter or for the answer.
+
+    A pool for the sorter also takes its turn from the `question`'s own search, in every filing it asks about: a step
+    the planner worded badly then costs its own passages, not the answer."""
     split.steps = [Step(sub, step_filter(searched, store, fallback))
                    for sub, searched in zip(split.plan.steps, comparatives(split.plan.steps))]
-    lists, merged = search(store, [(s.sub.question, s.filter.filters) for s in split.steps], k)
-    for step, hits in zip(split.steps, lists):
+    own = [(question, fallback.filters)] if question and config.SORT_POOL else []
+    lists, merged = search(store, own + [(s.sub.question, s.filter.filters) for s in split.steps], k)
+    for step, hits in zip(split.steps, lists[len(own):]):
         step.hits = hits
     return merged
 
@@ -274,6 +270,37 @@ def read_figures(split: Split, retrieved: list[tuple[Chunk, float]], provider: P
     except Exception:  # never let this sink the question
         log.warning("reading figures failed", exc_info=True)
         split.figures_reason = "the figures call failed"
+
+
+def right_lengths(split: Split, hits: list[facts.FactHit], retrieved: list[tuple[Chunk, float]]) -> list[str]:
+    """Swap a figure read for another length of time than its step asks for (nine months for the quarter) for the one
+    of the right length: the same line, segment and closing day, filed as an XBRL fact and among the excerpts.
+
+    Exact, as a fact states its period. A figure that is no fact's, or whose right one was not given, stays as read, and
+    so does one for a step that could mean two lengths (a fourth quarter). Returns what was swapped, for the trace."""
+    number = {chunk.chunk_id: n for n, (chunk, _score) in enumerate(retrieved, 1)}
+    given = [(number[h.as_chunk().chunk_id], h) for h in hits if h.duration and h.as_chunk().chunk_id in number]
+    swapped, figures = [], split.figures.figures if split.figures else []
+    for i, fig in enumerate(figures):
+        if fig.value is None or not 1 <= fig.step <= len(split.plan.steps):
+            continue
+        step = split.plan.steps[fig.step - 1]
+        wanted = facts.wants_durations(step.question, [step.fiscal_period])
+        size = fig.value * calculator.SCALES[fig.scale]
+        slack = 0.5 * calculator.SCALES[fig.scale] * 10.0 ** -len(f"{fig.value:f}".rstrip("0").partition(".")[2])
+        same = [h for _n, h in given if h.unit.split("/")[0] == fig.unit and abs(h.value - size) <= slack]
+        if len(wanted) != 1 or not same or any(h.duration in wanted for h in same):
+            continue
+        line = {(h.accession, h.concept, h.dimensions, h.unit, h.end) for h in same}
+        right = next(((n, h) for n, h in given if h.duration in wanted
+                      and (h.accession, h.concept, h.dimensions, h.unit, h.end) in line), None)
+        if right is not None:
+            n, hit = right
+            scale = hit.scale
+            figures[i] = fig.model_copy(update={"value": hit.value / calculator.SCALES[scale], "scale": scale, "citations": [n]})
+            swapped.append(f"step {fig.step}: {_number(fig.value)} was for {same[0].duration}, not "
+                           f"{min(wanted)}; the filed figure is {_number(figures[i].value)}")
+    return swapped
 
 
 # --- 4. Work out ---------------------------------------------------------------------------

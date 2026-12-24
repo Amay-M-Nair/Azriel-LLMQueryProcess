@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { apply, answerText, endTurn, historyOf, newTurn, readNdjson, type AskEvent, type Source, type Turn } from "./api";
 import { splitCitations, tableRows } from "./citations";
 import { verdictOf } from "./components/Badge";
-import { periodLabel, rerankerScores } from "./components/TracePanel";
+import { periodLabel, searchScores } from "./components/TracePanel";
 
 function streamOf(pieces: string[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -116,9 +116,9 @@ describe("endTurn", () => {
 });
 
 describe("trace labels", () => {
-  it("leaves XBRL facts out of the reranker's scores: they are scored another way", () => {
+  it("leaves XBRL facts out of the search scores: they are scored another way", () => {
     const source = (kind: string, score: number) => ({ kind, score }) as Source;
-    expect(rerankerScores([source("text", 0.832), source("table", 0.739), source("fact", 1.575)])).toEqual([0.832, 0.739]);
+    expect(searchScores([source("text", 0.832), source("table", 0.739), source("fact", 1.575)])).toEqual([0.832, 0.739]);
   });
 
   it("says the fiscal year once", () => {

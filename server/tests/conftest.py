@@ -36,6 +36,16 @@ def _without_split(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _without_sorter(request, monkeypatch):
+    """The sorter (NEO, "A wide pool and a sorter") adds a call to every filing question. Tests of the other stages
+    queue their fake replies without it, so it is off unless a test is marked `sorter_on`."""
+    if "sorter_on" not in request.keywords:
+        from utils import config
+
+        monkeypatch.setattr(config, "SORT_POOL", 0)
+
+
+@pytest.fixture(autouse=True)
 def _without_verdict(request, monkeypatch):
     """The verdict (7.4) adds a checker call and a table read after the answer. Tests of the other stages queue
     their fake replies without them, so it is off unless a test is marked `verdict_on`."""

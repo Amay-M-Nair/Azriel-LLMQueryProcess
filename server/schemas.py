@@ -428,8 +428,16 @@ class StepFigures(Reply):
     figures: list[StepFigure] = Field(description="One entry per step asked for.")
 
 
+class SortedExcerpts(Reply):
+    """The pool's excerpts, sorted by what they give the answer (NEO, "A wide pool and a sorter")."""
+
+    states: list[int] = Field(description="Every excerpt that prints what the question asks for, clearest first.")
+    completes: list[int] = Field(description="Every excerpt that adds the comparison, parts, conditions or reasons.")
+    maybe: list[int] = Field(description="Other excerpts on the same item and period that might help.")
+
+
 REPLIES: tuple[type[Reply], ...] = (IntentResult, RewriteResult, QueryFacets, SearchQueries, HypotheticalPassage,
-                                      Answer, Decomposition, StepFigures)
+                                      Answer, Decomposition, StepFigures, SortedExcerpts)
 
 
 def _strict(schema: dict[str, Any]) -> dict[str, Any]:

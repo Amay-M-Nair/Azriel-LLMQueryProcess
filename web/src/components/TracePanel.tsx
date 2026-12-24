@@ -12,16 +12,16 @@ export function periodLabel(p: Period): string {
   return [p.ticker ?? "any company", p.fiscal_year ? `FY${p.fiscal_year}` : null, period].filter(Boolean).join(" ");
 }
 
-/** The reranker's scores. An XBRL fact is scored by the words it shares with the question, which is
+/** The passages' search scores. An XBRL fact is scored by the words it shares with the question, which is
  *  another scale, so facts are left out. */
-export function rerankerScores(sources: Source[]): number[] {
+export function searchScores(sources: Source[]): number[] {
   return sources.filter((s) => s.kind !== "fact").map((s) => s.score);
 }
 
 /** What the pipeline did for one question (9.3): intent, route, rewrites, chunks, tokens, $, timings. */
 export function TracePanel({ turn }: { turn: Turn }) {
   const { route, done } = turn;
-  const scores = rerankerScores(turn.sources);
+  const scores = searchScores(turn.sources);
   const facts = turn.sources.length - scores.length;
   const summary = [
     done && `${done.total_seconds.toFixed(1)} s`,
@@ -98,7 +98,7 @@ export function TracePanel({ turn }: { turn: Turn }) {
               {facts > 0 && `, ${facts} XBRL facts`})
               {scores.length > 0 && (
                 <>
-                  {" · "}reranker scores {Math.min(...scores).toFixed(3)} to {Math.max(...scores).toFixed(3)}
+                  {" · "}search scores {Math.min(...scores).toFixed(3)} to {Math.max(...scores).toFixed(3)}
                   <ScoreBars scores={scores} />
                 </>
               )}

@@ -71,6 +71,29 @@ def retrieve(
     return reranker.rerank(question, hits, k, with_scores=rerank_scores) if reranking else hits[:k]
 
 
+def pool(store, question: str, k: int, filters=None, queries: Sequence[str] = (),
+         passage: str | None = None) -> list[tuple[Chunk, float]]:
+    """`k` passages for the sorter to choose from (`backend.sorter`): the same searches as `retrieve`, each its own
+    top `k`, taken in turns. No reranker: what a passage is worth is the sorter's to say."""
+    if len(store) == 0:
+        return []
+    texts = [question, *queries, *([passage] if passage else [])]
+    keywords = [question, *queries, *([question] if passage else [])]
+    return interleave(search_lists(store, texts, k, filters=filters, keywords=keywords), k)
+
+
+def interleave(lists: Sequence[list[tuple[Chunk, float]]], k: int) -> list[tuple[Chunk, float]]:
+    """Each list's first, then each list's second, ..., each chunk once, the first k.
+    Every search gets an equal share of the passages, best first."""
+    out, seen = [], set()
+    for rank in range(max((len(hits) for hits in lists), default=0)):
+        for hits in lists:
+            if rank < len(hits) and hits[rank][0].chunk_id not in seen:
+                seen.add(hits[rank][0].chunk_id)
+                out.append(hits[rank])
+    return out[:k]
+
+
 def search_lists(store, texts: Sequence[str], k: int, min_similarity: float | None = None,
                  filters=None, keywords: Sequence[str] | None = None) -> list[list[tuple[Chunk, float]]]:
     """One search per text, each its own top `k`, in the order given.

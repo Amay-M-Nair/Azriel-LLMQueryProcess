@@ -6,6 +6,7 @@ change to how the model is asked is a change to one file.
 """
 
 import hashlib
+from typing import Sequence
 
 from utils import config
 
@@ -222,14 +223,18 @@ Rules:
    say, and never guess a year it does not state or imply."""
 
 DECOMPOSE_USER = """Question: {query}
-Companies and periods read from it: {facets}"""
+Companies and periods read from it: {facets}{calendar}"""
+
+#: The periods' own dates, so that the planner never works one out (`backend.filters.calendar`).
+DECOMPOSE_CALENDAR = "\nWhen their periods ended, from the filings. A date in a step is one of these, or the same period a year earlier:\n"
 
 
-def decompose_prompt(query: str, facets: str) -> tuple[str, str]:
+def decompose_prompt(query: str, facets: str, calendar: Sequence[str] = ()) -> tuple[str, str]:
     """The system and user halves of the planner's request, on the standalone question."""
+    dates = DECOMPOSE_CALENDAR + "\n".join(f"- {line}" for line in calendar) if calendar else ""
     companies = "\n".join(f"{ticker}: {', '.join(names)}" for ticker, names in config.COMPANY_NAMES.items())
     return (DECOMPOSE_SYSTEM.format(companies=companies, max_steps=config.DECOMPOSE_MAX_STEPS),
-            DECOMPOSE_USER.format(query=query, facets=facets))
+            DECOMPOSE_USER.format(query=query, facets=facets, calendar=dates))
 
 
 # Reading the figures a calculation needs: one per step, as printed, with its
@@ -269,6 +274,32 @@ def figures_prompt(excerpts: str, steps: list[tuple[int, str]]) -> tuple[str, st
     """The figure reader's request: the numbered excerpts, then the steps to read."""
     asked = "\n".join(f"Step {n}: {question}" for n, question in steps)
     return FIGURES_SYSTEM + spotlight_rules(), f"Here are the source excerpts:\n\n{excerpts}\n\n---\n\nSteps:\n{asked}"
+
+
+# --- Sorting the pool (NEO, "A wide pool and a sorter") ---------------------
+
+# One call reads a wide pool beside the question and sorts it, so the passages that hold the answer come first
+# (backend/sorter.py). It sorts by what an excerpt prints, not by its topic: every excerpt of a pool is on the topic.
+SORT_SYSTEM = """You sort excerpts of SEC filings (10-K annual and 10-Q quarterly reports) for the writer of an answer. You do not answer the question.
+
+You are given a question and numbered excerpts. Read every one, and put its number in at most one list:
+
+- states: it prints what the question asks for, in words or in a table: the figure, fact, reason or definition, for the company, period and segment asked. List every excerpt that does, also when several print the same thing. Clearest first: a sentence that says it, or a row with its label, period and earlier figure.
+- completes: it does not state the answer itself but prints something that belongs beside it: the same line a year earlier, the parts it splits into, its share of the whole, a condition it rests on, or what caused the change.
+- maybe: it covers the same item and period, and might help.
+
+An excerpt that begins "XBRL fact" is one figure the filing tagged: check its label, segment and period against the question as you would a table row's.
+
+Leave out every other excerpt: one that only touches the topic, covers another period, segment or company, or is a contents list or a page heading.
+
+When the question has several parts, or asks for a summary, states holds what each part needs. Parts listed under the question count as asked, each for its own period."""
+
+
+def sort_prompt(excerpts: str, question: str, parts: Sequence[str] = ()) -> tuple[str, str]:
+    """The sorter's request: the numbered excerpts, then the question and the parts it was split into, if any."""
+    listed = "\n\nIts parts:\n" + "\n".join(f"- {part}" for part in parts) if parts else ""
+    return (SORT_SYSTEM + spotlight_rules(),
+            f"Excerpts:\n\n{excerpts}\n\n---\n\nQuestion: {question}{listed}\n\nSort the excerpts.")
 
 
 # What the calculator worked out, given to the answer model beside the excerpts.

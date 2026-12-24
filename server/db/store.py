@@ -21,6 +21,7 @@ Two kinds of filter:
 from __future__ import annotations
 
 from dataclasses import dataclass, fields, replace
+from datetime import date
 from typing import Sequence
 
 import numpy as np
@@ -108,6 +109,7 @@ class PgVectorStore:
         self.fusion = fusion
         self._counts: dict[Filters, int] = {}
         self._filings: list[tuple] | None = None
+        self._period_ends: dict[str, date] | None = None
 
     # --- What the pipeline reads -------------------------------------------
 
@@ -146,6 +148,14 @@ class PgVectorStore:
                 "SELECT DISTINCT accession, ticker, form, fiscal_year, fiscal_period FROM chunks" + clause,
                 params).fetchall()]
         return self._filings
+
+    def period_ends(self) -> dict[str, date]:
+        """The date each filing's period ends, by accession: what a date in a question is matched to
+        (`backend.filters.dated`). Read once per store."""
+        if self._period_ends is None:
+            self._period_ends = {a: end for a, end in self.conn.execute(
+                "SELECT accession, period_end FROM filings WHERE period_end IS NOT NULL").fetchall()}
+        return self._period_ends
 
     @property
     def narrowed(self) -> bool:

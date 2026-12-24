@@ -25,8 +25,16 @@ CHUNK_WORDS = 160
 CHUNK_OVERLAP_WORDS = 40   # overlap so a sentence split across chunks isn't lost
 TOP_K = 20                 # how many chunks to hand the model
 
-# Cross-encoder reranker (5.1): search returns RERANK_CANDIDATES chunks, the reranker keeps the
-# best TOP_K. The name is the ONNX export under data/models/; None searches without it.
+# A wide pool and a sorter (NEO; backend/sorter.py): search returns SORT_POOL passages, the "sort" stage sorts them by
+# what they give the answer, and the best TOP_K go to the answer model in that order. 0 turns it off.
+# It is shown a wide choice of XBRL facts too: FACT_POOL for a question, FACT_STEP_POOL for each step of a split one,
+# of which FACT_K and FACT_STEP_K (below) are kept.
+SORT_POOL = 60
+FACT_POOL = 40
+FACT_STEP_POOL = 20
+
+# Cross-encoder reranker (5.1), when the sorter is off: search returns RERANK_CANDIDATES chunks, the reranker keeps
+# the best TOP_K. The name is the ONNX export under data/models/; None searches without it.
 RERANKER: str | None = "reranker-mxbai"
 RERANK_CANDIDATES = 20
 RERANK_HEADER = True       # each passage is read with its filing's header line
@@ -37,7 +45,7 @@ MULTI_QUERY = False
 MULTI_QUERY_COUNT = 3
 
 # XBRL facts (NEO P6, built with 7.3): the exact figures of the filings a question names, given to the answer as
-# excerpts after the passages. FACT_K for a question, FACT_STEP_K for each step of a split question (6.1);
+# excerpts beside the passages. FACT_K for a question, FACT_STEP_K for each step of a split question (6.1);
 # FACT_CANDIDATES is how many the database's text search returns for scoring.
 FACTS = True
 FACT_K = 12
@@ -88,6 +96,12 @@ SEARCH_KINDS = ("text",)
 # Search only the filings the question asks about (4.3, backend/filters.py).
 FACET_FILTERS = True
 
+# A period a question gives by its date ("the three months ended September 30, 2026") is the filing whose own period
+# ends then, whatever fiscal quarter the model called it (backend/filters.py `dated`); a year with no quarter is its
+# 10-K (`whole_years`); no date at all is the newest 10-K and the 10-Qs since (`_now`); and the split route's planner is
+# told when the periods it plans for ended (`calendar`). It all comes from the filings, so a new company needs no rule.
+DATED_PERIODS = True
+
 # Decline, before any search, a question whose every period no stored filing can report
 # (NEO, R3; 5.4). Exact and free. See backend/filters.py `outside_index`.
 DECLINE_OUTSIDE_INDEX = True
@@ -126,12 +140,13 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
     "answer":    (GROQ_MODEL, "medium"),
     "decompose": (GROQ_MODEL, "high"),
     "figures":   (GROQ_MODEL, "medium"),  # low read a three-month column as nine months (NEO 6.1)
+    "sort":      (GROQ_MODEL, "low"),     # medium sorted no better, and 20b left replies empty
 }
 
 # Labelling stages and the answer run at temperature 0, so one question gets one answer (NEO D8).
 GROQ_STAGE_TEMPERATURES: dict[str, float] = {"classify": 0.0, "rewrite": 0.0, "facets": 0.0, "expand": 0.0,
                                              "hyde": 0.0, "answer": 0.0, "check": 0.0,
-                                             "decompose": 0.0, "figures": 0.0}
+                                             "decompose": 0.0, "figures": 0.0, "sort": 0.0}
 
 # The companies the live index follows; the pinned snapshot is the same six, fixed.
 TRACKED_TICKERS = ("AAPL", "MSFT", "JPM", "JNJ", "WMT", "CVX")

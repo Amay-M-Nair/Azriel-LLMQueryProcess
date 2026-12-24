@@ -176,6 +176,19 @@ def test_a_value_is_written_as_a_filing_prints_it():
     assert facts.show_value(1234.0, "USD", 0) == "$1,234"
 
 
+def test_a_change_says_which_way_it_went():
+    label = "Net decrease (increase) in operating working capital"
+    def change(value, concept="us-gaap:IncreaseDecreaseInOperatingCapital"):
+        return facts.FactHit(*row(9, label, concept, date(2026, 9, 26), "9M", value))
+    assert change(2218e6).text.endswith("Value: an increase of $2,218 million.")
+    assert change(-57e6).text.endswith("Value: a decrease of $57 million.")
+    assert change(0.0).text.endswith("Value: $0.")
+    assert change(-57e6, "us-gaap:NetIncomeLoss").text.endswith("Value: -$57 million."), "a level keeps its sign"
+    [up], [down] = nc.fact_printed(1, change(2218e6).text), nc.fact_printed(1, change(-57e6).text)
+    assert (up.value, up.scale, up.direction) == (2218, 1e6, 1) and (down.value, down.direction) == (57, -1)
+    assert nc.fact_printed(1, facts.FactHit(*ROWS[0]).text)[0].direction is None
+
+
 def test_a_fact_reads_as_one_figure_with_its_period_and_cites_like_a_passage():
     hit = facts.FactHit(*ROWS[0])
     assert hit.text == ("XBRL fact from the AAPL 10-K for fiscal 2026 full year: Total net sales. Period: the fiscal "
@@ -206,6 +219,18 @@ def test_the_facts_follow_the_passages_once_each():
 
 
 @pytest.mark.facts_on
+@pytest.mark.sorter_on
+def test_the_steps_take_turns_when_the_sorter_chooses(monkeypatch):
+    trace = trace_with_a_passage()
+    hit = lambda n: SimpleNamespace(id=n, score=1.0, as_chunk=lambda: SimpleNamespace(chunk_id=f"fact:{n}"))
+    lists = [[hit(1), hit(2), hit(3)], [hit(4), hit(1)]]
+    monkeypatch.setattr(query_processor.facts, "search", lambda *a: lists.pop(0))
+    here = Filters(accessions=("a",))
+    query_processor._add_facts(trace, SimpleNamespace(conn=Conn()), [(here, "the year", ["FY"], 5), (here, "nine months", ["Q3"], 5)])
+    assert [c.chunk_id for c, _ in trace.retrieved[1:]] == ["fact:1", "fact:4", "fact:2", "fact:3"]
+
+
+@pytest.mark.facts_on
 def test_no_facts_without_a_filing_a_database_or_the_setting(monkeypatch):
     trace = trace_with_a_passage()
     query_processor._add_facts(trace, SimpleNamespace(conn=Conn()), [(None, "net sales", ["FY"], 5)])
@@ -224,6 +249,20 @@ def test_a_failed_lookup_does_not_sink_the_question():
     trace = trace_with_a_passage()
     query_processor._add_facts(trace, SimpleNamespace(conn=Broken()), [(Filters(accessions=("a",)), "net sales", ["FY"], 5)])
     assert len(trace.retrieved) == 1 and trace.notes == ["the XBRL facts could not be looked up"]
+
+
+@pytest.mark.facts_on
+def test_a_lookup_that_fails_halfway_keeps_what_was_found(monkeypatch):
+    def search(*a):
+        if asked:
+            raise RuntimeError("connection lost")
+        asked.append(a)
+        return [SimpleNamespace(id=1, score=1.0, as_chunk=lambda: SimpleNamespace(chunk_id="fact:1"))]
+
+    trace, asked, here = trace_with_a_passage(), [], Filters(accessions=("a",))
+    monkeypatch.setattr(query_processor.facts, "search", search)
+    query_processor._add_facts(trace, SimpleNamespace(conn=Conn()), [(here, "the year", ["FY"], 5), (here, "nine months", ["Q3"], 5)])
+    assert [c.chunk_id for c, _ in trace.retrieved[1:]] == ["fact:1"] and trace.notes == ["the XBRL facts could not be looked up"]
 
 
 def test_the_answer_and_the_figure_reader_know_what_a_fact_is():

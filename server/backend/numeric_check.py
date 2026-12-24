@@ -272,6 +272,7 @@ def sign_of(value: float) -> int | None:
 
 
 _FACT_PERIOD = re.compile(r"Period: ([^.]*)\.")
+_FACT_CHANGE = re.compile(r"\s*(an increase|a decrease) of\b")          # `backend.facts.FactHit.shown`
 
 
 def fact_printed(n: int, text: str) -> list[Printed]:
@@ -286,9 +287,10 @@ def fact_printed(n: int, text: str) -> list[Printed]:
         return []
     fig = figures[0]
     negative = value_part.strip().startswith(("-", "\u2212", "("))
-    period = _FACT_PERIOD.search(text)
+    period, change = _FACT_PERIOD.search(text), _FACT_CHANGE.match(value_part)
     return [Printed(n, -fig.value if negative else fig.value, fig.places, 1.0 if fig.unit == "percent" else fig.scale,
-                    fig.unit, period_of_text(period.group(1)) if period else None, text[:400])]
+                    fig.unit, period_of_text(period.group(1)) if period else None, text[:400],
+                    direction=(1 if change.group(1) == "an increase" else -1) if change else None)]
 
 
 def prose_printed(n: int, text: str, skip_table_lines: bool) -> list[Printed]:

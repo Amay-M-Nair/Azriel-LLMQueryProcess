@@ -13,7 +13,7 @@ from typing import Iterator
 
 import numpy as np
 
-from backend import guards
+from backend import filters, guards, sorter
 from backend.llm import get_provider
 from backend.query_processor import answer_now, process
 from db.keyword import KeywordIndex, LakebaseKeyword
@@ -44,7 +44,7 @@ def fusion_settings() -> dict:
 
 #: Bumped when how facts are worded or picked changes (`backend.facts`). What the facts table holds is in the
 #: fingerprint itself (`facts_state`), so facts read again from the filings never reuse older answers.
-FACTS_VERSION = "2"
+FACTS_VERSION = "3"
 
 
 def facts_state(conn) -> dict:
@@ -90,7 +90,10 @@ def settings_of(store: PgVectorStore, snapshot: dict | None = None) -> dict:
     # Optional settings are added only when on, so answer sets from before each one keep their fingerprints.
     if config.EMBED_MODEL != config.MINILM:
         settings["embed_model"] = config.EMBED_MODEL
-    if config.RERANKER:
+    if config.SORT_POOL:
+        settings["sorter"] = {"version": sorter.VERSION, "pool": config.SORT_POOL,
+                              "facts": [config.FACT_POOL, config.FACT_STEP_POOL]}
+    elif config.RERANKER:
         settings["reranker"] = {"model": config.RERANKER, "candidates": config.RERANK_CANDIDATES,
                                 "header": config.RERANK_HEADER}
     if config.MULTI_QUERY:
@@ -106,6 +109,8 @@ def settings_of(store: PgVectorStore, snapshot: dict | None = None) -> dict:
                              "candidates": config.FACT_CANDIDATES, "stored": facts_state(store.conn)}
     if config.DECLINE_OUTSIDE_INDEX:
         settings["decline_outside_index"] = True
+    if config.DATED_PERIODS:
+        settings["dated_periods"] = filters.VERSION
     if config.GUARDS:
         settings["guards"] = {"version": guards.VERSION, "on": sorted(config.GUARDS)}
     if config.CHEAP_HOST:
@@ -233,7 +238,7 @@ def structured_summary(records: list[dict]) -> dict:
 
 #: The stages whose replies are structured since 3.3 (facets since NEO, after 3.3; the split
 #: route's plan and figures since 6.1).
-STRUCTURED_STAGES = ("classify", "rewrite", "facets", "answer", "decompose", "figures")
+STRUCTURED_STAGES = ("classify", "rewrite", "facets", "answer", "decompose", "figures", "sort")
 
 
 def expand(keys: set[tuple]) -> set[tuple]:
