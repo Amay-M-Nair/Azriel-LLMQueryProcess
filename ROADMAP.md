@@ -104,6 +104,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Exact figures in the calculator (Phase 9) | 0.514 [0.415–0.613] | 0.438 [0.350–0.528] | 0.467 [0.386–0.551] | 0.983 [0.955–0.999] | 5.2% [1.5%–9.7%] | 100.0% [100.0%–100.0%] · 0.0% of answerable declined | $0.0025 | 50.1s | 2026-12-23 · 219242e · v1 |
 | Figure scale fix (Phase 9) | 0.505 [0.407–0.603] | 0.432 [0.346–0.520] | 0.459 [0.382–0.538] | 0.966 [0.932–0.992] | 2.4% [0.6%–4.9%] | 100.0% [100.0%–100.0%] · 0.0% of answerable declined | $0.0025 | 54.3s | 2026-12-23 · 7e41ba7 · v1 |
 | Recheck of the calculator fixes (Phase 9) | 0.505 [0.407–0.603] | 0.432 [0.345–0.520] | 0.458 [0.381–0.537] | 0.968 [0.935–0.994] | 2.1% [0.4%–4.6%] | 100.0% [100.0%–100.0%] · 0.0% of answerable declined | $0.0025 | 54.3s | 2026-12-23 · dc6703b · v1 |
+| Wide pool, sorter and period rules | 0.769 [0.684–0.847] | 0.655 [0.572–0.734] | 0.658 [0.585–0.728] | 0.998 [0.995–1.000] | 2.0% [0.5%–4.1%] | 91.7% [75.0%–100.0%] · 0.0% of answerable declined | $0.0056 | 38.2s | 2026-12-24 · 1ba9e5b · v1 |
 <!-- results:end -->
 
 ## Model settings per stage

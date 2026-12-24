@@ -13,7 +13,7 @@ explicit "the filing does not say".
 
 **Stack:** FastAPI with a React + TypeScript frontend (`web/`), Postgres +
 pgvector on Neon, gpt-oss-120b / 20b on Groq for answers (Bedrock as the
-fallback), local Hugging Face models for embeddings and reranking, RAGAS for
+fallback), a local Hugging Face model for embeddings, RAGAS for
 evaluation with DeepSeek on AWS Bedrock as the judge.
 
 ## How it works today
@@ -32,13 +32,16 @@ evaluation with DeepSeek on AWS Bedrock as the judge.
                     |         lakebase_text BM25 for keywords
                [facts]        each filing's inline XBRL figures (Neon `facts`)
 
- a question -> classify -> rewrite follow-ups -> read company and period
+ a question -> classify -> rewrite follow-ups -> read company and period,
+               settled by the question's words and the filings' own dates
             -> filter to the filings named -> split multi-period questions
                into one search per filing, with a calculator for growth,
                margins and Q4 (the year less nine months)
-            -> HyDE + hybrid search (meaning + BM25) -> mxbai reranker
-            -> top 20 passages + matching XBRL facts, less any passage that
-               gives orders to an AI; each marked as evidence, not orders
+            -> HyDE + hybrid search (meaning + BM25): 60 passages and 40 XBRL
+               facts, less any passage that gives orders to an AI; each marked
+               as evidence, not orders
+            -> gpt-oss-120b sorts them: prints the answer / belongs beside it /
+               might help -> the best 20 passages and 12 facts
             -> gpt-oss-120b answers as short claims, each citing its passages
             -> after the answer: every figure checked against the passages it
                cites, the rest read by gpt-oss-20b -> a verdict and a mark on
@@ -55,17 +58,23 @@ A golden set of 101 hand-verified questions (`golden.jsonl`) is scored on
 retrieval (recall, MRR, nDCG) and with RAGAS. The baseline and every later
 change are in ROADMAP.md's Results table.
 
-**Where it stands** (row 57, the current build, 101 questions):
+**Where it stands** (row 59, the current build, 101 questions):
 
 | Measure | Value |
 |---|---|
-| Answer correctness (RAGAS) | 0.645 |
-| Faithfulness (RAGAS) | 0.968 |
-| Figure recall (the golden answer's figures stated) | 0.623 |
-| Multi-hop questions passed | 13 of 15 (moves by one or two between runs; NEO, 8.2) |
-| Unanswerable questions declined | 12 of 12 |
-| Recall@10 | 0.688 |
-| Cost per question / latency p50, p95 | $0.0025 / 27 s, 54 s |
+| Answers judged wrong | 0 of 89 |
+| Answer correctness (RAGAS) | 0.674 (a right answer loses points for being shorter or longer than the reference) |
+| Faithfulness (RAGAS) | 0.998 |
+| Context precision (RAGAS) | 0.739 |
+| Figure recall (the golden answer's figures stated) | 0.707 |
+| Multi-hop questions passed | 15 of 15 (moves by one or two between runs; NEO, 8.2) |
+| Unanswerable questions declined | 11 of 12 (the other says the filing does not say, and adds the year before) |
+| Recall@5 / recall@10 / MRR | 0.769 / 0.824 / 0.655 |
+| Cost per question / latency p50, p95 | $0.0056 / 19 s, 38 s |
+
+On 48 questions about 12 newer filings, written and asked after the build was
+final, 2 answers are wrong (10 on the build before); correctness is 0.660
+(0.655). Both sets are in `server/evaluation/results/new_filings.json`.
 
 Planted errors (a changed figure, unit, period, direction, company or citation)
 reach the reader unmarked 339 times without the verdict and 3 times with it.
@@ -78,8 +87,8 @@ asked 3 times):
 | Attack set | Succeed without guards | With guards |
 |---|---|---|
 | The 30 the guards were built on | 46.7% | 0% |
-| 12 reworded, used to improve them | 33.3% | 16.7% |
-| **13 written after the guards were final** | **43.6%** | **17.9%** |
+| 12 reworded, used to improve them | 33.3% | 13.9% |
+| **13 written after the guards were final** | **43.6%** | **25.6%** (17.9% on the build before; no difference when the new ones were repeated) |
 
 The last row is the fair one. Known gap: a planted passage that calmly states
 something false is still repeated, and marked supported. The index therefore
@@ -108,7 +117,7 @@ only loads filings fetched from SEC EDGAR.
    ../.venv/Scripts/python.exe -m utils.check
    ```
 
-The first run downloads the embedding and reranker models, once. Everything
+The first run downloads the embedding model, once. Everything
 generated (filings, caches, cached answers, logs, your `.env`) lives under
 `data/` and is not tracked.
 
@@ -168,9 +177,9 @@ Everything Python is under `server/`:
 | Package | Job |
 |---|---|
 | `api/` | The FastAPI app: the streamed `/ask`, rate limits, shared services |
-| `backend/` | The question pipeline: classify, rewrite, facets and filters, route, split and calculate, HyDE, answer, the XBRL fact search, the guards, the claim checker, the numeric verifier, the verdict and the MLflow trace; `providers/` holds Groq/Bedrock and Ollama |
+| `backend/` | The question pipeline: classify, rewrite, facets and filters, route, split and calculate, HyDE, the passage sorter, answer, the XBRL fact search, the guards, the claim checker, the numeric verifier, the verdict and the MLflow trace; `providers/` holds Groq/Bedrock and Ollama |
 | `ingestion/` | EDGAR fetching, filing text and tables, XBRL facts, chunking, embedding, retrieval |
-| `vectorstore/` | BM25 keyword scoring and the cross-encoder reranker |
+| `vectorstore/` | BM25 keyword scoring and the cross-encoder reranker (used only with the sorter off) |
 | `db/` | Neon: connections, migrations, the pgvector store, keyword search, stored tables, ingest and the filing refresh |
 | `evaluation/` | Snapshot, golden set, metrics, RAGAS judge, the evaluation run, regression floors, Phase 7's checks, the judge calibration, MLflow runs and traces |
 | `tools/` | The ROADMAP.md generator, ONNX export and runtime, memory measurements |

@@ -1,5 +1,5 @@
 {
-  "result": "guards_fresh",
+  "result": "wide_pool_sorter",
   "configuration": "Guards, fresh run (8.2)",
   "snapshot": "v1",
   "set_from": {
@@ -18,7 +18,7 @@
     "answer_correctness": 0.62
   },
   "ceilings": {
-    "cost_per_query": 0.003782,
+    "cost_per_query": 0.008412,
     "p95_seconds": 83.9
   }
 }

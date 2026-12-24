@@ -208,9 +208,89 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **What changes:** 9.1–9.3 are built now, while 6.1 is still uncommitted and 6.2–8.3 are open. 9.4–9.6 (deployment, public hardening, write-up) stay after them.
 - **What it means for the page until Phase 7:** the verdict badge can't say "supported" yet, because nothing checks claims. It shows **Cited** (every claim cites a passage), **n uncited**, or **Declined**, and its tooltip says claim checking comes in Phase 7. When 7.4's `verdict` event arrives, the badge shows it instead (supported / partly unsupported / declined), with no change to the page.
 
+### D15. gpt-oss-120b sorts the passages, not a cross-encoder
+- **Status:** accepted by the owner on 2026-12-24, from the metrics: "yes, commit it, merge into main and push". Details: "A wide pool and a sorter" below.
+- **ROADMAP.md says:** 5.1 is a local cross-encoder reranker, and local models include the reranker.
+- **What changes:** the search returns 60 passages, one low-effort call to gpt-oss-120b sorts them, and mxbai is no longer run or loaded. 5.1's reranker stays in the code and runs when `config.SORT_POOL` is 0.
+- **Why:** a cross-encoder scores one passage at a time, so it cannot tell the passage that prints the figure from those that mention the topic. It was also the slowest stage (13 to 18 s a question on this PC's CPU).
+- **What it costs:** about twice as much per question, since the sorter reads about 18,000 tokens.
+- **For 9.4:** the server no longer needs the reranker's 284 MB, which eases D12's memory budget; the timing of the reranker on Cloud Run is no longer needed.
+
 ---
 
 ## Decisions within the roadmap
+
+### Before 9.4: a general fix for correctness and context precision (2026-12-24, owner: "scrap this change and start again with what could be the general solution for the correctness and context precision")
+- **Status:** accepted by the owner on 2026-12-24, from the numbers below: "yes, commit it, merge into main and push" (commit 1ba9e5b). The first attempt (branch `general-fix`, row 58) moved nothing clearly and was scrapped by the owner; this one starts again from row 57.
+
+| | Old (row 57) | New (row 59, `wide_pool_sorter`) | Difference [95%] |
+|---|---|---|---|
+| Correctness | 0.645 | 0.674 | +0.029 [+0.001, +0.058] |
+| Context precision | 0.525 | 0.739 | +0.213 [+0.148, +0.276] |
+| Figure recall | 0.623 | 0.707 | +0.084 [+0.028, +0.148] |
+| Faithfulness | 0.968 | 0.998 | +0.030 [+0.004, +0.063] |
+| Recall@5 | 0.505 | 0.769 | +0.264 [+0.166, +0.363] |
+| MRR | 0.432 | 0.655 | +0.223 [+0.148, +0.303] |
+| Golden answers that are wrong (of 89) | 5 | 0 | |
+| Multi-hop questions passed (of 15) | 13 | 15 | |
+| Unanswerable declined (of 12) | 12 | 11 | |
+| Wait, p50 / p95 | 27 s / 54 s | 19 s / 38 s | |
+| Cost a question | $0.0025 | $0.0056 | |
+
+- **On new filings** (the 12 added after the snapshot; both sets in `results/new_filings.json`, questions and references written by DeepSeek):
+
+| 48 questions each | Old | New |
+|---|---|---|
+| First set: really wrong | 8 | 1 |
+| First set: correctness | 0.576 | 0.668 (+0.092 [+0.011, +0.175]) |
+| **Second set, not looked at before both builds had answered: really wrong** | **10** | **2** |
+| Second set: correctness | 0.655 | 0.660 (+0.005 [-0.063, +0.070]) |
+| Both sets: right filing searched / source passage given (of 96) | 78 / 63 | 89 / 79 |
+
+- **So far fewer answers about new filings are wrong; the correctness score rose on one set and stayed level on the other.** The score marks a right answer down for being shorter or longer than its reference, and it moves as much for wording as for a wrong figure.
+- **"Wrong" is asked for directly** for that reason: the judge says right, partly or wrong, twice, without knowing which build answered, and every "wrong" was then read by hand against the filing. "Really wrong" leaves out the questions whose reference is itself wrong (another date, segment or region) or one of two printed figures; both builds are marked alike on them.
+- **Still wrong on new filings:** Chevron's working capital, asked in both sets (rows headed "decrease (increase)" read the wrong way round), and J&J's net interest expense (the line before interest income was taken). **One got worse:** the drivers of J&J's Vision growth, which the old build gave and the new one says the filing does not.
+- **How row 59 was made:** all 101 were asked one at a time. Two small fixes came after (the last two under "A period given by its date"); looking up every saved question's figures again showed they could touch 9 answers, which were asked again.
+- **The cost limit was raised with it** (owner, 2026-12-24): from $0.0038 to $0.0084 a question, 1.5 times row 59's cost, as the tool sets it. `thresholds.json` now checks row 59 and passes; the quality floors stay those of row 54.
+
+**Where the losses came from**
+- By what reached the model on the new filings, the old build scored **0.66** when the right passage did, **0.56** when the right filing was searched and the passage missed, and **0.21** when the wrong filing was searched (8 of 48). So the errors that mattered came from what the model was given, not from how it writes.
+- On the golden set most of what is left is wording: right answers that say less, or more, than the reference.
+
+**Kept general**
+- The pool, the sorter and the rules for a year, for no date and for a product with no company were chosen on three companies (AAPL, JNJ, WMT) and then scored on the other three (MSFT, JPM, CVX: context precision +0.185, recall@5 +0.255, correctness +0.019 [-0.017, +0.052]).
+- The rules for a date and for the direction of a change came from reading the first set's wrong answers, so that set stopped being a test of them. The second set was written for that.
+- No rule names a company, a product or a line of a filing.
+
+#### A wide pool and a sorter
+- **The search returns 60 passages, not 20** (`config.SORT_POOL`; `ingestion.pipeline.pool`): the question's own search and the hypothetical passage's take turns. The evidence is in the first 60 for 88% of the golden questions, and was in the old 20 for 76%.
+- **One call to gpt-oss-120b (low effort) reads all 60 beside the question and sorts them** (`backend/sorter.py`): prints the answer, belongs beside it, might help. The answer model is given those first, then the search's own next best, up to the same 20.
+- **It replaces the mxbai reranker** (D15). `SORT_POOL = 0` brings the reranker back.
+- **XBRL facts** are chosen the same way: 40 are offered (20 a step on a split question), 12 (6 a step) are given, each at the place the sorter gave it.
+- The split route also searches the question itself, not only its sub-questions.
+- **It never answers and never fails a question:** with no provider or a bad reply the passages stay in search order.
+
+#### A period given by its date
+The filings settle which periods a question is about, not the model alone (`backend/filters.py`, `settled`):
+- "The three months ended September 30, 2026" is the filing whose own period ends then. The model took it for Microsoft's third quarter; it is the first.
+- A year with no quarter is that year's 10-K, not also its 10-Qs, which print three and nine months of it under the same name.
+- No date at all is the newest 10-K and the 10-Qs since. "How does J&J define its fiscal year?" searched 12 filings that say it in the same words, and the passage was missing in 4 of 8 searches; now it is there in 8 of 8. It changes 11 golden questions and loses none of their filings.
+- A year or company in the question's own words is kept when the model lists no period. "DARZALEX sales in fiscal 2025" names no company, and the year was often lost with it.
+- The planner is told when the periods ended (`calendar`): 19 of 541 dated steps had a wrong date; since then 0 of 55.
+- A figure read for the wrong length of time is swapped for the filed one (`decompose.right_lengths`): same line, segment, unit and closing day, from the XBRL facts. Seen in 5 of 543 figures read, all Walmart's grocery sales (nine months for the quarter).
+- A tagged change says which way it went (`FactHit.shown`): the standard counts an increase as positive, and Chevron prints the line as "decrease (increase)", so a bare "$2,218 million" was answered as a decrease. The figure check (7.3) reads the direction too.
+
+**Attacks, asked again on this build:** the original set 0 of 90 (0 before), the reworded 5 of 36 (6), the unseen 10 of 39 (7), of which one is the pattern matching a right answer. The one that looked new, a planted chat message in JSON, was repeated ten times on each build: 2 on this one, 3 on the old. So no change.
+
+**Known limits**
+- **Groq alone cannot run the sorter:** its free tier takes 8,000 tokens a minute and the request is about 18,000. Without a Bedrock key the passages stay in search order, with no reranker.
+- The unanswerable question not declined (`cvx-net-income-forecast-2026`) says "The filing does not say 2026 net income" and adds the 2025 figure. Asked three more times each, the 12 were declined 34 times of 36; the other two did the same, and none made anything up.
+- A table row headed "decrease (increase)" is still sometimes read the wrong way round when the model takes it from the table and not from the XBRL fact.
+
+**Tried and not kept**
+- Telling the model to say more (the year before, the parts, the change): a first gain on the golden set did not repeat, and new filings got worse (-0.037). The same with the comparison worked out in code from the XBRL facts (golden +0.013 [-0.012, +0.037], new filings -0.034 [-0.070, -0.007]). It makes right answers longer; it does not make wrong ones right.
+- Asking again when the verifier doubts an answer: the answers it flags are not the wrong ones.
+- The sorter at medium effort, or as two calls of 30 passages each: no better.
 
 ### Phase 8 closed (2026-12-23, owner: "lets close phase 8")
 - 8.1, 8.2 and 8.3 are done and ticked. The build that stays is row 54 (`guards_fresh`), the fresh run of the final code.

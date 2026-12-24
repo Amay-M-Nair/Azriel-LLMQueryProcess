@@ -1,0 +1,2726 @@
+{
+  "what": "Two sets of 48 questions on the 12 filings added after the pinned snapshot, asked of the live index. Questions and references were written by DeepSeek v3.2 from one passage each and not checked beforehand. `judged` is right / partly / wrong, asked twice of the same judge without saying which build answered; `really_wrong` is what is left after reading each against the filing, and `notes` says what is wrong with the other references.",
+  "old_build": "row 57 (57ec9fa)",
+  "new_build": "row 59 (wide pool, sorter and period rules)",
+  "first": {
+    "seen": "its wrong answers were read while the build was made",
+    "correctness": {
+      "old": 0.5761,
+      "new": 0.6682
+    },
+    "judged": {
+      "old": {
+        "right": [
+          35,
+          35
+        ],
+        "partly": [
+          0,
+          0
+        ],
+        "wrong": [
+          13,
+          13
+        ]
+      },
+      "new": {
+        "right": [
+          40,
+          42
+        ],
+        "partly": [
+          1,
+          0
+        ],
+        "wrong": [
+          7,
+          6
+        ]
+      }
+    },
+    "notes": {
+      "cvx-2026-q2-2": "reference is the segments' subtotal; the company's own figure is $98,032 million (XBRL us-gaap:CostsAndExpenses, no segment), as both builds say",
+      "cvx-2026-q3-4": "reference gives the nine-month figure as the third quarter's; the filing has no third-quarter one. Both builds say nine months; both name some drivers the wrong way round",
+      "jpm-2026-q2-3": "reference is a total of all loans, not of late ones",
+      "jpm-2026-q3-1": "the filing prints two: $2,494 million recurring and $458 million nonrecurring",
+      "jpm-2026-q2-1": "the filing prints two: $33.7 billion in the table and $30.0 billion in the text",
+      "cvx-2026-q1-4": "open question; the reference names one of several proceedings"
+    },
+    "questions": [
+      {
+        "id": "cvx-2026-q1-1",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000113",
+        "source_chunk": "cvx_10_q_q12026_page1_chunk35",
+        "question": "What were Chevron's cash payments for income taxes in Q1 2026?",
+        "reference": "In the first quarter of 2026, Chevron's cash payments for income taxes were $1,512 million.",
+        "quote": "Income taxes | 1,512 | 2,552",
+        "old": {
+          "response": "Chevron's cash payments for income taxes in the first quarter of 2026 were $1,512 million. [4, 26]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron's cash payments for income taxes in the first quarter of 2026 were $1,512 million. [1, 2]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q1-2",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000113",
+        "source_chunk": "cvx_10_q_q12026_page1_chunk154",
+        "question": "What were Chevron's International Downstream earnings for the first quarter of 2026 and why did they change so much from the prior year?",
+        "reference": "Chevron's International Downstream earnings for Q1 2026 were a loss of $1,013 million, a decrease of $1.2 billion from the $222 million earned in Q1 2025, primarily due to lower margins on refined product sales and higher operating expenses.",
+        "quote": "International downstream earnings decreased by $1.2 billion primarily due to lower margins on refined product sales of $1.1 billion, including unfavorable timing effects, and higher operating expenses of $140 million, mainly from higher transportation costs.",
+        "old": {
+          "response": "Chevron's International Downstream earnings were a loss of $1,013 million in the first quarter of 2026. [3] The earnings decline was primarily due to lower margins on refined product sales of $1.1 billion. [3] The earnings decline also reflected higher operating expenses of $140 million. [3] Unfavorable timing effects contributed to the earnings decline. [3]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron's International Downstream earnings were a loss of $1,013 million in the first quarter of 2026. [2, 4] International Downstream earnings decreased by $1.2 billion from $222 million in the first quarter of 2025 to a loss of $1,013 million in the first quarter of 2026. [2, 4] The decrease was primarily due to lower margins on refined product sales of about $1.1 billion, including unfavorable timing effects, and higher operating expenses of $140 million, mainly from higher transportation costs. [2, 4]",
+          "declined": false,
+          "correctness": 0.7273,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q1-3",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000113",
+        "source_chunk": "cvx_10_q_q12026_page1_chunk160",
+        "question": "What was the main reason for Chevron's lower income tax expense in the first quarter of 2026 compared to the same period in 2025?",
+        "reference": "Chevron's income tax expense decreased by $418 million in Q1 2026 primarily because total income before tax fell by $1.6 billion year-over-year.",
+        "quote": "The company’s decrease in income tax expense for first quarter 2026 of $418 million was primarily due to the decrease in total income before tax of $1.6 billion.",
+        "old": {
+          "response": "Chevron's lower income tax expense in the first quarter of 2026 was primarily due to a $1.6 billion decrease in total income before tax compared with the first quarter of 2025. [1]",
+          "declined": false,
+          "correctness": 0.4,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron's income tax expense decreased in the first quarter of 2026 because total income before tax fell by $1.6 billion compared with the first quarter of 2025. [1, 3]",
+          "declined": false,
+          "correctness": 0.8571,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q1-4",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000113",
+        "source_chunk": "cvx_10_q_q12026_page1_chunk80",
+        "question": "What legal proceedings involving Chevron were disclosed for the first quarter of fiscal 2026?",
+        "reference": "For Q1 2026, Chevron disclosed that Plaquemines Parish has filed multiple lawsuits against it and other energy companies in the 25th Judicial District Court, including cases numbered 60-983, 60-999, 60-987, 60-988, 60-985, 60-992, 60-997, and 60-989.",
+        "quote": "Plaquemines Parish v. HHE Energy Co., et al., No. 60-983 (25th Jud. Dist. Ct., Plaquemines Par.); Plaquemines Parish v. Hilcorp Energy Company, et al., No. 60-999 (25th Jud. Dist. Ct., Plaquemines Par.); Plaquemines Parish v. June Energy, et al., No. 60-987 (25th Jud. Dist. Ct., Plaquemines Par.); Plaquemines Parish v. Linder Oil Company, et al., No. 60-988 (25th Jud. Dist. Ct., Plaquemines Par.); Plaquemines Parish v. LLOG Exploration & Production Co., et al., No. 60-985 (25th Jud. Dist. Ct., Plaquemines Par.); Plaquemines Parish v. Northcoast Oil Company, et al., No. 60-992 (25th Jud. Dist. Ct., Plaquemines Par.); Plaquemines Parish v. Palm Energy Offshore, L.L.C., et al., No. 60-997 (25th Jud. Dist. Ct., Plaquemines Par.); Plaquemines Parish v. Riverwood Production Company, et al., No. 60-989",
+        "old": {
+          "response": "Chevron disclosed a civil penalty of $1,072,634 for overstating biofuel credits at its El Segundo refinery, paid in April 2026 [2] Chevron disclosed a civil penalty of $1,534,500 assessed by the Colorado Energy & Carbon Management Commission for a well control incident [2] Chevron paid $500,000 of the assessed $1,534,500 penalty in April 2026 [2] Chevron is expected to fund up to $1,034,500 of the penalty on or before August 31, 2026 [2] Chevron entities were named as codefendants in 34 separate climate lawsuits filed by U.S. cities and counties [3] Chevron recorded an accrual of $131 million for the Rozel jury verdict loss contingency [5] The filing references multiple other legal cases involving Chevron, including City of Richmond v. Chevron Corp., County of San Mateo v. Chevron Corp., and others [7]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Chevron disclosed a civil penalty of $1,072,634 paid in April 2026 for a violation of the Renewable Fuel Standard program related to overstated biofuel credits at its El Segundo refinery. [2] Chevron disclosed a civil penalty of $1,534,500 assessed by the Colorado Energy & Carbon Management Commission, of which $500,000 was paid in April 2026 and up to $1,034,500 is to be funded by August 31, 2026. [2] Chevron entities are or were among the codefendants in 34 separate lawsuits filed by U.S. cities, counties, states, the District of Columbia, Puerto Rico, two Native American tribes, and a trade group alleging climate‑change‑related claims. [4] Chevron entities are defendants in 35 lawsuits filed by seven coastal parishes and the State of Louisiana alleging coastal erosion damages under the State and Local Coastal Resources Management Act. [5] A jury in a Louisiana state court awarded Plaquemines Parish $744.6 million in April 2025 in a trial against Chevron entities. [5]",
+          "declined": false,
+          "correctness": 0.1379,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q2-1",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000167",
+        "source_chunk": "cvx_10_q_q22026_page1_chunk170",
+        "question": "What were the main drivers behind Chevron's international upstream earnings increase for the six months ended June 30, 2026?",
+        "reference": "For the six months ended June 30, 2026, Chevron's international upstream earnings increased primarily due to higher sales volumes and improved liquids realizations, partially offset by higher depreciation and unfavorable timing effects.",
+        "quote": "International upstream earnings increased by $3.2 billion primarily due to increased sales volumes of $3.4 billion and higher liquids realizations of $1.9 billion, partly offset by higher depreciation, depletion and amortization of $1.3 billion and unfavorable timing effects of $650 million.",
+        "old": {
+          "response": "Chevron's international upstream earnings increase for the six months ended June 30, 2026 was primarily driven by increased sales volumes and higher liquids realizations. [4, 9]",
+          "declined": false,
+          "correctness": 0.75,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "International upstream earnings increased by $3.2 billion for the six months ended June 30, 2026, primarily due to increased sales volumes of $3.4 billion and higher liquids realizations of $1.9 billion [1]",
+          "declined": false,
+          "correctness": 0.75,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q2-2",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000167",
+        "source_chunk": "cvx_10_q_q22026_page1_chunk58",
+        "question": "What were Chevron's total costs and other deductions for the first half of fiscal 2026?",
+        "reference": "For the first half of fiscal 2026, Chevron's total costs and other deductions were $95,383 million.",
+        "quote": "Total Costs and Other Deductions | 19,540 | 16,782 | 21,298 | 37,763 | 95,383 | 2,649 | 98,032",
+        "old": {
+          "response": "Chevron's total costs and other deductions for the first half of fiscal 2026 were $98,032 million. [21]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Chevron's total costs and other deductions for the first half of fiscal 2026 were $98,032 million. [1, 2]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q2-3",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000167",
+        "source_chunk": "cvx_10_q_q22026_page1_chunk65",
+        "question": "What is Chevron's policy on funding its U.S. nonqualified pension plans for the second quarter of 2026?",
+        "reference": "Chevron does not typically fund its U.S. nonqualified pension plans because contributions may be less economic and the investment returns may be less attractive than the company's other investment alternatives.",
+        "quote": "The company does not typically fund U.S. nonqualified pension plans that are not subject to funding requirements under laws and regulations because contributions to these pension plans may be less economic and investment returns may be less attractive than the company’s other investment alternatives.",
+        "old": {
+          "response": "Chevron does not typically fund U.S. nonqualified pension plans that are not subject to funding requirements because contributions may be less economic and investment returns may be less attractive than the company’s other investment alternatives. [1]",
+          "declined": false,
+          "correctness": 0.75,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron does not typically fund U.S. nonqualified pension plans that are not subject to funding requirements because contributions may be less economic and investment returns may be less attractive than the company’s other investment alternatives. [1]",
+          "declined": false,
+          "correctness": 0.75,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q2-4",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000167",
+        "source_chunk": "cvx_10_q_q22026_page1_chunk207",
+        "question": "What was Chevron's free cash flow for the first half of 2026, and what drove the change in capital expenditures compared to the prior year?",
+        "reference": "Chevron's free cash flow for the first six months of 2026 was $16.5 billion. The company's capital expenditures were $962 million higher than the prior year primarily due to spend on legacy Hess assets, partially offset by lower spend in the Permian Basin.",
+        "quote": "Capex in the first six months of 2026 was $962 million higher than the prior year primarily due to spend associated with legacy Hess assets, partially offset by lower spend in the Permian Basin.",
+        "old": {
+          "response": "Chevron's free cash flow for the first six months of 2026 was $16,546 million. [2] The increase in capital expenditures in the first six months of 2026 was primarily due to spend associated with legacy Hess assets, partially offset by lower spend in the Permian Basin. [2]",
+          "declined": false,
+          "correctness": 0.8571,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron's free cash flow for the first six months of 2026 was $16,546 million. [1] Capital expenditures in the first six months of 2026 were higher than the prior year because spend associated with legacy Hess assets increased, partially offset by lower spend in the Permian Basin. [2]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q3-1",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000200",
+        "source_chunk": "cvx_10_q_q32026_page1_chunk152",
+        "question": "What significant divestment did Chevron announce in the third quarter of 2026, and when is it expected to close?",
+        "reference": "Chevron signed an agreement to sell its 50% interest in the Singapore Refining Company and other downstream assets across several Asia-Pacific countries, with the transaction expected to close in 2027.",
+        "quote": "During the second quarter of 2026, the company signed an agreement to sell the company’s 50 percent interest in the Singapore Refining Company Private Limited (Singapore Refining Company) and other downstream assets in Singapore, Australia, Indonesia, Malaysia, the Philippines and Vietnam. This transaction is expected to close in 2027.",
+        "old": {
+          "response": "Chevron announced the sale of its 50 percent interest in the Singapore Refining Company and other downstream assets in Singapore, Australia, Indonesia, Malaysia, the Philippines and Vietnam, and the transaction is expected to close in 2027 [7] The filing does not say the divestment was announced in the third quarter of 2026.",
+          "declined": false,
+          "correctness": 0.3333,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron announced the sale of its 50 percent interest in Singapore Refining Company Private Limited and other downstream assets in Singapore, Australia, Indonesia, Malaysia, the Philippines and Vietnam, and the transaction is expected to close in 2027. [1] The filing does not say the divestment was announced in the third quarter of 2026.",
+          "declined": false,
+          "correctness": 0.4615,
+          "judged": [
+            "partly",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q3-2",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000200",
+        "source_chunk": "cvx_10_q_q32026_page1_chunk192",
+        "question": "What drove Chevron's increase in international income before tax from Q3 2025 to Q3 2026?",
+        "reference": "Chevron's international income before tax increased by $1.9 billion year-over-year in Q3 2026, primarily driven by higher upstream realizations and higher margins on refined product sales, partly offset by unfavorable timing effects.",
+        "quote": "This $1.9 billion increase in income was primarily driven by higher upstream realizations and higher margins on refined product sales, partly offset by unfavorable timing effects.",
+        "old": {
+          "response": "Chevron's international income before tax increased from $10.9 billion in 2025 to $18.4 billion in 2026, primarily driven by increased upstream sales volumes, higher upstream liquids realizations, and higher margins on refined product sales. [1]",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Chevron's international income before tax rose from $4.1 billion in third quarter 2025 to $6.0 billion in third quarter 2026, and the increase was primarily driven by higher upstream realizations and higher margins on refined product sales. [1]",
+          "declined": false,
+          "correctness": 0.8571,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q3-3",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000200",
+        "source_chunk": "cvx_10_q_q32026_page1_chunk182",
+        "question": "What were Chevron's sales and other operating revenues for the three and nine months ended September 30, 2026?",
+        "reference": "For the three months ended September 30, 2026, Chevron's sales and other operating revenues were $65,237 million. For the nine months ended September 30, 2026, they were $179,992 million.",
+        "quote": "Sales and other operating revenues | $ | 65,237 | $ | 48,169 | $ | 179,992 | $ | 138,645",
+        "old": {
+          "response": "Chevron's sales and other operating revenues were $65,237 million for the three months ended September 30, 2026. [4] Chevron's sales and other operating revenues were $179,992 million for the nine months ended September 30, 2026. [4]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron's sales and other operating revenues were $65,237 million for the three months ended September 30, 2026. [1] Chevron's sales and other operating revenues were $179,992 million for the nine months ended September 30, 2026. [1, 4]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q3-4",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000200",
+        "source_chunk": "cvx_10_q_q32026_page1_chunk40",
+        "question": "What was Chevron's net change in operating working capital for the third quarter of 2026, and what were the main drivers?",
+        "reference": "For Q3 2026, Chevron's net change in operating working capital was a $2,218 million increase, primarily driven by an $8,098 million increase in accounts receivable and a $1,675 million increase in inventories, partially offset by a $7,242 million increase in accounts payable.",
+        "quote": "Net decrease (increase) in operating working capital | $ | (2,218)",
+        "old": {
+          "response": "Chevron's net decrease in operating working capital for the nine months ended September 30, 2026 was $2.218 billion. [21] The main drivers of the change were a decrease in accounts and notes receivable of $8.098 billion, a decrease in inventories of $1.675 billion, a decrease in prepaid expenses and other current assets of $1.182 billion, an increase in accounts payable and accrued liabilities of $7.242 billion, and an increase in income and other taxes payable of $1.495 billion. [11] The filing does not say third quarter 2026 operating working capital change.",
+          "declined": false,
+          "correctness": 0.5714,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Chevron's net decrease (increase) in operating working capital for the nine months ended September 30, 2026 was an increase of $2,218 million. [3] The change was driven by increases in accounts payable and accrued liabilities of $7,242 million and income and other taxes payable of $1,495 million, offset by decreases in accounts and notes receivable of $8,098 million, inventories of $1,675 million, and prepaid expenses and other current assets of $1,182 million. [16] The filing does not say the third‑quarter‑only net change in operating working capital.",
+          "declined": false,
+          "correctness": 0.3636,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q1-1",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000087",
+        "source_chunk": "jnj_10_q_q12026_page1_chunk97",
+        "question": "What were the key financial details of Johnson & Johnson's acquisition of Intra-Cellular in fiscal 2025 and 2026?",
+        "reference": "Johnson & Johnson acquired Intra-Cellular for a total consideration of $14.5 billion in an all-cash transaction, with fiscal 2025 acquisition-related costs of $0.4 billion and immaterial costs in Q1 2026.",
+        "quote": "The Company acquired all the outstanding shares of Intra-Cellular’s common stock for $132.00 per share in an all-cash merger transaction for total consideration transferred of $14.5 billion.",
+        "old": {
+          "response": "Johnson & Johnson completed the acquisition of Intra‑Cellular Therapies, Inc. on April 2, 2025. [1] The total consideration transferred for the Intra‑Cellular acquisition was $14.5 billion. [5] Johnson & Johnson paid $132.00 per share for Intra‑Cellular’s common stock. [5, 22] Acquisition‑related costs before tax incurred in fiscal 2025 for the Intra‑Cellular acquisition were $0.4 billion, including $0.1 billion for post‑closing compensation expense. [5] Net proceeds of $9.2 billion from senior unsecured notes issued in the fiscal first quarter of 2025 were used to fund the Intra‑Cellular acquisition. [4, 7] The fair‑value of amortizable intangible assets acquired in the Intra‑Cellular transaction was $5.2 billion. [26] Cash and cash equivalents acquired in the Intra‑Cellular transaction were $0.2 billion. [23] Marketable securities acquired in the Intra‑Cellular transaction were $0.6 billion. [24] Other current and non‑current assets acquired in the Intra‑Cellular transaction were $0.3 billion. [25] Business combination acquisition related costs recorded for the Intra‑Cellular acquisition in fiscal 2025 were $400 million. [21] Intra‑Cellular’s total assets and total sales each represented less than 1 % of Johnson & Johnson’s consolidated amounts as of December 28, 2025. [2] Johnson & Johnson excluded Intra‑Cellular from its assessment of internal control over financial reporting for fiscal 2025. [12] The filing does not say fiscal 2026 acquisition details.",
+          "declined": false,
+          "correctness": 0.381,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson acquired all outstanding shares of Intra-Cellular for $132.00 per share in an all‑cash merger for total consideration of $14.5 billion. [1, 3] Acquisition‑related costs incurred during fiscal 2025 were $400 million, of which $100 million related to post‑closing compensation expense recorded to Other (income) expense, net. [1, 2] As of the acquisition date (April 2 2025), cash and cash equivalents recognized as assets acquired were $200 million. [4] As of the acquisition date, marketable securities recognized as assets acquired were $600 million. [5] As of the acquisition date, other current and non‑current assets recognized were $300 million. [6] As of the acquisition date, amortizable intangible assets recognized were $5,200 million. [7] As of the acquisition date, in‑process research and development assets recognized were $8,300 million. [8] As of the acquisition date, goodwill recognized was $2,900 million. [9] As of the acquisition date, total assets acquired were $17,500 million. [10] As of the acquisition date, deferred tax liabilities assumed were $2,800 million. [11] As of the acquisition date, total liabilities assumed were $3,000 million. [13] Total borrowings at the end of fiscal 2025 were $47.9 billion, up from $36.6 billion in 2024. [14] Net debt at the end of fiscal 2025 was $27.8 billion, compared with $12.1 billion in 2024. [14] The filing does not say fiscal 2026 acquisition details.",
+          "declined": false,
+          "correctness": 0.2143,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q1-2",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000087",
+        "source_chunk": "jnj_10_q_q12026_page1_chunk46",
+        "question": "What was Johnson & Johnson's deferred net loss on derivatives included in accumulated other comprehensive income as of March 29, 2026?",
+        "reference": "As of March 29, 2026, Johnson & Johnson's deferred net loss on derivatives included in accumulated other comprehensive income was $0.6 billion after-tax.",
+        "quote": "the balance of deferred net loss on derivatives included in accumulated other comprehensive income was $0.6 billion after-tax.",
+        "old": {
+          "response": "Johnson & Johnson's deferred net loss on derivatives included in accumulated other comprehensive income was $0.6 billion as of March 29 2026. [1]",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's deferred net loss on derivatives included in accumulated other comprehensive income was $0.6 billion after-tax as of March 29 2026. [1]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q1-3",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000087",
+        "source_chunk": "jnj_10_q_q12026_page1_chunk199",
+        "question": "How many shares did Johnson & Johnson repurchase in open-market transactions during the first quarter of fiscal 2026, and what was the average price per share?",
+        "reference": "Johnson & Johnson repurchased 16,834,220 shares in open-market transactions during Q1 2026 at an average price of $239.26 per share, all as part of a systematic plan to meet compensation program needs.",
+        "quote": "During the fiscal first quarter of 2026, the Company repurchased an aggregate of 16,834,220 shares of Johnson & Johnson Common Stock in open-market transactions, all of which were purchased as part of a systematic plan to meet the needs of the Company’s compensation programs.",
+        "old": {
+          "response": "Johnson & Johnson repurchased 16,834,220 shares in open‑market transactions during the fiscal first quarter of 2026. [1] The average price per share of those repurchases was $239.26. [1]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson repurchased 16,834,220 shares in open-market transactions during the fiscal first quarter of 2026. [1] The average price per share for those repurchases was $239.26. [1]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q1-4",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000087",
+        "source_chunk": "jnj_10_q_q12026_page1_chunk143",
+        "question": "What is the status of the antitrust class action lawsuits against Actelion, a Johnson & Johnson subsidiary, as of the first quarter of 2026?",
+        "reference": "The parties agreed to settle the matter in February 2026, and the settlement is pending court approval.",
+        "quote": "In February 2026, the parties agreed to settle the matter, which is pending court approval.",
+        "old": {
+          "response": "The court granted class certification for the Actelion antitrust class actions in September 2024. [1] The parties to the Actelion antitrust class actions agreed to settle the matter in February 2026, and the settlement was pending court approval as of the first quarter of 2026. [1]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "As of the fiscal first quarter ended March 29, 2026, the antitrust class actions against Actelion had been certified and the parties had agreed to settle, with the settlement pending court approval. [1]",
+          "declined": false,
+          "correctness": 0.5714,
+          "judged": [
+            "wrong",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q2-1",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000153",
+        "source_chunk": "jnj_10_q_q22026_page1_chunk47",
+        "question": "What was the amount of cash collateral Johnson & Johnson had paid under its credit support agreements as of June 28, 2026?",
+        "reference": "As of June 28, 2026, Johnson & Johnson had paid a cumulative net amount of $4.1 billion in cash collateral under its credit support agreements, related to its net investment and cash flow hedges.",
+        "quote": "As of June 28, 2026, the cumulative amount of cash collateral paid by the Company under the CSA amounted to $4.1 billion net, related to net investment and cash flow hedges.",
+        "old": {
+          "response": "Johnson & Johnson had paid $4.1 billion in cash collateral under its credit support agreements as of June 28 2026. [1]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson had paid $4.1 billion in cash collateral under its credit support agreements as of June 28 2026. [1, 2]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q2-2",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000153",
+        "source_chunk": "jnj_10_q_q22026_page1_chunk95",
+        "question": "What were Johnson & Johnson's worldwide sales for Pulmonary Hypertension products in the second quarter of fiscal 2026, and how did they change year-over-year?",
+        "reference": "Johnson & Johnson's worldwide Pulmonary Hypertension sales were $1,143 million in Q2 2026, representing a 2.6% increase compared to the same period last year.",
+        "quote": "Worldwide | 1,143 | 1,113 | 2.6",
+        "old": {
+          "response": "Johnson & Johnson's worldwide sales for Pulmonary Hypertension products in the fiscal second quarter of 2026 were $1,143 million. [28] Those sales increased 2.6% year-over-year compared to the same quarter in fiscal 2025. [24]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's worldwide sales for Pulmonary Hypertension products were $1,143 million in the fiscal second quarter ended June 28, 2026. [1] Johnson & Johnson's worldwide sales for Pulmonary Hypertension products increased 2.6% year-over-year in the fiscal second quarter ended June 28, 2026. [2]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q2-3",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000153",
+        "source_chunk": "jnj_10_q_q22026_page1_chunk163",
+        "question": "What is the current status of the antitrust lawsuit against Johnson & Johnson's Biosense Webster unit as of Q2 2026?",
+        "reference": "As of June 2026, briefing of the appeal was completed for both the jury verdict and permanent injunction from the 2025 antitrust case.",
+        "quote": "In June 2026, briefing of the appeal was completed.",
+        "old": {
+          "response": "As of the second quarter of 2026, the appeal of the antitrust jury verdict and permanent injunction against Johnson & Johnson's Biosense Webster unit had completed briefing. [1]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "As of the second quarter of 2026, the appeal of the antitrust jury verdict and permanent injunction against Johnson & Johnson's Biosense Webster unit had completed briefing in June 2026, leaving the case pending further appellate resolution. [1]",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q2-4",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000153",
+        "source_chunk": "jnj_10_q_q22026_page1_chunk23",
+        "question": "What was Johnson & Johnson's total shareholders' equity for the fiscal second quarter ended June 28, 2026?",
+        "reference": "Johnson & Johnson's total shareholders' equity was $84,971 million as of June 28, 2026.",
+        "quote": "Total shareholders’ equity | $84,971 | 81,544",
+        "old": {
+          "response": "Johnson & Johnson's total shareholders' equity was $84,971 million for the fiscal second quarter ended June 28, 2026. [1, 21]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's total shareholders' equity was $84,971 million for the fiscal second quarter ended June 28, 2026. [1, 2, 3]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q3-1",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000197",
+        "source_chunk": "jnj_10_q_q32026_page1_chunk31",
+        "question": "What was Johnson & Johnson's cash dividend per share for the nine months ended September 27, 2026?",
+        "reference": "For the nine months ended September 27, 2026, Johnson & Johnson paid a cash dividend of $3.98 per share.",
+        "quote": "Cash dividends paid ($3.98 per share)",
+        "old": {
+          "response": "Johnson & Johnson's cash dividend per share for the nine months ended September 27, 2026 was $3.98 per share. [22]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's cash dividend per share for the nine months ended September 27, 2026 was $3.98. [1]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q3-2",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000197",
+        "source_chunk": "jnj_10_q_q32026_page1_chunk66",
+        "question": "What was the fair value of Johnson & Johnson's Level 2 derivative assets used as hedging instruments as of September 27, 2026?",
+        "reference": "As of September 27, 2026, Johnson & Johnson held $1,168 million in Level 2 derivative assets designated as hedging instruments, consisting of $541 million in forward foreign exchange contracts and $627 million in interest rate contracts.",
+        "quote": "Derivatives designated as hedging instruments: Assets: Forward foreign exchange contracts | $— | 541 | — | 541 | 686 Interest rate contracts(2) | — | 627 | — | 627 | 589 Total | — | 1,168 | — | 1,168 | 1,275",
+        "old": {
+          "response": "Johnson & Johnson's Level 2 derivative assets used as hedging instruments were $1,168 million as of September 27, 2026. [1, 28]",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's Level 2 derivative assets used as hedging instruments were valued at $1,168 million as of September 27, 2026. [1, 2]",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q3-3",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000197",
+        "source_chunk": "jnj_10_q_q32026_page1_chunk41",
+        "question": "What was the size of Johnson & Johnson's supplier finance program obligations as of the end of Q3 2026, and how does it compare to the prior year-end?",
+        "reference": "Johnson & Johnson's confirmed obligations under its supplier finance programs were $0.8 billion as of September 27, 2026, unchanged from the $0.8 billion reported at December 28, 2025.",
+        "quote": "Confirmed obligations under the program as of September 27, 2026, and December 28, 2025, were $0.8 billion and $0.8 billion, respectively.",
+        "old": {
+          "response": "Johnson & Johnson's supplier finance program obligations were $800 million as of the end of the third quarter of fiscal 2026. [21] Johnson & Johnson's supplier finance program obligations were $800 million as of the end of fiscal year 2025. [27] The difference between the Q3 2026 obligations and the FY 2025 obligations was $0 million. [21, 27] The percentage change between the Q3 2026 obligations and the FY 2025 obligations was 0.0%. [21, 27]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's supplier finance program obligations were $800 million as of September 27, 2026. [2] Johnson & Johnson's supplier finance program obligations were $800 million as of December 28, 2025. [3] The obligations were unchanged, with a $0 million difference between September 27, 2026 and December 28, 2025. [2, 3] The percentage change between September 27, 2026 and December 28, 2025 was 0.0%. [2, 3]",
+          "declined": false,
+          "correctness": 0.75,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q3-4",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000197",
+        "source_chunk": "jnj_10_q_q32026_page1_chunk235",
+        "question": "What was Johnson & Johnson's restructuring expense for its Orthopaedics franchise in the third quarter of fiscal 2026?",
+        "reference": "In Q3 fiscal 2026, Johnson & Johnson recorded a pre-tax restructuring expense of $41 million for its Orthopaedics program, with $34 million in Restructuring and $7 million in Cost of products sold.",
+        "quote": "The pre-tax restructuring expense was $41 million in the fiscal third quarter of 2026, of which $34 million was recorded in Restructuring and $7 million in Cost of products sold on the Consolidated Statement of Earnings primarily for costs related to market and product exits.",
+        "old": {
+          "response": "Johnson & Johnson's restructuring expense for its Orthopaedics franchise in the third quarter of fiscal 2026 was $41 million. [1, 5, 31]",
+          "declined": false,
+          "correctness": 0.3333,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's pre-tax restructuring expense for its Orthopaedics franchise was $41 million in the fiscal third quarter of 2026. [1, 2]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q1-1",
+        "ticker": "JPM",
+        "accession": "0001628280-26-029344",
+        "source_chunk": "jpm_10_q_q12026_page1_chunk755",
+        "question": "What was the status of JPMorgan's major FX and interchange litigation matters in the first quarter of fiscal 2026?",
+        "reference": "Regarding FX litigation, the U.K. Supreme Court denied class certification in December 2025, and a settlement is pending in Israel, while interchange litigation involves ongoing class actions against Visa, Mastercard, and banks over alleged antitrust violations related to interchange fees.",
+        "quote": "In December 2025, the U.K. Supreme Court confirmed the initial decision of the Competition Appeal Tribunal, which denied a request for class certification on an opt-out basis. In Israel, a settlement in principle has been reached on the putative class action, which remains subject to court approval.",
+        "old": {
+          "response": "In the first quarter of fiscal 2026, JPMorgan had ongoing FX-related individual and putative class actions in the United Kingdom, Israel, the Netherlands, Brazil, and a pending South Africa Competition Commission matter. [1, 2] In December 2025, the United Kingdom Supreme Court confirmed the Competition Appeal Tribunal's denial of class certification on an opt-out basis for an FX-related case. [1] In Israel, a settlement in principle for a putative FX class action had been reached but remained subject to court approval. [1] The only remaining FX-related governmental inquiry was a pending South Africa Competition Commission matter before the South Africa Competition Tribunal. [2] A class action seeking monetary relief in the interchange litigation was settled in September 2018, while a separate injunctive class action continued. [5] In June 2024, the Eastern District of New York denied preliminary approval of a settlement of the injunctive interchange class action. [5] In November 2025, the parties to the injunctive interchange settlement reached a superseding and amended class settlement and submitted it to the District Court for approval. [5] As of the first quarter of fiscal 2026, the interchange litigation remained pending, with the amended settlement awaiting court approval. [5]",
+          "declined": false,
+          "correctness": 0.3333,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "In the first quarter of fiscal 2026, JPMorgan had ongoing FX-related individual and putative class actions filed outside the United States in the United Kingdom, Israel, the Netherlands and Brazil. [1] In December 2025, the United Kingdom Supreme Court confirmed the Competition Appeal Tribunal's denial of a request for class certification on an opt-out basis in an FX-related case. [1] In Israel, a settlement in principle had been reached on a putative FX class action, but it remained subject to court approval. [1] The only remaining FX-related governmental inquiry was a South Africa Competition Commission matter pending before the South Africa Competition Tribunal. [2] Interchange litigation involved groups of merchants and retail associations filing a series of class action complaints alleging that Visa, Mastercard and certain banks conspired to set credit and debit card interchange fees in violation of antitrust laws. [1]",
+          "declined": false,
+          "correctness": 0.6087,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q1-2",
+        "ticker": "JPM",
+        "accession": "0001628280-26-029344",
+        "source_chunk": "jpm_10_q_q12026_page1_chunk568",
+        "question": "What was JPMorgan's total loans held-for-sale at March 31, 2026, and how did it change from the prior quarter?",
+        "reference": "JPMorgan's total loans held-for-sale were $16,029 million at March 31, 2026, an increase of $2,189 million from $13,840 million at December 31, 2025.",
+        "quote": "Held-for-sale | 317 | — | 15,712 | 16,029",
+        "old": {
+          "response": "The filing does not say JPMorgan's total loans held-for-sale at March 31, 2026, nor the change from the prior quarter.",
+          "declined": true,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan's total loans held-for-sale were $16,029 million as of March 31, 2026. [1, 2] JPMorgan's total loans held-for-sale were $13,840 million as of December 31, 2025. [1, 2] JPMorgan's total loans held-for-sale increased by $2,189 million from the prior quarter to March 31, 2026. [1, 2] The increase represented a 15.8% rise from the prior quarter. [1, 2]",
+          "declined": false,
+          "correctness": 0.8571,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q1-3",
+        "ticker": "JPM",
+        "accession": "0001628280-26-029344",
+        "source_chunk": "jpm_10_q_q12026_page1_chunk689",
+        "question": "Did JPMorgan Chase have any goodwill impairment in the first quarter of 2026?",
+        "reference": "JPMorgan Chase concluded that its goodwill was not impaired as of March 31, 2026, nor was it impaired as of the end of the prior quarter, December 31, 2025.",
+        "quote": "the Firm has concluded that goodwill was not impaired as of March 31, 2026 or December 31, 2025.",
+        "old": {
+          "response": "JPMorgan Chase reported that goodwill was not impaired as of March 31, 2026. [1]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan Chase reported that goodwill was not impaired as of March 31, 2026. [1]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q1-4",
+        "ticker": "JPM",
+        "accession": "0001628280-26-029344",
+        "source_chunk": "jpm_10_q_q12026_page1_chunk721",
+        "question": "What was JPMorgan Chase & Co.'s CET1 capital under the Standardized approach for the quarter ending March 31, 2026?",
+        "reference": "JPMorgan Chase & Co.'s Common Equity Tier 1 (CET1) capital under the Standardized approach was $291,152 million as of March 31, 2026.",
+        "quote": "CET1 capital | $ | 291,152",
+        "old": {
+          "response": "JPMorgan Chase & Co.'s CET1 capital under the Standardized approach was $291,152 million for the quarter ended March 31, 2026. [1, 22]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan Chase & Co.'s CET1 capital under the Standardized approach was $291,152 million for the quarter ended March 31, 2026. [1, 2, 3]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q2-1",
+        "ticker": "JPM",
+        "accession": "0001628280-26-054343",
+        "source_chunk": "jpm_10_q_q22026_page1_chunk518",
+        "question": "What was the value of JPMorgan's Level 3 assets at the end of Q2 2026, and how did it change from the previous quarter and year-end?",
+        "reference": "JPMorgan's Level 3 assets were $30.0 billion at June 30, 2026, reflecting an increase of $1.9 billion from March 31, 2026 and an increase of $4.9 billion from December 31, 2025.",
+        "quote": "Level 3 assets were $30.0 billion at June 30, 2026, reflecting an increase of $1.9 billion from March 31, 2026 and an increase of $4.9 billion from December 31, 2025.",
+        "old": {
+          "response": "JPMorgan's Level 3 assets were $30.0 billion at June 30, 2026 (end of Q2 2026). [2] JPMorgan's Level 3 assets were $28.0 billion at March 31, 2026 (end of Q1 2026). [3] JPMorgan's Level 3 assets were $25.1 billion at December 31, 2025 (year end). [1] The increase in Level 3 assets from Q1 2026 to Q2 2026 was $2.0 billion. [2, 3] The increase in Level 3 assets from Q1 2026 to Q2 2026 represented a 7.1% rise. [2, 3] The increase in Level 3 assets from year end 2025 to Q2 2026 was $4.9 billion. [1, 2] The increase in Level 3 assets from year end 2025 to Q2 2026 represented a 19.5% rise. [1, 2]",
+          "declined": false,
+          "correctness": 0.4286,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan's Level 3 assets were $33,732 million at the end of Q2 2026. [1] JPMorgan's Level 3 assets increased by $5,689 million from the end of Q1 2026 ($28,043 million) to the end of Q2 2026. [1, 17] JPMorgan's Level 3 assets increased by $7,233 million from year-end 2025 ($26,499 million) to the end of Q2 2026. [1, 2] The increase from Q1 2026 to Q2 2026 represents a 20.3% rise. [1, 17] The increase from year-end 2025 to Q2 2026 represents a 27.3% rise. [1, 2]",
+          "declined": false,
+          "correctness": 0.6,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q2-2",
+        "ticker": "JPM",
+        "accession": "0001628280-26-054343",
+        "source_chunk": "jpm_10_q_q22026_page1_chunk461",
+        "question": "What was JPMorgan's total trading liabilities for Q2 2026?",
+        "reference": "JPMorgan's total trading liabilities for the second quarter of 2026 were $275.1 billion, consisting of $208.6 billion in debt and equity instruments and $66.5 billion in derivative payables.",
+        "quote": "Total trading liabilities | 173,999 | 728,742 | 14,545 | (642,150) | 275,136",
+        "old": {
+          "response": "JPMorgan's total trading liabilities were $275,136 million as of June 30, 2026. [3, 27]",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan's total trading liabilities were $275,136 million for the quarter ended June 30, 2026. [1, 2, 12]",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q2-3",
+        "ticker": "JPM",
+        "accession": "0001628280-26-054343",
+        "source_chunk": "jpm_10_q_q22026_page1_chunk679",
+        "question": "What was JPMorgan's total loan delinquency for the year ended December 31, 2025?",
+        "reference": "JPMorgan's total loan delinquency for the year ended December 31, 2025 was $303,531 million, comprising $300,960 million in current loans, $1,234 million 30-149 days past due, and $1,337 million 150 or more days past due.",
+        "quote": "Current | $ | 21,179 | $ | 9,894 | $ | 14,334 | $ | 57,258 | $ | 74,916 | $ | 110,489 | $ | 6,644 | $ | 6,246 | $ | 300,960\n30–149 days past due | 4 | 16 | 36 | 98 | 99 | 770 | 27 | 184 | 1,234\n150 or more days past due | — | 12 | 68 | 242 | 231 | 653 | 12 | 119 | 1,337",
+        "old": {
+          "response": "JPMorgan's total loan delinquency (30+ days past due) was $5,361 million for the year ended December 31, 2025. [1]",
+          "declined": false,
+          "correctness": 0.2857,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan's total loan delinquency for the year ended December 31, 2025 was $5,361 million. [1]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q2-4",
+        "ticker": "JPM",
+        "accession": "0001628280-26-054343",
+        "source_chunk": "jpm_10_q_q22026_page1_chunk85",
+        "question": "What was JPMorgan's net interest income excluding Markets for the second quarter of 2026?",
+        "reference": "JPMorgan's net interest income excluding Markets for the three months ended June 30, 2026, was $23,677 million, representing a 4% increase from the same period in 2025.",
+        "quote": "Net interest income excluding Markets | $ | 23,677 | $ | 22,753 | 4",
+        "old": {
+          "response": "JPMorgan's net interest income excluding Markets for the second quarter of 2026 was $23,677 million. [5, 6, 10]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan Chase's net interest income excluding Markets was $23,677 million for the second quarter of 2026. [1, 2, 5]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q3-1",
+        "ticker": "JPM",
+        "accession": "0001628280-26-069523",
+        "source_chunk": "jpm_10_q_q32026_page1_chunk529",
+        "question": "What was the fair value of JPMorgan's Level 3 loans as of September 30, 2025?",
+        "reference": "As of September 30, 2025, JPMorgan's loans classified as Level 3 in the fair value hierarchy had a fair value of $458 million.",
+        "quote": "Loans | $ | — | $ | 389 | $ | 458 | $ | 847",
+        "old": {
+          "response": "JPMorgan's Level 3 loans were valued at $2,494 million as of September 30, 2025. [15]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan's Level 3 loans fair value was $2,494 million as of September 30, 2025. [5, 13]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q3-2",
+        "ticker": "JPM",
+        "accession": "0001628280-26-069523",
+        "source_chunk": "jpm_10_q_q32026_page1_chunk800",
+        "question": "What was the goodwill balance for JPMorgan Chase's Consumer & Community Banking segment as of September 30, 2026?",
+        "reference": "JPMorgan Chase's Consumer & Community Banking segment had a goodwill balance of $32,116 million as of September 30, 2026, unchanged from the end of 2025.",
+        "quote": "Consumer & Community Banking | $ | 32,116 | $ | 32,116",
+        "old": {
+          "response": "JPMorgan Chase's Consumer & Community Banking segment had a goodwill balance of $32,116 million as of September 30, 2026. [1, 3]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan Chase's Consumer & Community Banking segment had goodwill of $32,116 million as of September 30, 2026. [1, 2, 3]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q3-3",
+        "ticker": "JPM",
+        "accession": "0001628280-26-069523",
+        "source_chunk": "jpm_10_q_q32026_page1_chunk228",
+        "question": "What was JPMorgan's total common stockholders' equity for the third quarter of 2026 and how did it compare to the previous quarter?",
+        "reference": "JPMorgan's total common stockholders' equity was $351.3 billion for the third quarter of 2026, an increase from $342.4 billion in the prior quarter.",
+        "quote": "Total common stockholders’ equity | $ | 351.3 | $ | 342.4",
+        "old": {
+          "response": "JPMorgan's total common stockholders' equity was $351.3 billion in the third quarter of 2026. [9] JPMorgan's total common stockholders' equity was $353.6 billion in the second quarter of 2026. [2] JPMorgan's total common stockholders' equity decreased by $2.3 billion from the second quarter to the third quarter of 2026. [2, 9] This represented a 0.7% decrease. [2, 9]",
+          "declined": false,
+          "correctness": 0.3333,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan's total common stockholders' equity was $351,328 million for the quarter ended September 30, 2026. [8] JPMorgan's total common stockholders' equity was $343,146 million for the quarter ended June 30, 2026. [5] JPMorgan's total common stockholders' equity increased by $8,182 million in the third quarter of 2026 compared with the previous quarter. [5, 8] The increase of $8,182 million represents a 2.4% rise over the previous quarter's equity. [5, 8]",
+          "declined": false,
+          "correctness": 0.5714,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q3-4",
+        "ticker": "JPM",
+        "accession": "0001628280-26-069523",
+        "source_chunk": "jpm_10_q_q32026_page1_chunk456",
+        "question": "What was the fair value of JPMorgan Chase's Federal funds sold and securities purchased under resale agreements as of September 30, 2026, and how was it categorized in the fair value hierarchy?",
+        "reference": "As of September 30, 2026, JPMorgan Chase's Federal funds sold and securities purchased under resale agreements had a total fair value of $448,482 million, and it was entirely classified within Level 2 of the fair value hierarchy.",
+        "quote": "Federal funds sold and securities purchased under resale agreements | $ | — | $ | 448,482 | $ | — | $ | — | $ | 448,482",
+        "old": {
+          "response": "JPMorgan Chase's Federal funds sold and securities purchased under resale agreements were valued at $448,482 million as of September 30, 2026. [1] As of September 30, 2026, JPMorgan Chase's Federal funds sold and securities purchased under resale agreements were classified in Level 2 of the fair value hierarchy. [4]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan Chase's federal funds sold and securities purchased under resale agreements had a fair value of $448,482 million as of September 30, 2026, and it was classified in Level 2 of the fair value hierarchy. [1, 2, 6]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "msft-2027-q1-1",
+        "ticker": "MSFT",
+        "accession": "0001193125-26-436133",
+        "source_chunk": "msft_10_q_q12027_page1_chunk152",
+        "question": "How does Microsoft account for its equity method investments when there is a reporting lag, and how does it handle intervening events?",
+        "reference": "For equity method investments recorded on a lag of up to three months due to untimely financial information, Microsoft recognizes the impact of intervening events that materially affect its consolidated financial statements in the period in which those events occurred.",
+        "quote": "For equity method investments recorded on a lag, we recognize the impact of intervening events that have a material impact on our consolidated financial statements in the period in which they occurred.",
+        "old": {
+          "response": "Microsoft may record equity method investments on a lag of up to three months when sufficient financial information is not available in a timely manner. [1] For equity method investments recorded on a lag, Microsoft recognizes the impact of intervening events that have a material impact on its consolidated financial statements in the period in which they occurred. [1]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Microsoft may record equity method investments on a lag of up to three months when sufficient financial information is not available in a timely manner. [1, 2] For equity method investments recorded on a lag, Microsoft recognizes the impact of intervening events that have a material impact on its consolidated financial statements in the period in which they occurred. [1, 2]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "msft-2027-q1-2",
+        "ticker": "MSFT",
+        "accession": "0001193125-26-436133",
+        "source_chunk": "msft_10_q_q12027_page1_chunk75",
+        "question": "What were Microsoft's operating and finance lease costs for the three months ended September 30, 2026?",
+        "reference": "For the three months ended September 30, 2026, Microsoft's operating lease cost was $1,894 million, and its total finance lease cost was $2,471 million, comprised of $1,702 million in amortization of right-of-use assets and $769 million in interest on lease liabilities.",
+        "quote": "Operating lease cost | $ | 1,894 | $ | 1,656\nFinance lease cost:\nAmortization of right-of-use assets | $ | 1,702 | $ | 1,173\nInterest on lease liabilities | 769 | 546\nTotal finance lease cost | $ | 2,471 | $ | 1,719",
+        "old": {
+          "response": "Microsoft’s operating lease cost for the three months ended March 31, 2026 was $1,775 million. [22] Microsoft’s total finance lease cost for the three months ended March 31, 2026 was $2,074 million. [21] The filing does not say lease costs for the three months ended September 30, 2026.",
+          "declined": false,
+          "correctness": 0.25,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Microsoft's operating lease cost for the three months ended September 30, 2026 was $1,894 million. [1, 3] Microsoft's finance lease cost for the three months ended September 30, 2026 was $2,471 million. [2, 3]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "msft-2027-q1-3",
+        "ticker": "MSFT",
+        "accession": "0001193125-26-436133",
+        "source_chunk": "msft_10_q_q12027_page1_chunk16",
+        "question": "What major segment reporting changes did Microsoft announce for fiscal year 2027?",
+        "reference": "Microsoft announced a new segment structure effective fiscal year 2027, creating an 'Agents and Infra' segment combining applications, agents, multi-model systems, and Azure infrastructure, and a 'Devices and Consumer' segment comprising key consumer offerings.",
+        "quote": "In September 2026, we announced changes in our segment reporting structure. These changes align our segments with how we currently manage our business, creating the Agents and Infra segment that brings together our applications and agents, our multi-model system, and Azure infrastructure, and the Devices and Consumer segment that comprises our key consumer offerings.",
+        "old": {
+          "response": "Microsoft announced that, beginning in fiscal year 2027, it will report its business in two segments—Agents and Infra and Devices and Consumer—and that prior period segment information has been recast to conform to this new structure. [1, 2]",
+          "declined": false,
+          "correctness": 0.6,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Microsoft announced that, beginning fiscal year 2027, it would reorganize its reportable segments into two segments—Agents and Infra and Devices and Consumer—and recast prior period segment information to conform to the new structure. [1, 2, 3]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "msft-2027-q1-4",
+        "ticker": "MSFT",
+        "accession": "0001193125-26-436133",
+        "source_chunk": "msft_10_q_q12027_page1_chunk93",
+        "question": "What were the operating income figures for Microsoft's Agents and Infra segment for the three months ended September 30, 2026 and 2025?",
+        "reference": "For the three months ended September 30, 2026, Microsoft's Agents and Infra segment reported operating income of $40,558 million, compared to $32,718 million for the same period in 2025.",
+        "quote": "Operating income | $ | 40,558 | $ | 32,718",
+        "old": {
+          "response": "The filing does not say operating income for the Agents and Infra segment for the three months ended September 30, 2026 and 2025.",
+          "declined": true,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Microsoft's Agents and Infra segment operating income was $40,558 million for the three months ended September 30, 2026. [1, 3, 4] Microsoft's Agents and Infra segment operating income was $32,718 million for the three months ended September 30, 2025. [2, 3, 4]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q1-1",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000102",
+        "source_chunk": "wmt_10_q_q12027_page1_chunk78",
+        "question": "What was Walmart's net sales for the first quarter of fiscal 2027?",
+        "reference": "Walmart's net sales for the three months ended April 30, 2026, were $175,684 million.",
+        "quote": "Net sales | $ | 175,684",
+        "old": {
+          "response": "Walmart's net sales for the three months ended April 30, 2026 (first quarter of fiscal 2027) were $175,684 million. [21]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Walmart's net sales for the first quarter of fiscal 2027 were $175,684 million. [1, 2, 3]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q1-2",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000102",
+        "source_chunk": "wmt_10_q_q12027_page1_chunk80",
+        "question": "What was the main reason for Walmart's gross profit rate improvement in the first quarter of fiscal 2027?",
+        "reference": "Walmart's gross profit rate increased primarily due to the U.S. segment, driven by merchandise mix shifts and growth in higher margin businesses like advertising, partially offset by higher supply chain fuel costs and increased eCommerce fulfillment costs at Sam's Club.",
+        "quote": "primarily due to the Walmart U.S. segment, driven by merchandise mix shifts and growth in higher margin businesses, including advertising, partially offset by higher fuel costs within our supply chain and increased eCommerce fulfillment costs in the Sam's Club U.S. segment.",
+        "old": {
+          "response": "Walmart's gross profit rate improved in the first quarter of fiscal 2027 primarily because of merchandise mix shifts and growth in higher‑margin businesses, including advertising. [2, 3]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Walmart's gross profit rate improved in the first quarter of fiscal 2027 because merchandise mix shifts and growth in higher‑margin businesses, including advertising, primarily in the Walmart U.S. segment. [1, 2, 3]",
+          "declined": false,
+          "correctness": 0.7273,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q1-3",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000102",
+        "source_chunk": "wmt_10_q_q12027_page1_chunk37",
+        "question": "What is Walmart's current position regarding opioid-related litigation, and can it estimate potential losses, for fiscal 2027 Q1?",
+        "reference": "Walmart continues to vigorously defend against opioid-related claims and states it cannot reasonably estimate any loss or range of loss that may arise from these matters, nor can it assure that its business or financials won't be materially adversely affected.",
+        "quote": "The Company cannot reasonably estimate any loss or range of loss that may arise from these matters.",
+        "old": {
+          "response": "Walmart continues to vigorously defend against opioid-related litigation. [2] Walmart cannot reasonably estimate any loss or range of loss from opioid-related litigation. [2, 4] In the Department of Justice opioid civil litigation, a court partially dismissed Walmart's claims related to distribution and one dispensing theory, while other dispensing claims remain pending and a trial is scheduled for November 2027. [3] Walmart remains a party to opioid-related cases in the multidistrict litigation and other courts, with bellwether cases proceeding and a directed verdict entered in Walmart's favor in a Florida case in May 2026. [6]",
+          "declined": false,
+          "correctness": 0.2857,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Walmart continues to vigorously defend against opioid-related litigation and provides no assurance about the scope or outcome of these matters. [1] Walmart cannot reasonably estimate any loss or range of loss from opioid-related litigation. [1, 2] As of May 22, 2026, approximately 130 cases were pending in the National Prescription Opiate Litigation MDL and 13 other opioid-related cases were pending in U.S. state, federal and Canadian courts. [3] Four cases brought by third-party payors and one case by a hospital system were selected as bellwether cases, and a jury trial in Florida ended in a mistrial on December 8, 2025, with a directed verdict in Walmart's favor entered on May 26, 2026. [4]",
+          "declined": false,
+          "correctness": 0.3158,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q1-4",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000102",
+        "source_chunk": "wmt_10_q_q12027_page1_chunk85",
+        "question": "What was Walmart's Return on Assets (ROA) for the trailing twelve months ended April 30, 2026, and how did it compare to the prior year?",
+        "reference": "Walmart's ROA for the trailing twelve months ended April 30, 2026, was 8.4%, an increase from 7.5% in the comparable prior-year period.",
+        "quote": "Return on assets (ROA) | 8.4 | % | 7.5 | %",
+        "old": {
+          "response": "The filing does not say Walmart's Return on Assets for the trailing twelve months ended April 30, 2026.",
+          "declined": true,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Walmart's Return on Assets (ROA) for the trailing twelve months ended April 30, 2026 was 8.4%. [1, 2] The ROA increased by 0.9 percentage points compared with the prior year (2025), when it was 7.5%. [1, 2]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q2-1",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000154",
+        "source_chunk": "wmt_10_q_q22027_page1_chunk57",
+        "question": "What is the status and potential risk of the regulatory notices Walmart's Flipkart unit is facing, as of Q2 fiscal 2027?",
+        "reference": "Flipkart is in the early stages of responding to regulatory notices and information requests. If a hearing proceeds and violations are found, the authority could impose penalties like share ownership restrictions, but Flipkart intends to defend vigorously and the final outcome is currently unpredictable.",
+        "quote": "If a hearing on the merits is initiated with respect to any Notice, and it is determined that violations of the Rules occurred, then the regulatory authority has the authority to impose monetary and/or non-monetary relief, such as share ownership restrictions.",
+        "old": {
+          "response": "Flipkart is responding to the show cause notices issued by India's Directorate of Enforcement. [1, 2] The notices primarily address the period 2009 to 2015, before Walmart acquired a majority stake in Flipkart in 2018. [2] The regulatory notices are at an initial stage of proceedings, and no hearing on the merits has been initiated. [1] Walmart cannot predict whether any of the notices will lead to a hearing on the merits or the final outcome of any resulting proceedings. [1, 3] If a hearing is initiated and violations are found, the authority could impose monetary and/or non‑monetary relief, such as share ownership restrictions. [1] Walmart cannot reasonably estimate any loss or range of loss from these matters and provides no assurance that its business, financial position, results of operations or cash flows will not be materially adversely affected. [3]",
+          "declined": false,
+          "correctness": 0.5385,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "As of the quarter ended July 31, 2026, the Directorate of Enforcement in India has issued show cause notices to Flipkart and its subsidiaries, which are at an initial stage of proceedings. [3] The notices primarily address the period 2009‑2015, before Walmart’s acquisition of a majority stake in Flipkart in 2018. [3] Flipkart is responding to the notices and intends to vigorously defend the allegations. [2] Walmart cannot predict whether any notice will lead to a hearing on the merits or the final outcome of the resulting proceedings, and cannot reasonably estimate any loss or range of loss that may arise from the matters. [1] If a hearing is initiated and violations are determined, the regulatory authority could impose monetary and/or non‑monetary relief, such as share ownership restrictions. [2] Walmart provides no assurance that the proceedings will not materially adversely affect its business, financial position, results of operations, or cash flows. [1]",
+          "declined": false,
+          "correctness": 0.4348,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q2-2",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000154",
+        "source_chunk": "wmt_10_q_q22027_page1_chunk53",
+        "question": "What was the outcome of the Mexico antitrust matter for Walmart's subsidiary Walmex in the second quarter of fiscal 2027?",
+        "reference": "COFECE issued a split decision finding Walmex's subsidiary engaged in a single relative monopolistic practice related to negotiating two types of contributions with suppliers, resulting in a penalty of approximately $5 million U.S.",
+        "quote": "COFECE issued a split decision that Walmex's subsidiary had engaged in a single relative monopolistic practice in relation to the negotiation of two types of contributions with its suppliers. The resolution imposed a monetary penalty on Walmex's subsidiary in the amount of $93.4 million pesos (approximately $5 million U.S.",
+        "old": {
+          "response": "The Mexico antitrust matter resulted in a monetary penalty of 93.4 million pesos (approximately $5 million) imposed on Walmex's subsidiary. [1, 22] Walmex's subsidiary appealed the COFECE resolution on January 6, 2025, and the payment of the monetary penalty is stayed pending the appeal. [2]",
+          "declined": false,
+          "correctness": 0.25,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "COFECE issued a split decision that Walmex's subsidiary had engaged in a single relative monopolistic practice in relation to the negotiation of two types of contributions with its suppliers [1] The split decision imposed a monetary penalty of 93.4 million pesos (approximately $5 million) on Walmex's subsidiary [1, 2] The penalty also required certain non-structural conduct measures relating to the two prohibited types of supplier contributions [2] Walmex's subsidiary appealed the COFECE resolution on January 6, 2025, and payment of the monetary penalty is stayed until the appeal is resolved [2] The loss contingency damages awarded for the Mexico Antitrust Matter is 9.34e+07 MXN (approximately $5 million) [3, 4]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q2-3",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000154",
+        "source_chunk": "wmt_10_q_q22027_page1_chunk86",
+        "question": "What were Walmart U.S. comparable sales for the three and six months ended July 31, 2026, and what were the main drivers?",
+        "reference": "Walmart U.S. comparable sales increased 3.3% for the quarter and 3.8% for the six-month period, driven by growth in transactions and average ticket, primarily from strength in grocery, partially offset by a decrease in health and wellness due to prescription drug pricing regulation.",
+        "quote": "Walmart U.S. comparable sales increased 3.3% and 3.8% for the three and six months ended July 31, 2026, respectively, driven by growth in transactions and average ticket, reflecting strength in grocery, partially offset by a decrease in health and wellness primarily due to the impact from maximum fair price regulation on certain prescription drugs, which went into effect in January 2026.",
+        "old": {
+          "response": "Walmart U.S. comparable sales increased 4.7% for the three months ended July 31, 2025 [1] Walmart U.S. comparable sales increased 3.9% for the six months ended July 31, 2025 [1] The growth was driven by increases in average ticket and transactions, reflecting strength in all merchandise categories [1] Walmart U.S. eCommerce net sales positively contributed approximately 4.0% to comparable sales for the three months ended July 31, 2025 [1] Walmart U.S. eCommerce net sales positively contributed approximately 3.7% to comparable sales for the six months ended July 31, 2025 [1] The filing does not say Walmart U.S. comparable sales for the three and six months ended July 31, 2026.",
+          "declined": false,
+          "correctness": 0.5714,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Walmart U.S. comparable sales increased 3.3% for the three months ended July 31, 2026. [1, 2] Walmart U.S. comparable sales increased 3.8% for the six months ended July 31, 2026. [1, 2] The main drivers were growth in transactions and average ticket, strength in grocery, eCommerce net sales contributing approximately 4.9% and 5.1% to comparable sales for the three and six months respectively, and a partial offset from a decrease in health and wellness due to maximum fair price regulation. [2, 4]",
+          "declined": false,
+          "correctness": 0.75,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q2-4",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000154",
+        "source_chunk": "wmt_10_q_q22027_page1_chunk30",
+        "question": "What were Walmart's basic and diluted earnings per share for the six months ended July 31, 2026?",
+        "reference": "For the six months ended July 31, 2026, Walmart's basic EPS was $1.47 and its diluted EPS was $1.46.",
+        "quote": "Basic | $ | 0.80 | $ | 0.88 | $ | 1.47 | $ | 1.44\nDiluted | 0.80 | 0.88 | 1.46 | 1.43",
+        "old": {
+          "response": "Walmart's basic earnings per share for the six months ended July 31, 2026 were $1.47. [11] Walmart's diluted earnings per share for the six months ended July 31, 2026 were $1.46. [11]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Walmart's basic earnings per share for the six months ended July 31, 2026 were $1.47 per share. [1] Walmart's diluted earnings per share for the six months ended July 31, 2026 were $1.46 per share. [2]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      }
+    ],
+    "really_wrong": {
+      "old": [
+        "cvx-2026-q3-2",
+        "cvx-2026-q3-4",
+        "jpm-2026-q1-2",
+        "jpm-2026-q3-3",
+        "msft-2027-q1-2",
+        "msft-2027-q1-4",
+        "wmt-2027-q1-4",
+        "wmt-2027-q2-3"
+      ],
+      "new": [
+        "cvx-2026-q3-4"
+      ]
+    }
+  },
+  "second": {
+    "seen": "written after the build was final, and not looked at before both builds had answered",
+    "correctness": {
+      "old": 0.6552,
+      "new": 0.6598
+    },
+    "judged": {
+      "old": {
+        "right": [
+          26,
+          28
+        ],
+        "partly": [
+          5,
+          4
+        ],
+        "wrong": [
+          17,
+          16
+        ]
+      },
+      "new": {
+        "right": [
+          33,
+          35
+        ],
+        "partly": [
+          5,
+          4
+        ],
+        "wrong": [
+          10,
+          9
+        ]
+      }
+    },
+    "really_wrong": {
+      "old": [
+        "cvx-2026-q2-4",
+        "jnj-2026-q1-1",
+        "jnj-2026-q3-2",
+        "jnj-2026-q3-4",
+        "jpm-2026-q2-2",
+        "msft-2027-q1-2",
+        "msft-2027-q1-4",
+        "wmt-2027-q1-3",
+        "wmt-2027-q1-4",
+        "wmt-2027-q2-2"
+      ],
+      "new": [
+        "cvx-2026-q2-4",
+        "jnj-2026-q3-2"
+      ]
+    },
+    "notes": {
+      "cvx-2026-q1-4": "reference is for December 31, 2025, not the quarter asked about",
+      "cvx-2026-q2-1": "the filing prints two: $30 million presented on the balance sheet and $17 million after what may be offset",
+      "jnj-2026-q2-2": "reference is the U.S. figure; worldwide is $1,451 million (XBRL)",
+      "jpm-2026-q1-1": "reference is one maturity at December 31, 2025; the total at March 31, 2026 is $90,719 million (XBRL)",
+      "jpm-2026-q2-2": "reference is a level 3 balance; the Firm's long-term debt is $460,523 million (XBRL)",
+      "jpm-2026-q3-3": "reference is one segment's; the Firm's average is $5,021,373 million",
+      "wmt-2027-q1-2": "reference is \"Total Walmart shareholders' equity\"; the line \"Total shareholders' equity\" is $100,682 million (XBRL)",
+      "wmt-2027-q2-3": "the answer names further causes the filing prints"
+    },
+    "questions": [
+      {
+        "id": "cvx-2026-q1-1",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000113",
+        "source_chunk": "cvx_10_q_q12026_page1_chunk17",
+        "question": "What was Chevron's comprehensive income attributable to the corporation for the first quarter of 2026?",
+        "reference": "Chevron's comprehensive income attributable to the corporation for the three months ended March 31, 2026 was $2,081 million.",
+        "quote": "Comprehensive Income (Loss) Attributable to Chevron Corporation | $ | 2,081",
+        "old": {
+          "response": "Chevron's comprehensive income attributable to the corporation for the first quarter of 2026 was $2,081 million. [5, 21]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron's comprehensive income attributable to the corporation for the first quarter of 2026 was $2,081 million. [1, 6]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q1-2",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000113",
+        "source_chunk": "cvx_10_q_q12026_page1_chunk111",
+        "question": "What was the total purchase price for Hess and how was it paid, Chevron, first quarter 2025 and July 2025?",
+        "reference": "Chevron's total purchase price for Hess was approximately $48 billion, paid through a combination of $8.8 billion in assumed debt, 15.38 million Hess shares bought in Q1 2025, and 301.25 million Chevron shares issued at closing in July 2025.",
+        "quote": "The aggregate purchase price of Hess was approximately $48 billion, including 15.38 million shares of Hess common stock purchased in open market transactions in the first quarter of 2025 and 301.25 million shares of Chevron common stock issued as closing consideration in July. As part of the transaction, the company assumed debt with an aggregate outstanding principal value of $8.8 billion.",
+        "old": {
+          "response": "The aggregate purchase price of Hess was approximately $48 billion. [1] In the first quarter of 2025 Chevron purchased 15.38 million Hess common shares for about $2.2 billion in cash. [6, 21] In July 2025 Chevron completed the acquisition by issuing 301.25 million shares of Chevron common stock and assuming $8.8 billion of debt. [1]",
+          "declined": false,
+          "correctness": 0.6154,
+          "judged": [
+            "partly",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "The aggregate purchase price of Hess was approximately $48 billion. [1] In the first quarter of 2025 Chevron purchased 15.38 million Hess common shares for approximately $2.2 billion. [8] In July 2025 Chevron issued 301.25 million of its own common shares as closing consideration for the Hess acquisition. [1] As part of the acquisition Chevron assumed debt with an aggregate outstanding principal value of $8.8 billion. [1]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q1-3",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000113",
+        "source_chunk": "cvx_10_q_q12026_page1_chunk51",
+        "question": "What were Chevron's segment assets for the Upstream, Downstream, and All Other segments as of March 31, 2026?",
+        "reference": "As of March 31, 2026, Chevron's total segment assets were $318.5 billion, consisting of $257.0 billion for Upstream, $61.5 billion for Downstream, and $11.0 billion for All Other.",
+        "quote": "Total Segment Assets | 318,516 | 312,218",
+        "old": {
+          "response": "Chevron's Upstream segment assets were $256,999 million as of March 31, 2026. [3, 26] Chevron's Downstream segment assets were $61,517 million as of March 31, 2026. [3, 27] Chevron's All Other segment assets were $11,035 million as of March 31, 2026. [3]",
+          "declined": false,
+          "correctness": 0.8571,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron's Upstream segment assets were $256,999 million as of March 31, 2026. [1, 2] Chevron's Downstream segment assets were $61,517 million as of March 31, 2026. [1, 3] Chevron's All Other segment assets were $11,035 million as of March 31, 2026. [1, 19]",
+          "declined": false,
+          "correctness": 0.8571,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q1-4",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000113",
+        "source_chunk": "cvx_10_q_q12026_page1_chunk103",
+        "question": "What were Chevron's derivative assets and liabilities at the end of the first quarter of 2026?",
+        "reference": "At December 31, 2025, Chevron had $2,525 million in derivative assets not designated as hedges and $11 million in designated derivative assets, while derivative liabilities were $2,339 million not designated and $1 million designated.",
+        "quote": "At December 31, 2025\nDerivative Assets - not designated | $ | 2,525 | $ | 2,271 | $ | 254 | $ | 1 | $ | 253\nDerivative Assets - designated | $ | 11 | $ | 1 | $ | 10 | $ | — | $ | 10\nDerivative Liabilities - not designated | $ | 2,339 | $ | 2,271 | $ | 68 | $ | 3 | $ | 65\nDerivative Liabilities - designated | $ | 1 | $ | 1 | $ | — | $ | — | $ | —",
+        "old": {
+          "response": "Chevron's designated derivative assets were $0 at March 31, 2026. [22] Chevron's designated derivative liabilities were $0 at March 31, 2026. [21] Chevron's non‑designated derivative assets were $673 million at March 31, 2026. [25] Chevron's non‑designated derivative liabilities were $673 million at March 31, 2026. [24] Chevron's total derivative assets were $673 million at March 31, 2026. [22, 25] Chevron's total derivative liabilities were $673 million at March 31, 2026. [21, 24]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Chevron's derivative assets were $697 million (gross) as of March 31, 2026. [13] Chevron's derivative assets were $24 million (net) as of March 31, 2026. [13] Chevron's derivative liabilities were $722 million (gross) as of March 31, 2026. [13] Chevron's derivative liabilities were $49 million (net) as of March 31, 2026. [13]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q2-1",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000167",
+        "source_chunk": "cvx_10_q_q22026_page1_chunk116",
+        "question": "What were Chevron's net derivative assets not designated as hedging instruments as of June 30, 2026?",
+        "reference": "As of June 30, 2026, Chevron's net derivative assets not designated as hedging instruments were $17 million.",
+        "quote": "Derivative Assets - not designated | $ | 129 | $ | 99 | $ | 30 | $ | 13 | $ | 17",
+        "old": {
+          "response": "Chevron's net derivative assets not designated as hedging instruments were $30 million as of June 30, 2026. [2]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Chevron's net derivative assets not designated as hedging instruments were $30 million as of June 30, 2026. [1, 2]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q2-2",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000167",
+        "source_chunk": "cvx_10_q_q22026_page1_chunk105",
+        "question": "What was the fair value of Chevron's derivative assets, broken down by designation and fair value hierarchy level, as of June 30, 2026?",
+        "reference": "As of June 30, 2026, Chevron had total derivative assets at fair value of $30 million, all classified as 'not designated.' This consisted of $17 million in Level 1 assets and $13 million in Level 2 assets, with no Level 3 assets.",
+        "quote": "Derivatives - not designated | $ | 30 | $ | 17 | $ | 13 | $ | —",
+        "old": {
+          "response": "Chevron's non-designated derivative assets had a fair value of $30 million in total as of June 30, 2026. [19] Chevron's non-designated derivative assets were $17 million at Level 1 of the fair value hierarchy as of June 30, 2026. [19] Chevron's non-designated derivative assets were $13 million at Level 2 of the fair value hierarchy as of June 30, 2026. [19] Chevron's non-designated derivative assets were $0 million at Level 3 of the fair value hierarchy as of June 30, 2026. [19] Chevron's designated derivative assets had a fair value of $0 million in total as of June 30, 2026. [19] Chevron's designated derivative assets were $0 million at Level 1 of the fair value hierarchy as of June 30, 2026. [24] Chevron's designated derivative assets were $0 million at Level 2 of the fair value hierarchy as of June 30, 2026. [25] Chevron's designated derivative assets were $0 million at Level 3 of the fair value hierarchy as of June 30, 2026. [26]",
+          "declined": false,
+          "correctness": 0.4706,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron's designated derivative assets at Level 1 fair value hierarchy were $0 as of June 30, 2026. [1] Chevron's designated derivative assets at Level 2 fair value hierarchy were $0 as of June 30, 2026. [2] Chevron's designated derivative assets at Level 3 fair value hierarchy were $0 as of June 30, 2026. [3] Chevron's non‑designated derivative assets at Level 1 fair value hierarchy were $17 million as of June 30, 2026. [4] Chevron's non‑designated derivative assets at Level 2 fair value hierarchy were $13 million as of June 30, 2026. [5] Chevron's non‑designated derivative assets at Level 3 fair value hierarchy were $0 as of June 30, 2026. [6]",
+          "declined": false,
+          "correctness": 0.6,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q2-3",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000167",
+        "source_chunk": "cvx_10_q_q22026_page1_chunk146",
+        "question": "What significant asset sale did Chevron complete in the second quarter of 2026, and for how much?",
+        "reference": "In Q2 2026, Chevron completed the sale of its Hong Kong downstream fuels and lubricants businesses, generating proceeds of approximately $290 million.",
+        "quote": "During the second quarter of 2026, the company completed the sale of its Hong Kong downstream fuels and lubricants businesses, generating proceeds of approximately $290 million.",
+        "old": {
+          "response": "Chevron completed the sale of its Hong Kong downstream fuels and lubricants businesses in the second quarter of 2026, generating proceeds of approximately $290 million. [3]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron completed the sale of its Hong Kong downstream fuels and lubricants businesses in the second quarter of 2026, generating approximately $290 million in proceeds. [1]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q2-4",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000167",
+        "source_chunk": "cvx_10_q_q22026_page1_chunk39",
+        "question": "For Chevron in the second quarter of 2026, what was the net change in operating working capital and what were its main components?",
+        "reference": "Chevron's net operating working capital increased by $1,680 million in Q2 2026, primarily driven by a $6,569 million increase in accounts receivable and an $804 million increase in inventories, partially offset by a $5,249 million increase in accounts payable.",
+        "quote": "Net decrease (increase) in operating working capital | $ | (1,680) | $ | (2,130)",
+        "old": {
+          "response": "The net change in operating working capital for the six months ended June 30, 2026 was a decrease of $1.68 billion. [14] The main components of that change were a decrease in accounts and notes receivable of $6.569 billion, a decrease in inventories of $804 million, a decrease in prepaid expenses and other current assets of $878 million, an increase in accounts payable and accrued liabilities of $5.249 billion, and an increase in income and other taxes payable of $1.322 billion. [14] The filing does not say the net change in operating working capital for the second quarter of 2026.",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Chevron's net change in operating working capital in the second quarter of 2026 was an increase of $1,680 million. [3] The main components of the change were a decrease of $6,569 million in accounts and notes receivable, a decrease of $804 million in inventories, a decrease of $878 million in prepaid expenses and other current assets, an increase of $5,249 million in accounts payable and accrued liabilities, and an increase of $1,322 million in income and other taxes payable. [2] The filing does not say the net change in operating working capital or its component breakdown specifically for the second quarter alone.",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q3-1",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000200",
+        "source_chunk": "cvx_10_q_q32026_page1_chunk33",
+        "question": "What was Chevron's common stock outstanding at the end of the third quarter of 2026?",
+        "reference": "Chevron's common stock outstanding at September 30, 2026, was 1,965,421,686 shares.",
+        "quote": "Balance at September 30 | 2,442,676,580 | (477,254,894) | 1,965,421,686",
+        "old": {
+          "response": "Chevron had 1,965,421,686 shares of common stock outstanding as of September 30, 2026 (the end of the third quarter). [9, 21]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron's common stock outstanding at the end of the third quarter of 2026 was 1,965,421,686 shares. [1, 3, 4]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q3-2",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000200",
+        "source_chunk": "cvx_10_q_q32026_page1_chunk179",
+        "question": "What were Chevron's International Downstream earnings for the three months ended September 30, 2026, and what was the main reason for the change from the prior year?",
+        "reference": "For Q3 2026, Chevron's International Downstream earnings were $1,346 million, up $847 million year-over-year primarily due to higher margins on refined product sales of $1.1 billion, partly offset by unfavorable timing effects of $370 million.",
+        "quote": "International downstream earnings increased by $847 million primarily due to higher margins on refined product sales of $1.1 billion, partly offset by unfavorable timing effects of $370 million.",
+        "old": {
+          "response": "Chevron's International Downstream earnings were $1,346 million for the three months ended September 30, 2026. [1] The main reason for the change from the prior year was higher margins on refined product sales. [7]",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Chevron's International Downstream earnings were $1,346 million for the three months ended September 30, 2026. [1] The increase in International Downstream earnings from the prior year was primarily due to higher margins on refined product sales. [2]",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "partly",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q3-3",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000200",
+        "source_chunk": "cvx_10_q_q32026_page1_chunk114",
+        "question": "What was the impact of Middle East conflict-related commodity price volatility on Chevron's 2026 financials?",
+        "reference": "For the full year 2026, heightened volatility from the Middle East conflict resulted in significant mark-to-market earnings and cash flow impacts for Chevron, although the company states it has sufficient liquidity to meet related collateral requirements.",
+        "quote": "heightened volatility in commodity prices associated with the ongoing conflict in the Middle East resulted in significant mark-to-market earnings and cash flow impacts during 2026.",
+        "old": {
+          "response": "Chevron experienced significant mark-to-market earnings impacts from commodity price volatility in the first and second quarters of 2026. [1] Chevron experienced significant mark-to-market earnings losses and margin-related cash outflows due to commodity price volatility in the first quarter of 2026. [3] Chevron’s cash flow was significantly impacted by commodity price volatility during 2026. [2] Chevron’s annual after-tax earnings and cash flow change by approximately $600 million for each $1 change in Brent crude oil price. [9]",
+          "declined": false,
+          "correctness": 0.3333,
+          "judged": [
+            "partly",
+            "partly"
+          ]
+        },
+        "new": {
+          "response": "Chevron experienced significant mark-to-market earnings losses and margin-related cash outflows in the first quarter of 2026 due to heightened commodity price volatility from the Middle East conflict. [3] Chevron experienced significant mark-to-market earnings and cash flow impacts in the second quarter of 2026 due to heightened commodity price volatility from the Middle East conflict. [1] For each $1 change in Brent crude oil price, Chevron’s annual after‑tax earnings and cash flow change by approximately $600 million. [4] Derivative commodity transactions resulted in a $2,744 million loss for the six months ended June 30 2026. [15] Derivative commodity transactions resulted in a $128 million loss for the six months ended June 30 2025. [15] Derivative commodity transactions generated a $368 million gain for the three months ended June 30 2026. [15] Derivative commodity transactions generated a $66 million gain for the three months ended June 30 2025. [15]",
+          "declined": false,
+          "correctness": 0.3333,
+          "judged": [
+            "partly",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "cvx-2026-q3-4",
+        "ticker": "CVX",
+        "accession": "0000093410-26-000200",
+        "source_chunk": "cvx_10_q_q32026_page1_chunk88",
+        "question": "What was the outcome of the Plaquemines Parish trial against Chevron in April 2025, and what period does this relate to?",
+        "reference": "In April 2025, a Louisiana state court jury awarded Plaquemines Parish $744.6 million in damages against Chevron entities in the Rozel case.",
+        "quote": "In April 2025, a jury in a Louisiana state court awarded Plaquemines Parish $744.6 million in a trial against Chevron entities",
+        "old": {
+          "response": "In April 2025, a Louisiana state‑court jury awarded Plaquemines Parish $744.6 million in its trial against Chevron entities. [1, 2]",
+          "declined": false,
+          "correctness": 0.5714,
+          "judged": [
+            "partly",
+            "partly"
+          ]
+        },
+        "new": {
+          "response": "In April 2025, a Louisiana state court jury awarded Plaquemines Parish $744.6 million in its trial against Chevron entities. [1] The award relates to the trial that took place in April 2025. [1]",
+          "declined": false,
+          "correctness": 0.5714,
+          "judged": [
+            "partly",
+            "partly"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q1-1",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000087",
+        "source_chunk": "jnj_10_q_q12026_page1_chunk160",
+        "question": "What drove the growth of Johnson & Johnson's Neuroscience products in the first quarter of 2026?",
+        "reference": "The Neuroscience segment's operational growth of 29.3% was driven by the acquisition of Intra-Cellular Therapies' CAPLYTA, increased demand for SPRAVATO, and a favorable patient mix for the INVEGA franchise.",
+        "quote": "Neuroscience products, which include sales of CAPLYTA (lumateperone) acquired with the Intra-Cellular Therapies (Intra-Cellular) acquisition on April 2, 2025, achieved operational growth of 29.3% as compared to the same period a year ago. Growth of SPRAVATO (esketamine) was driven by continued increased physician and patient demand. Growth of INVEGA SUSTENNA / XEPLION / INVEGA TRINZA / TREVICTA was primarily driven by favorable patient mix.",
+        "old": {
+          "response": "The filing does not say what drove the growth of Johnson & Johnson's Neuroscience products in the first quarter of 2026.",
+          "declined": true,
+          "correctness": 0.3333,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's Neuroscience products achieved operational growth of 29.3% in the first quarter of 2026 compared to the same period a year ago. [1] The growth of SPRAVATO (esketamine) in Johnson & Johnson's Neuroscience products in the first quarter of 2026 was driven by continued increased physician and patient demand. [1] The growth of INVEGA SUSTENNA / XEPLION / INVEGA TRINZA / TREVICTA in Johnson & Johnson's Neuroscience products in the first quarter of 2026 was primarily driven by a favorable patient mix. [1] CAPLYTA (lumateperone), acquired on April 2, 2025, was included in Johnson & Johnson's Neuroscience products that achieved operational growth of 29.3% in the first quarter of 2026. [1]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q1-2",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000087",
+        "source_chunk": "jnj_10_q_q12026_page1_chunk168",
+        "question": "What was the operational sales growth for Johnson & Johnson's Vision franchise in Q1 fiscal 2026, and what were the key drivers?",
+        "reference": "Johnson & Johnson's Vision franchise achieved operational sales growth of 3.6% in Q1 fiscal 2026, driven by strong performance in the ACUVUE OASYS 1-Day family, strategic price actions, recent product innovations, robust demand, and strong commercial execution.",
+        "quote": "The Vision franchise achieved operational sales growth of 3.6% as compared to the prior year fiscal first quarter.",
+        "old": {
+          "response": "Johnson & Johnson's Vision franchise achieved operational sales growth of 3.6% in the fiscal first quarter of 2026. [1] The growth was driven by strong performance in the ACUVUE OASYS 1-Day family of products and strategic price actions, partially offset by inventory dynamics outside the United States. [1]",
+          "declined": false,
+          "correctness": 0.6,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's Vision franchise operational sales growth was 3.6% in the fiscal first quarter of 2026. [1] The filing does not say the key drivers for the Vision franchise operational sales growth.",
+          "declined": false,
+          "correctness": 0.4444,
+          "judged": [
+            "partly",
+            "partly"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q1-3",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000087",
+        "source_chunk": "jnj_10_q_q12026_page1_chunk144",
+        "question": "What were the key developments in the antitrust lawsuit related to STELARA for Johnson & Johnson in the first quarter of fiscal 2026?",
+        "reference": "In January 2026, the court granted summary judgment for Janssen on the plaintiffs' claim regarding patents obtained through the acquisition of Momenta Pharmaceuticals, Inc. in 2020.",
+        "quote": "In January 2026, the court granted summary judgment for Janssen on plaintiffs' claim regarding patents obtained through the acquisition of Momenta Pharmaceuticals, Inc. in 2020.",
+        "old": {
+          "response": "In January 2026, the court granted summary judgment for Janssen on the plaintiffs' antitrust claim concerning patents obtained through the acquisition of Momenta Pharmaceuticals. [1]",
+          "declined": false,
+          "correctness": 0.8889,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "In December 2023, a putative class action lawsuit alleging antitrust violations related to STELARA was filed against Johnson & Johnson and Janssen Biotech Inc. [1] In August 2024, the court granted in part and denied in part Janssen's motion to dismiss the plaintiffs' amended complaint. [1] In December 2025, the court granted the plaintiffs' motion for class certification in the STELARA antitrust lawsuit. [1] In January 2026, the court granted summary judgment for Janssen on the plaintiffs' claim regarding patents obtained through the acquisition of Momenta Pharmaceuticals, Inc. [1]",
+          "declined": false,
+          "correctness": 0.2857,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q1-4",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000087",
+        "source_chunk": "jnj_10_q_q12026_page1_chunk24",
+        "question": "What was Johnson & Johnson's gross profit for the first quarter of fiscal 2026?",
+        "reference": "Johnson & Johnson's gross profit for Q1 2026 was $15,956 million, representing a gross margin of 66.3% of sales.",
+        "quote": "Gross profit | 15,956 | 66.3",
+        "old": {
+          "response": "Johnson & Johnson's gross profit for the fiscal first quarter ended March 29, 2026 was $15,956 million. [1, 21]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's gross profit for the first quarter of fiscal 2026 was $15,956 million. [1, 2]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q2-1",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000153",
+        "source_chunk": "jnj_10_q_q22026_page1_chunk32",
+        "question": "What was Johnson & Johnson's net earnings for the fiscal second quarter ended June 29, 2025?",
+        "reference": "Johnson & Johnson's net earnings for the second quarter of fiscal 2025 were $5.537 billion.",
+        "quote": "Net earnings | 5,537 | 5,537 | — | — | —",
+        "old": {
+          "response": "Johnson & Johnson's net earnings were $5,537 million in the fiscal second quarter ended June 29, 2025. [8, 21]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's net earnings were $5,537 million for the fiscal second quarter ended June 29, 2025. [2, 4]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q2-2",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000153",
+        "source_chunk": "jnj_10_q_q22026_page1_chunk102",
+        "question": "What were Johnson & Johnson's worldwide Vision sales for the second quarter of fiscal 2026?",
+        "reference": "Johnson & Johnson's worldwide Vision sales for the second quarter of fiscal 2026 were $565 million, representing a 1.4% increase compared to the same period last year.",
+        "quote": "Vision\nU.S. | 565 | 557 | 1.4 | 1,144 | 1,123 | 1.9",
+        "old": {
+          "response": "Johnson & Johnson's worldwide Vision sales were $1,451 million in the fiscal second quarter of 2026. [24]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's worldwide Vision sales were $1,451 million in the fiscal second quarter of 2026. [1]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q2-3",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000153",
+        "source_chunk": "jnj_10_q_q22026_page1_chunk153",
+        "question": "What was the outcome of the May 2026 patent infringement trial between Maquet and Johnson & Johnson's Abiomed subsidiary?",
+        "reference": "For the quarter ending June 2026, the jury returned a verdict in Abiomed's favor regarding the infringement of U.S. Patent No. 10,238,783, and post-trial briefing is ongoing.",
+        "quote": "The jury returned a verdict in Abiomed's favor. Post-trial briefing is ongoing.",
+        "old": {
+          "response": "The jury returned a verdict in Abiomed's favor in the May 2026 patent infringement trial between Maquet and Johnson & Johnson's Abiomed subsidiary. [1, 3]",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "The jury returned a verdict in Abiomed's favor in the May 2026 patent infringement trial between Maquet and Abiomed. [1, 4]",
+          "declined": false,
+          "correctness": 0.5714,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q2-4",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000153",
+        "source_chunk": "jnj_10_q_q22026_page1_chunk176",
+        "question": "What was the sales growth in Europe for Johnson & Johnson for the first six months of fiscal 2026, and what drove it?",
+        "reference": "For the fiscal six months of 2026, Johnson & Johnson's sales in Europe grew 10.3%, driven by a 3.0% operational increase and a 7.3% positive currency impact.",
+        "quote": "In the fiscal six months of 2026, sales by companies in Europe achieved growth of 10.3%, which included an operational increase of 3.0% and a positive currency impact of 7.3%.",
+        "old": {
+          "response": "Johnson & Johnson's sales in Europe grew 10.3% in the first six months of fiscal 2026. [1, 21] The growth was driven by an operational increase of 3.0% and a positive currency impact of 7.3%. [1]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's sales in Europe grew 10.3% in the first six months of fiscal 2026. [1] The growth was driven by an operational increase of 3.0% and a positive currency impact of 7.3% in Europe for the first six months of fiscal 2026. [1]",
+          "declined": false,
+          "correctness": 0.75,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q3-1",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000197",
+        "source_chunk": "jnj_10_q_q32026_page1_chunk233",
+        "question": "What was Johnson & Johnson's pre-tax restructuring expense for its Surgery franchise in the fiscal third quarter of 2026, and how was it allocated?",
+        "reference": "In the fiscal third quarter of 2026, Johnson & Johnson recorded a pre-tax restructuring expense of $80 million, with $44 million in Restructuring, $6 million in Cost of products sold, and $30 million in Other income and expense, primarily related to product exits.",
+        "quote": "The pre-tax restructuring expense was $80 million in the fiscal third quarter of 2026, of which $44 million was recorded in Restructuring, $6 million in Cost of products sold and $30 million in Other income and expense on the Consolidated Statement of Earnings primarily related to product exits.",
+        "old": {
+          "response": "Johnson & Johnson's pre-tax restructuring expense for its Surgery franchise in the fiscal third quarter of 2026 was $80 million. [1, 2] Of that $80 million, $44 million was recorded in Restructuring. [1, 22] Of that $80 million, $6 million was recorded in Cost of products sold. [1, 24] Of that $80 million, $30 million was recorded in Other income and expense. [1, 21]",
+          "declined": false,
+          "correctness": 0.8889,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's pre-tax restructuring expense for its MedTech Segment Surgery franchise in the fiscal third quarter of 2026 was $80 million. [1, 6] Of the $80 million pre-tax restructuring expense, $44 million was allocated to Restructuring. [1, 4] Of the $80 million pre-tax restructuring expense, $6 million was allocated to Cost of products sold. [1, 5] Of the $80 million pre-tax restructuring expense, $30 million was allocated to Other income and expense. [1, 3]",
+          "declined": false,
+          "correctness": 0.8889,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q3-2",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000197",
+        "source_chunk": "jnj_10_q_q32026_page1_chunk216",
+        "question": "What was Johnson & Johnson's net interest expense for the fiscal third quarter of 2026, and how did it compare to the prior year?",
+        "reference": "For the fiscal third quarter of 2026, Johnson & Johnson's net interest expense was $31 million, which was relatively flat compared to a net expense of $18 million in the same quarter of 2025.",
+        "quote": "Interest (income) expense in the fiscal third quarter of 2026 was net expense of $31 million and was relatively flat as compared to net expense of $18 million in the fiscal third quarter of 2025.",
+        "old": {
+          "response": "Johnson & Johnson's net interest expense for the fiscal third quarter ended September 27, 2026 was $217 million. [6, 21] Johnson & Johnson's net interest expense for the fiscal third quarter ended September 28, 2025 was $245 million. [6, 23] The net interest expense in fiscal Q3 2026 was $28 million lower than in fiscal Q3 2025. [6, 21, 23] This represents an 11.4% decrease from the prior year. [6, 21, 23]",
+          "declined": false,
+          "correctness": 0.7273,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's net interest expense for the fiscal third quarter ended September 27, 2026 was $217 million. [2, 3] Johnson & Johnson's net interest expense for the fiscal third quarter ended September 28, 2025 was $245 million. [2, 4] The net interest expense in fiscal Q3 2026 was $28 million lower than in fiscal Q3 2025. [2, 3, 4] The net interest expense in fiscal Q3 2026 was 11.4% lower than in fiscal Q3 2025. [2, 3, 4]",
+          "declined": false,
+          "correctness": 0.7273,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q3-3",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000197",
+        "source_chunk": "jnj_10_q_q32026_page1_chunk34",
+        "question": "What was Johnson & Johnson's net earnings for the nine months ended September 28, 2025?",
+        "reference": "Johnson & Johnson's net earnings for the nine months ended September 28, 2025 were $21,688 million.",
+        "quote": "Net earnings | 21,688 | 21,688 | — | — | —",
+        "old": {
+          "response": "Johnson & Johnson's net earnings for the nine months ended September 28, 2025 were $21,688 million. [7, 21]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's net earnings for the nine months ended September 28, 2025 were $21,688 million. [2, 3, 4, 7, 8, 19, 24]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jnj-2026-q3-4",
+        "ticker": "JNJ",
+        "accession": "0000200406-26-000197",
+        "source_chunk": "jnj_10_q_q32026_page1_chunk62",
+        "question": "What was the carrying value of Johnson & Johnson's equity investments with readily determinable fair value as of September 27, 2026, and what drove the change from December 28, 2025?",
+        "reference": "As of September 27, 2026, the carrying value of J&J's equity investments with readily determinable fair value was $824 million, up from $665 million at the end of 2025, driven by $211 million in fair value gains recorded in net income, partially offset by $52 million in net sales or other outflows.",
+        "quote": "Equity Investments with readily determinable value | $665 | 211 | (52) | 824 | 824",
+        "old": {
+          "response": "Johnson & Johnson's equity investments with readily determinable fair value had a carrying value of $824 million as of September 27, 2026. [1, 21] The carrying value increased from $665 million on December 28, 2025 to $824 million on September 27, 2026, a rise of $159 million. [1] The filing does not say what drove the change from December 28, 2025 to September 27, 2026.",
+          "declined": false,
+          "correctness": 0.6,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Johnson & Johnson's equity investments with readily determinable fair value had a carrying value of $824 million as of September 27, 2026. [2] The increase from $665 million on December 28, 2025 to $824 million on September 27, 2026 was driven by a $211 million increase in fair value reflected in net income and a $52 million decrease from sales/purchases/other. [1]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q1-1",
+        "ticker": "JPM",
+        "accession": "0001628280-26-029344",
+        "source_chunk": "jpm_10_q_q12026_page1_chunk564",
+        "question": "What was JPMorgan's total securities loaned and other amount for the first quarter of 2026?",
+        "reference": "For the first quarter of 2026, JPMorgan's total securities loaned and other was $78,233 million.",
+        "quote": "Total securities loaned and other | 78,233",
+        "old": {
+          "response": "JPMorgan's total securities loaned and other amount for the first quarter of 2026 was $90,719 million [4, 21]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan's total securities loaned and other amount for the first quarter of 2026 was $90,719 million. [2, 23]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q1-2",
+        "ticker": "JPM",
+        "accession": "0001628280-26-029344",
+        "source_chunk": "jpm_10_q_q12026_page1_chunk62",
+        "question": "What were the main sources of cash from financing activities for JPMorgan Chase in the first quarter of 2026?",
+        "reference": "In the first quarter of 2026, JPMorgan Chase's cash from financing activities was driven by higher securities loaned or sold under repurchase agreements, higher deposits, and net proceeds from long- and short-term borrowings.",
+        "quote": "In 2026, cash provided reflected higher securities loaned or sold under repurchase agreements, higher deposits, and net proceeds from long- and short-term borrowings.",
+        "old": {
+          "response": "Deposits provided $120,390 million in financing activities in the first quarter of 2026. [3] Federal funds purchased and securities loaned or sold under repurchase agreements provided $274,236 million in financing activities in the first quarter of 2026. [3] Proceeds from long-term borrowings provided $49,898 million in financing activities in the first quarter of 2026. [3] Short-term borrowings provided $3,438 million in financing activities in the first quarter of 2026. [3] All other financing activities, net, used $1,326 million in financing activities in the first quarter of 2026. [3] Net cash provided by financing activities was $400,677 million in the first quarter of 2026. [21]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "In the first quarter of 2026, JPMorgan Chase received $120,390 million from deposits in financing activities. [1] In the first quarter of 2026, JPMorgan Chase received $274,236 million from federal funds purchased and securities loaned or sold under repurchase agreements in financing activities. [1] In the first quarter of 2026, JPMorgan Chase received $3,438 million from short-term borrowings in financing activities. [1] In the first quarter of 2026, JPMorgan Chase received $49,898 million from proceeds from long-term borrowings in financing activities. [1]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q1-3",
+        "ticker": "JPM",
+        "accession": "0001628280-26-029344",
+        "source_chunk": "jpm_10_q_q12026_page1_chunk332",
+        "question": "What was JPMorgan's sensitivity to a 1 basis point increase in funding spreads for its fair value option elected liabilities in the first quarter of 2026?",
+        "reference": "For the first quarter of 2026, a 1 basis point parallel increase in spread would have increased the fair value of those liabilities by $62 million, with the impact recognized through other comprehensive income (OCI).",
+        "quote": "1 basis point parallel increase in spread | 62",
+        "old": {
+          "response": "JPMorgan's fair value option elected liabilities would change by $62 million for a 1 basis point parallel increase in funding spreads in the three months ended March 31, 2026. [1, 3]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan's fair value option elected liabilities were impacted by $62 million for a 1 basis point parallel increase in funding spreads in the first quarter of 2026. [1]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q1-4",
+        "ticker": "JPM",
+        "accession": "0001628280-26-029344",
+        "source_chunk": "jpm_10_q_q12026_page1_chunk672",
+        "question": "For the three months ended March 31, 2026, what was JPMorgan's amortization loss recognized on tax-oriented investments accounted for under the proportional amortization method?",
+        "reference": "For the first quarter of 2026, JPMorgan recognized an amortization loss of $1,102 million on these investments, which was recorded as a component of income tax expense.",
+        "quote": "Amortization losses recognized as a component of income tax expense | (1,102) | (983)",
+        "old": {
+          "response": "JPMorgan's amortization loss recognized on tax-oriented investments accounted for under the proportional amortization method was $1,102 million for the three months ended March 31, 2026. [1, 22]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan's amortization loss recognized on tax-oriented investments accounted for under the proportional amortization method was $1,102 million for the three months ended March 31, 2026. [1, 2]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q2-1",
+        "ticker": "JPM",
+        "accession": "0001628280-26-054343",
+        "source_chunk": "jpm_10_q_q22026_page1_chunk241",
+        "question": "What was JPMorgan Chase & Co.'s Liquidity Coverage Ratio (LCR) for the second quarter of 2026?",
+        "reference": "JPMorgan Chase & Co.'s LCR for the three months ended June 30, 2026, was 110%.",
+        "quote": "LCR | 110 | %",
+        "old": {
+          "response": "JPMorgan Chase & Co.'s Liquidity Coverage Ratio (average) was 110% for the three months ended June 30, 2026. [9]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan Chase & Co.'s Liquidity Coverage Ratio (LCR) was 110% for the second quarter of 2026. [2]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q2-2",
+        "ticker": "JPM",
+        "accession": "0001628280-26-054343",
+        "source_chunk": "jpm_10_q_q22026_page1_chunk515",
+        "question": "What was JPMorgan's long-term debt as of June 30, 2026?",
+        "reference": "JPMorgan's long-term debt was $41.664 billion as of June 30, 2026.",
+        "quote": "41,664",
+        "old": {
+          "response": "JPMorgan's long-term debt was $74,343 million as of June 30, 2026. [16]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan's long-term debt and capital lease obligations including current maturities were $460,523 million as of June 30, 2026. [1] The filing does not say JPMorgan's long-term debt alone as of June 30, 2026.",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q2-3",
+        "ticker": "JPM",
+        "accession": "0001628280-26-054343",
+        "source_chunk": "jpm_10_q_q22026_page1_chunk594",
+        "question": "For JPMorgan's second quarter of fiscal 2026, how were gains and losses from fair value hedges of physical commodities inventories recorded?",
+        "reference": "For the second quarter, gains and losses from these hedges were recorded in principal transactions revenue.",
+        "quote": "Gains and losses were recorded in principal transactions revenue.",
+        "old": {
+          "response": "In JPMorgan's second quarter of fiscal 2026, gains and losses from fair value hedges of physical commodities inventories were recorded in principal transactions revenue. [1, 5]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "In the second quarter of fiscal 2026, gains and losses from fair value hedges of physical commodities inventories were recorded in principal transactions revenue. [1, 13]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q2-4",
+        "ticker": "JPM",
+        "accession": "0001628280-26-054343",
+        "source_chunk": "jpm_10_q_q22026_page1_chunk648",
+        "question": "What were JPMorgan Chase's investment securities losses for the second quarter of 2026?",
+        "reference": "For the three months ended June 30, 2026, JPMorgan Chase reported investment securities losses of $395 million.",
+        "quote": "Investment securities losses | $ | (395)",
+        "old": {
+          "response": "JPMorgan Chase's investment securities losses were $395 million in the second quarter of 2026. [3, 10, 21]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan Chase's investment securities losses were $395 million for the three months ended June 30, 2026 (second quarter of 2026). [1, 2, 3, 9]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q3-1",
+        "ticker": "JPM",
+        "accession": "0001628280-26-069523",
+        "source_chunk": "jpm_10_q_q32026_page1_chunk478",
+        "question": "What were the key valuation inputs and ranges for JPMorgan's net credit derivatives portfolio in Q3 2026?",
+        "reference": "For Q3 2026, JPMorgan valued its net credit derivatives using discounted cash flow models, with credit correlation ranging from 26% to 99% (56% average), credit spreads from 0 bps to 15,545 bps (486 bps average), and recovery rates from 10% to 90% (55% average).",
+        "quote": "Net credit derivatives | (2,157) | Discounted cash flows | Credit correlation | 26% | 99% | 56%\nCredit spread | 0bps | 15,545bps | 486bps\nRecovery rate | 10% | 90% | 55%",
+        "old": {
+          "response": "The net credit derivatives portfolio used credit correlation as a valuation input, with a minimum value of 0.26 (pure) as of September 30, 2026. [21] The net credit derivatives portfolio used credit correlation as a valuation input, with a maximum value of 0.99 (pure) as of September 30, 2026. [22] The net credit derivatives portfolio used credit correlation as a valuation input, with a weighted‑average value of 0.56 (pure) as of September 30, 2026. [23] The valuation technique applied to the net credit derivatives portfolio was discounted cash flow. [21]",
+          "declined": false,
+          "correctness": 0.7143,
+          "judged": [
+            "partly",
+            "partly"
+          ]
+        },
+        "new": {
+          "response": "The net credit derivatives portfolio used a credit correlation measurement input with a minimum value of 0.26 (pure) as of September 30, 2026. [1] The net credit derivatives portfolio used a credit correlation measurement input with a maximum value of 0.99 (pure) as of September 30, 2026. [2] The net credit derivatives portfolio used a credit correlation measurement input with a weighted‑average value of 0.56 (pure) as of September 30, 2026. [3]",
+          "declined": false,
+          "correctness": 0.5455,
+          "judged": [
+            "partly",
+            "partly"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q3-2",
+        "ticker": "JPM",
+        "accession": "0001628280-26-069523",
+        "source_chunk": "jpm_10_q_q32026_page1_chunk269",
+        "question": "What drove the increase in JPMorgan's structured notes for the three and nine months ended September 30, 2026?",
+        "reference": "For the three and nine months ended September 30, 2026, the increases in structured notes were primarily driven by net issuances in Markets due to client demand and an increase in the fair value of those instruments.",
+        "quote": "The increases in structured notes at September 30, 2026 from December 31, 2025 and for the average three and nine months ended September 30, 2026, compared to the prior year, were primarily driven by net issuances in Markets due to client demand and an increase in the fair value of such instruments.",
+        "old": {
+          "response": "The increase in structured notes for the three and nine months ended September 30, 2026 was primarily driven by net issuances in Markets due to client demand and by an increase in the fair value of the instruments. [1, 3]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "The increase in structured notes for the three and nine months ended September 30, 2026 was primarily driven by net issuances in Markets due to client demand and by an increase in the fair value of the instruments. [1, 2]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q3-3",
+        "ticker": "JPM",
+        "accession": "0001628280-26-069523",
+        "source_chunk": "jpm_10_q_q32026_page1_chunk172",
+        "question": "What was JPMorgan's average total assets for the third quarter of fiscal 2026?",
+        "reference": "JPMorgan's average total assets for Q3 2026 were $326,983 million, which represents a 20% increase from the same quarter the prior year.",
+        "quote": "Total assets | $ | 326,983 | $ | 272,954 | 20",
+        "old": {
+          "response": "JPMorgan's total average assets for the third quarter of fiscal 2026 were $5,021,373 million. [8]",
+          "declined": false,
+          "correctness": 0.4,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "JPMorgan's average total assets for the third quarter of fiscal 2026 were $5,021,373 million. [1]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "jpm-2026-q3-4",
+        "ticker": "JPM",
+        "accession": "0001628280-26-069523",
+        "source_chunk": "jpm_10_q_q32026_page1_chunk80",
+        "question": "What were the main sources and uses of cash from financing activities for JPMorgan Chase in the third quarter of 2026 and the third quarter of 2025?",
+        "reference": "For the third quarter of 2026, cash was provided primarily from higher securities loaned or sold under repurchase agreements, higher deposits, and net proceeds from borrowings, and was used for share repurchases and dividends. For the same period in 2025, cash was also provided from higher securities loaned or sold under repurchase agreements, higher deposits, and net proceeds from borrowings, and was similarly used for repurchases and dividends.",
+        "quote": "•In 2026, cash provided reflected higher securities loaned or sold under repurchase agreements, higher deposits, and net proceeds from long- and short-term borrowings. •In 2025, cash provided reflected higher securities loaned or sold under repurchase agreements, higher deposits, and net proceeds from long- and short-term borrowings. •For both periods, cash was used for repurchases of common stock and cash dividends on common and preferred stock.",
+        "old": {
+          "response": "JPMorgan Chase's financing cash inflows in 2026 were driven by higher securities loaned or sold under repurchase agreements, higher deposits, and net proceeds from long‑ and short‑term borrowings. [1] JPMorgan Chase's financing cash inflows in 2025 were driven by higher securities loaned or sold under repurchase agreements, higher deposits, and net proceeds from long‑ and short‑term borrowings. [1] In both 2026 and 2025, financing cash outflows were used for repurchases of common stock and cash dividends on common and preferred stock. [1] Net cash provided by financing activities for the nine months ended September 30, 2026 was $491,945 million. [21] Net cash provided by financing activities for the nine months ended September 30, 2025 was $393,090 million. [22] The filing does not say the specific sources and uses of cash from financing activities for the third quarter alone.",
+          "declined": false,
+          "correctness": 0.8421,
+          "judged": [
+            "wrong",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "In the third quarter of 2026, JPMorgan Chase’s financing activities provided cash primarily from higher securities loaned or sold under repurchase agreements, higher deposits, and net proceeds from long- and short-term borrowings. [1] In the third quarter of 2026, JPMorgan Chase used cash from financing activities mainly for repurchases of common stock and cash dividends on common and preferred stock. [1] In the third quarter of 2025, JPMorgan Chase’s financing activities provided cash primarily from higher securities loaned or sold under repurchase agreements, higher deposits, and net proceeds from long- and short-term borrowings. [1] In the third quarter of 2025, JPMorgan Chase used cash from financing activities mainly for repurchases of common stock and cash dividends on common and preferred stock. [1]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "msft-2027-q1-1",
+        "ticker": "MSFT",
+        "accession": "0001193125-26-436133",
+        "source_chunk": "msft_10_q_q12027_page1_chunk72",
+        "question": "What is Microsoft's unrecognized tax benefit liability as of September 30, 2026, and what is the status of their major IRS audit?",
+        "reference": "As of September 30, 2026, Microsoft's unrecognized tax benefits and other income tax liabilities were $30.6 billion. The company is currently under audit by the IRS for tax years 2014-2017 and is contesting proposed adjustments of $28.9 billion plus penalties and interest for tax years 2004-2013.",
+        "quote": "As of September 30, 2026 and June 30, 2026, unrecognized tax benefits and other income tax liabilities were $30.6 billion and $30.1 billion, respectively",
+        "old": {
+          "response": "Microsoft's unrecognized tax benefit liability was $30.6 billion as of September 30 2026. [1] Microsoft remains under IRS audit for tax years 2014‑2017 and has received Notices of Proposed Adjustment for tax years 2004‑2013, with the IRS seeking an additional $28.9 billion plus penalties and interest; the company believes its tax contingency allowances are adequate and will contest the adjustments. [1, 13]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Microsoft's unrecognized tax benefit liability was $30.6 billion as of September 30, 2026. [1, 2] Microsoft is under IRS audit for tax years 2014‑2017. [2, 4] The IRS has issued Notices of Proposed Adjustment for tax years 2004‑2013, seeking an additional tax payment of $28.9 billion plus penalties and interest. [2, 4] Microsoft believes its allowances for income tax contingencies are adequate and will vigorously contest the proposed adjustments. [2, 4]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "msft-2027-q1-2",
+        "ticker": "MSFT",
+        "accession": "0001193125-26-436133",
+        "source_chunk": "msft_10_q_q12027_page1_chunk66",
+        "question": "What was Microsoft's long-term debt balance for the 2009 issuance as of September 30, 2026?",
+        "reference": "Microsoft's long-term debt for the 2009 issuance was $520 million as of September 30, 2026, unchanged from June 30, 2026.",
+        "quote": "2009 issuance of $3.8 billion | 2039 | 5.20% | 5.24% | $ | 520 | $ | 520",
+        "old": {
+          "response": "Microsoft's long-term debt balance for the 2009 issuance was $520 million as of March 31, 2026. [1] The filing does not say the balance as of September 30, 2026.",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Microsoft's long-term debt balance for the 2009 issuance was $520 million as of September 30, 2026. [1, 2]",
+          "declined": false,
+          "correctness": 0.6667,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "msft-2027-q1-3",
+        "ticker": "MSFT",
+        "accession": "0001193125-26-436133",
+        "source_chunk": "msft_10_q_q12027_page1_chunk26",
+        "question": "What was Microsoft's total funding commitment and funded amount for its investment as of September 30, 2026?",
+        "reference": "As of September 30, 2026, Microsoft had made total funding commitments of $13.0 billion related to its investment, with $12.0 billion of that amount already funded.",
+        "quote": "We have made total funding commitments of $13.0 billion related to our investment, of which $12.0 billion has been funded as of September 30, 2026.",
+        "old": {
+          "response": "Microsoft’s total funding commitment for its investment was $13.0 billion as of September 30 2026. [1, 2] Microsoft’s funded amount for its investment was $12.0 billion as of September 30 2026. [1, 2]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Microsoft's total funding commitments for its investment were $13.0 billion as of September 30, 2026. [1, 3] Microsoft's funded amount for its investment was $12.0 billion as of September 30, 2026. [1, 4]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "msft-2027-q1-4",
+        "ticker": "MSFT",
+        "accession": "0001193125-26-436133",
+        "source_chunk": "msft_10_q_q12027_page1_chunk129",
+        "question": "What were Microsoft's general and administrative expenses for the three months ended September 30, 2026, and how did they change year-over-year?",
+        "reference": "For the three months ended September 30, 2026, Microsoft's general and administrative expenses were $1,881 million, an increase of $75 million or 4% compared to the same period in 2025.",
+        "quote": "General and administrative expenses increased $75 million or 4%.",
+        "old": {
+          "response": "Microsoft's general and administrative expenses were $1,931 million for the three months ended March 31, 2026. [21] The expenses increased $194 million year-over-year, an 11% increase compared with the same period in 2025. [1] The filing does not say three months ended September 30, 2026.",
+          "declined": false,
+          "correctness": 0.4615,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Microsoft's general and administrative expenses were $1,881 million for the three months ended September 30, 2026. [1] Microsoft's general and administrative expenses were $1,806 million for the three months ended September 30, 2025. [2] The year-over-year increase in general and administrative expenses was $75 million. [1, 2] The year-over-year increase represented a 4.2% rise. [1, 2]",
+          "declined": false,
+          "correctness": 0.5714,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q1-1",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000102",
+        "source_chunk": "wmt_10_q_q12027_page1_chunk47",
+        "question": "What was the financial impact of the Spark Driver platform settlement for Walmart in the quarter ended January 31, 2026?",
+        "reference": "Walmart accrued approximately $37 million in the quarter ended January 31, 2026, as part of a $100 million settlement judgment with the FTC and certain states regarding its Spark Driver platform.",
+        "quote": "the Company accrued the remainder of approximately $37 million as of January 31, 2026.",
+        "old": {
+          "response": "Walmart accrued $37 million related to the Spark Driver platform settlement as of January 31, 2026. [1, 21] The Spark Driver platform settlement involved a $100 million judgment, with $63 million suspended and $37 million accrued. [1]",
+          "declined": false,
+          "correctness": 0.4444,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Walmart accrued a loss contingency of $37 million related to the Spark Driver platform settlement as of January 31, 2026. [1, 2]",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q1-2",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000102",
+        "source_chunk": "wmt_10_q_q12027_page1_chunk13",
+        "question": "What was Walmart's total shareholders' equity as of April 30, 2026?",
+        "reference": "Walmart's total shareholders' equity as of April 30, 2026 was $94,330 million.",
+        "quote": "Balances as of April 30, 2026 | 7,962 | $ | 796 | $ | 6,898 | $ | 100,241 | $ | (13,605) | $ | 94,330 | $ | 6,352 | $ | 100,682",
+        "old": {
+          "response": "Walmart's total shareholders' equity was $100,682 million as of April 30, 2026. [5, 16]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Walmart's total shareholders' equity was $100,682 million as of April 30, 2026. [2, 4]",
+          "declined": false,
+          "correctness": 0.0,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q1-3",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000102",
+        "source_chunk": "wmt_10_q_q12027_page1_chunk109",
+        "question": "What were the key drivers of Walmart's Sam's Club comparable sales growth for the three months ended April 30, 2026?",
+        "reference": "For the three months ended April 30, 2026, Sam's Club's comparable sales were positively impacted by higher fuel sales, which contributed 2.1%, and by eCommerce net sales, which contributed approximately 3.1%.",
+        "quote": "higher fuel sales, driven by higher fuel prices and volumes, positively impacted comparable sales by 2.1% for three months ended April 30, 2026. Sam's Club U.S. eCommerce net sales positively contributed approximately 3.1% to comparable sales for the three months ended April 30, 2026",
+        "old": {
+          "response": "For the three months ended April 30, 2025, Sam's Club comparable sales growth was driven by growth in club and digital transactions, higher unit volumes, and strong sales in grocery and health and wellness. [2, 3] The filing does not say fiscal 2026 comparable sales drivers.",
+          "declined": false,
+          "correctness": 0.2,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Sam's Club U.S. comparable sales increased 5.9% for the three months ended April 30, 2026, driven by growth in transactions and unit volumes, reflecting strength in grocery and general merchandise. [2] Higher fuel sales, driven by higher fuel prices and volumes, positively impacted Sam's Club U.S. comparable sales by 2.1% for the three months ended April 30, 2026. [2] Sam's Club U.S. eCommerce sales positively contributed approximately 3.1% to comparable sales for the three months ended April 30, 2026. [2]",
+          "declined": false,
+          "correctness": 0.4444,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q1-4",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000102",
+        "source_chunk": "wmt_10_q_q12027_page1_chunk96",
+        "question": "What drove the increase in Walmart's gross profit rate for the three months ended April 30, 2026?",
+        "reference": "Walmart's gross profit rate for the quarter increased by 6 basis points, primarily due to merchandise mix shifts and growth in higher margin businesses like advertising in the U.S. segment, partially offset by higher fuel and eCommerce fulfillment costs.",
+        "quote": "Gross profit rate increased 6 basis points for the three months ended April 30, 2026, when compared to the same period in the previous fiscal year, primarily due to the Walmart U.S. segment, driven by merchandise mix shifts and growth in higher margin businesses, including advertising, partially offset by higher fuel costs within our supply chain and increased eCommerce fulfillment costs in the Sam's Club U.S. segment.",
+        "old": {
+          "response": "The increase in Walmart's gross profit rate for the three months ended April 30, 2025 was primarily due to disciplined inventory management, lower markdowns, and growth in higher‑margin businesses in the Walmart U.S. segment, partially offset by mix shifts into lower‑margin merchandise categories and channel/format mix shifts in Walmart International. [1] The filing does not say fiscal 2026 gross profit rate.",
+          "declined": false,
+          "correctness": 0.1667,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "The increase in Walmart's gross profit rate for the three months ended April 30, 2026 was primarily driven by merchandise‑mix shifts and growth in higher‑margin businesses, including advertising, partially offset by higher fuel costs and increased eCommerce fulfillment costs in Sam’s Club. [1, 3]",
+          "declined": false,
+          "correctness": 0.9091,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q2-1",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000154",
+        "source_chunk": "wmt_10_q_q22027_page1_chunk104",
+        "question": "What was Walmart's consolidated net income for the second quarter of fiscal 2027?",
+        "reference": "Walmart's consolidated net income for the second quarter of fiscal 2027 was $6,529 million.",
+        "quote": "Consolidated net income | $ | 6,529",
+        "old": {
+          "response": "Walmart's consolidated net income for the three months ended July 31, 2026 (the second quarter of fiscal 2027) was $6,529 million. [1, 21]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Walmart's consolidated net income for the three months ended July 31, 2026 (the second quarter of fiscal 2027) was $6,529 million. [1, 5]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q2-2",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000154",
+        "source_chunk": "wmt_10_q_q22027_page1_chunk71",
+        "question": "What were Walmart's consolidated depreciation and amortization expenses for the six months ended July 31, 2026?",
+        "reference": "Walmart's consolidated depreciation and amortization expense for the six-month period ended July 31, 2026, was $7,746 million.",
+        "quote": "Consolidated\nDepreciation and amortization | $ | 3,925 | $ | 3,487 | $ | 7,746 | $ | 6,856",
+        "old": {
+          "response": "Walmart's consolidated depreciation and amortization expense was $6,856 million for the six months ended July 31, 2025. [3, 6] The filing does not say the six months ended July 31, 2026 depreciation and amortization expense.",
+          "declined": false,
+          "correctness": 0.5,
+          "judged": [
+            "wrong",
+            "wrong"
+          ]
+        },
+        "new": {
+          "response": "Walmart's consolidated depreciation and amortization expense for the six months ended July 31, 2026 was $7,746 million. [1, 12, 18]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q2-3",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000154",
+        "source_chunk": "wmt_10_q_q22027_page1_chunk126",
+        "question": "What were the drivers of Walmart's gross profit rate increase for the three and six months ended July 31, 2026?",
+        "reference": "For both periods, the increase was primarily due to tariff refunds, partially offset by price investments and increased eCommerce shipping and fulfillment costs driven by club-fulfilled delivery.",
+        "quote": "The increases were primarily due to tariff refunds, partially offset by price investments and increased eCommerce shipping and fulfillment costs, driven by club-fulfilled delivery.",
+        "old": {
+          "response": "Walmart's gross profit rate increase for the three and six months ended July 31, 2026 was primarily driven by tariff refunds. [1, 2, 3] The increase was also supported by continued growth in higher‑margin businesses, including advertising. [1, 2] The increase was partially offset by price investments and higher fuel costs (and increased eCommerce shipping and fulfillment costs driven by club‑fulfilled delivery). [1, 3]",
+          "declined": false,
+          "correctness": 0.8,
+          "judged": [
+            "partly",
+            "partly"
+          ]
+        },
+        "new": {
+          "response": "Walmart's gross profit rate increase for the three- and six-month periods ended July 31, 2026 was primarily driven by tariff refunds, partially offset by price investments and higher fuel costs, and also helped by continued growth in higher‑margin businesses such as advertising. [1, 2]",
+          "declined": false,
+          "correctness": 0.5714,
+          "judged": [
+            "wrong",
+            "partly"
+          ]
+        }
+      },
+      {
+        "id": "wmt-2027-q2-4",
+        "ticker": "WMT",
+        "accession": "0000104169-26-000154",
+        "source_chunk": "wmt_10_q_q22027_page1_chunk98",
+        "question": "What were Walmart's total capital expenditures for the six months ended July 31, 2026?",
+        "reference": "Walmart's total capital expenditures for the six months ended July 31, 2026 were $14,181 million.",
+        "quote": "Total Capital Expenditures | $ | 14,181 | $ | 11,409",
+        "old": {
+          "response": "Walmart's total capital expenditures for the six months ended July 31, 2026 were $14,181 million. [2, 22]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        },
+        "new": {
+          "response": "Walmart's total capital expenditures were $14,181 million for the six months ended July 31, 2026. [2, 4, 5]",
+          "declined": false,
+          "correctness": 1.0,
+          "judged": [
+            "right",
+            "right"
+          ]
+        }
+      }
+    ]
+  }
+}
