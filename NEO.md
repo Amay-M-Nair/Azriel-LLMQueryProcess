@@ -230,6 +230,102 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 
 ## Decisions within the roadmap
 
+### Before 9.4: nine more companies (2026-12-25, owner: "add these 9 with same number of years as the prev 6. Then do an eval run on the old questions , then a new eval run with new + old questions. Then push it if it doesnt significantly reduce the project metrics")
+- **Status:** loaded, scored and pushed on the owner's terms: no final score drops clearly, and asked side by side the old and the new build do equally well.
+- **Loaded:** 132 filings (108 pinned, 24 filed since): 42,976 passages, 10,906 table chunks, 7,469 tables and 150,893 XBRL facts. The index now holds 216 filings. No company needed a rule of its own.
+- **How:** the project's own readers and `db.ingest`, with the vectors made on this PC's graphics card (about half an hour in all; its processor alone would need about 2.5 hours). They differ from the project's embedder by at most 5e-07.
+- **Fixed on the way:** Boeing's and Coca-Cola's 10-Ks open Item 8 with a page-long index of their notes, which `ingestion/sections.py` took for the table of contents, so their financial statements were labelled "Market Risk". The sections of all 85 filings of the first six companies on this PC are the same before and after.
+
+**The same 101 questions, with six and with fifteen companies in the index**
+
+| | Row 59 (6 companies) | Row 60 (15 companies) | Difference [95%] |
+|---|---|---|---|
+| Correctness | 0.674 | 0.662 | -0.013 [-0.042, +0.016] |
+| Faithfulness | 0.998 | 0.989 | -0.009 [-0.034, +0.004] |
+| Answer relevancy | 0.895 | 0.888 | -0.007 [-0.018, +0.002] |
+| Context precision | 0.739 | 0.746 | +0.007 [-0.036, +0.051] |
+| Context recall | 0.974 | 0.973 | -0.001 [-0.030, +0.023] |
+| Recall@5 | 0.769 | 0.796 | +0.028 [-0.026, +0.088] |
+| Recall@20 | 0.871 | 0.848 | -0.023 [-0.054, -0.000] |
+| MRR | 0.655 | 0.646 | -0.009 [-0.063, +0.045] |
+| Figure recall | 0.707 | 0.670 | -0.037 [-0.083, +0.001] |
+| Multi-step questions with the right main figure | 15 of 15 | 13 of 15 | |
+| Unanswerable declined | 11 of 12 | 12 of 12 | |
+| Answerable wrongly declined | 0 of 89 | 0 of 89 | |
+| Cost a question | $0.0056 | $0.0055 | |
+| Wait, p50 / p95 | 19 s / 38 s | 22 s / 44 s | |
+
+- **No score of the answers drops clearly**, and row 60 clears every floor row 59 set (`thresholds.json` keeps those floors and now names snapshot v2). One measure of the search does, barely: recall@20, -0.023 [-0.0539, -0.0000], on 4 questions down and 1 up. Why is below ("What the bigger index changes"); recall@5 rose.
+- **Read by hand against the references: 2 of 89 wrong (row 59: 0), 1 summary partly wrong.** All three were marked "supported".
+  - `jpm-q4-net-income-fy2025` says $11,658 million (right: $13,025 million). The right fact came first in the list; the figure reader took "net income applicable to common stockholders" (55,681) for the year from the passage in third place.
+  - `jnj-stelara-decline-fy2025` gives U.S. sales as all sales ($2.9 billion for $4,283 million). The sorter returned an empty list. Rows 54 and 57 missed it too.
+  - `cvx-year-summary-fy2025` adds "production increased by 16 percent" without saying it is the U.S. figure (the company's 12% is there as well).
+- **Is it the nine companies? No.** Both builds were asked side by side, on the same hosts at the same time:
+  - The 15 multi-step questions, three times each: **43 of 45 right on the old build (c7261ea, 72 filings), 43 of 45 on the new one.** Both misses on each are STELARA. The typical wait was 30.1 s and 29.5 s.
+  - The JPMorgan question, eight more times each: 7 of 8 on both; each said once that the filing does not give the figure. The wrong figure did not come back.
+  - So row 59's "0 wrong" was partly luck: the same build missed STELARA twice in three tries the next day. The 90 and 16 answers are in `data/fifteen_companies/`.
+- **The wait is the hour's, not the companies':** row 60 took 22 s against 19 s, but side by side the builds take the same time, and inside Neon a search of one annual report takes about 10 ms for the meaning and 10 ms for the keywords, with 6 companies or 15. With no company named, the scan takes 250 ms, not 143.
+
+**The 48 questions on the nine companies**
+
+| | The 101 (row 60) | The 48 new | All 149 (row 61) |
+|---|---|---|---|
+| Correctness | 0.662 | 0.694 | 0.672 |
+| Faithfulness | 0.989 | 0.985 | 0.988 |
+| Context precision | 0.746 | 0.693 | 0.729 |
+| Context recall | 0.973 | 0.912 | 0.953 |
+| Recall@5 | 0.796 | 0.738 | 0.778 |
+| MRR | 0.646 | 0.625 | 0.639 |
+| Figure recall | 0.670 | 0.646 | 0.662 |
+| Multi-step questions with the right main figure | 13 of 15 | 7 of 7 | 20 of 22 |
+| Unanswerable declined | 12 of 12 | 6 of 6 | 18 of 18 |
+| Answerable wrongly declined | 0 of 89 | 1 of 42 | 1 of 131 |
+| Cost a question | $0.0055 | $0.0052 | $0.0054 |
+| Wait, p50 / p95 | 22 s / 44 s | 19 s / 32 s | 21 s / 44 s |
+
+- Row 61 reuses row 60's answers and grades for the 101: nothing changed between the two runs.
+- **Read by hand: 39 of 42 answerable right, 3 missed, no figure made up; all 6 unanswerable declined.** One of the 39, Coca-Cola's summary, credits currency and divestitures with a rise they held back, and the verdict marked it.
+- **The three misses are searches that did not reach the passage:**
+  - `ba-deliveries-fy2025`: the 600 deliveries stand in a table that never says "commercial airplanes".
+  - `meta-capex-outlook-2026`: it asks about 2026, a year the pinned filings do not hold, so nothing narrowed the search to Meta's 2025 10-K.
+  - `meta-daily-people-q3-2025`: "in September 2025" was read as the whole year, so the third quarter's 10-Q was not searched.
+- **Asked of the live index, with this year's 10-Qs:** NVIDIA's and Meta's newest quarters, Boeing's backlog, and AWS against Google Cloud are right; Toyota is declined. Two are wrong (Open, below).
+
+**What the bigger index changes**
+
+A search is filtered to the filings asked about, so the new passages never compete. What moves is the keyword score: BM25 weighs a word by how rare it is in the whole index, and "Walmart" is rarer among 15 companies than among 6, so it outweighs "revenue". Each old question's own search was run again with both sets of statistics, no model called:
+
+| Share of the evidence found | Among the 60 passages | In the first 20 | MRR |
+|---|---|---|---|
+| 6 companies | 0.877 | 0.757 | 0.375 |
+| 15 companies | 0.858 (-0.019 [-0.047, 0.000]) | 0.753 | 0.350 (-0.025 [-0.051, -0.006]) |
+| 6, the company's name left out of the keyword half | 0.902 | 0.779 | 0.396 |
+| **15, the company's name left out** | **0.902 (+0.025 [+0.002, +0.056])** | 0.785 | 0.391 |
+
+- With the name left out, the index can grow without moving this. Four questions gain evidence over row 59 and none loses any. **Proposed, not built:** it changes how passages are found, so it needs the owner's yes and a scored run.
+
+**Free limits, measured or worked out at 50 questions a day**
+
+| Free limit | Use | When it runs out |
+|---|---|---|
+| Neon storage, 1,024 MB (`neon.max_cluster_size`) | 705 MB, 86 MB of it old test tables; about 146 MB more a year | new filings are refused, the site still answers |
+| Neon compute, 100 CU-hours a month | up to 69, if every question wakes the database alone (0.5 CU while busy) | the database stops until the next month |
+| Neon transfer, 5 GB a month | 0.48 GB (0.32 MB a question, counted over 48 questions) | the database stops until the next month |
+| Google Cloud Run, 180,000 vCPU-seconds a month | about 22% | the 90-day trial does not bill |
+| AWS credit | $8.13 a month ($0.0054 a question) | on the Paid plan the card is charged |
+| Groq, GitHub | free plans | Groq refuses and AWS answers instead |
+
+- Not visible from here, for the owner to look up: this month's CU-hours in Neon's console, and the credit left and its expiry in AWS Billing. The saved answers of every run so far cost $6.50 on AWS, plus the judge's 26,617 kept calls (this day's part: $1.65 of answers and 2,250 judge calls, about $5 together by the 1.6 estimate).
+- Fifteen companies need nothing beyond the free plans. Another ordinary company takes 20 to 45 MB; a bank the size of JPMorgan takes about 140 MB.
+
+**Open**
+
+- **The 48 added questions have not been reviewed by a person.** One reference was corrected after its answer was read: Boeing prints two net losses for 2024 ($11,829 million, of which $11,817 million the shareholders'), and it gave only the second.
+- **A question across all the companies gets a wrong answer.** "Which of the companies had the highest revenue in 2025?" names Walmart; Amazon's $716,924 million is higher. A question is split into at most four parts, and nothing says the rest were left out.
+- **"Through the third quarter" was read as the third quarter:** asked live, Tesla's 1.32 million deliveries for nine months of 2026 were given as one quarter's, and marked "supported".
+- **A month named without its quarter** ("in September 2025") is read as the whole year, so only the 10-K is searched.
+- **Two old test tables in Neon** (`eval_kw.snapshot_v1` and `snapshot_v1_text_table`, 86 MB) are read by no code now. The first is rebuilt by any run on the old snapshot. Not dropped: the owner's to decide.
+
 ### Before 9.4: the cleanup (2026-12-24, owner: "check the codebase and delete any redundancy, bloat or something that is increasing the LOC with no purpose, also shorten the comments")
 - **Status:** done. The Python under `server/` went from 28,613 lines to 19,704 (code 19,361 to 13,835, comments and docstrings 3,738 to 1,695).
 - **No answer changes.** 269 saved questions (golden, both new-filing sets, attacks, small talk) were replayed through the old code (074eea2) and the new, with the models' saved replies: all 1,322 requests to a model, every trace and every event sent to the page are the same. So are the 31,381 chunks, 10,718 table chunks and 154,873 facts of the 72 pinned filings, the embedder's vectors, and the schemas sent to the models.
