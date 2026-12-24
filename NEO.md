@@ -211,7 +211,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 ### D15. gpt-oss-120b sorts the passages, not a cross-encoder
 - **Status:** accepted by the owner on 2026-12-24, from the metrics: "yes, commit it, merge into main and push". Details: "A wide pool and a sorter" below.
 - **ROADMAP.md says:** 5.1 is a local cross-encoder reranker, and local models include the reranker.
-- **What changes:** the search returns 60 passages, one low-effort call to gpt-oss-120b sorts them, and mxbai is no longer run or loaded. 5.1's reranker stays in the code and runs when `config.SORT_POOL` is 0.
+- **What changes:** the search returns 60 passages, one low-effort call to gpt-oss-120b sorts them, and mxbai is no longer run or loaded. 5.1's reranker was removed from the code in the cleanup before 9.4.
 - **Why:** a cross-encoder scores one passage at a time, so it cannot tell the passage that prints the figure from those that mention the topic. It was also the slowest stage (13 to 18 s a question on this PC's CPU).
 - **What it costs:** about twice as much per question, since the sorter reads about 18,000 tokens.
 - **For 9.4:** the server no longer needs the reranker's 284 MB, which eases D12's memory budget; the timing of the reranker on Cloud Run is no longer needed.
@@ -219,6 +219,18 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 ---
 
 ## Decisions within the roadmap
+
+### Before 9.4: the cleanup (2026-12-24, owner: "check the codebase and delete any redundancy, bloat or something that is increasing the LOC with no purpose, also shorten the comments")
+- **Status:** done. The Python under `server/` went from 28,613 lines to 19,704 (code 19,361 to 13,835, comments and docstrings 3,738 to 1,695).
+- **No answer changes.** 269 saved questions (golden, both new-filing sets, attacks, small talk) were replayed through the old code (074eea2) and the new, with the models' saved replies: all 1,322 requests to a model, every trace and every event sent to the page are the same. So are the 31,381 chunks, 10,718 table chunks and 154,873 facts of the 72 pinned filings, the embedder's vectors, and the schemas sent to the models.
+- **Removed: options no build uses**
+  - The reranker, multi-query, RRF, the in-memory BM25 engine and its disk cache, the Ollama provider, streaming from Groq (answers are structured since 3.3), MiniLM as a search model, and the switches that turned the facet filters, the date rules and split summaries off.
+  - `db.ingest`'s one-time backfills (`--sections`, `--tables`, `--facts`, `--reembed`): every stored filing has them, and new ones are stored with them. A change of search model would need `--reembed` back (074eea2).
+- **Removed: finished experiments.** The scripts behind 0.7, 2.3, 2.6, 4.4 to 4.6, 5.1 to 5.3, 6.1's search runs and 6.2's options, the two Streamlit pages, and the golden set's drafts (the same 101 cases as `golden.jsonl`). Their results stay in `evaluation/results/`, and ROADMAP.md's table is unchanged.
+- **Removed: tests of the above,** and those that only re-read a finished run's results file. One fake model and one fake store (`tests/fakes.py`) replace a dozen copies.
+- **Kept on purpose:** `schemas.py`'s class docstrings word for word (they are sent to the models), the migrations (a changed one is refused), and every results file.
+- **Commands older notes name that are gone** can be run from commit 074eea2.
+- **Row 59 names this code** without a new run: its answers were carried over, since every request that made them is the same.
 
 ### Before 9.4: a general fix for correctness and context precision (2026-12-24, owner: "scrap this change and start again with what could be the general solution for the correctness and context precision")
 - **Status:** accepted by the owner on 2026-12-24, from the numbers below: "yes, commit it, merge into main and push" (commit 1ba9e5b). The first attempt (branch `general-fix`, row 58) moved nothing clearly and was scrapped by the owner; this one starts again from row 57.

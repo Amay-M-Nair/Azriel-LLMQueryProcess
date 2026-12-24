@@ -1,19 +1,12 @@
-"""Logs must carry the detail and none of the secrets.
-
-Two things must never reach a log file. API keys, because logs get pasted
-into issues and sent to people helping with a problem. And the contents of
-anyone's documents, because a log file is not where someone's private files
-belong - the whole point of this project is that those files stay theirs.
-
-These run the real paths with a planted secret and assert it never appears.
-"""
+"""Logs carry the detail and none of the secrets: no API key, and nothing from anyone's documents or questions."""
 
 import logging
 
 import pytest
 
 from backend import intent_classifier, query_rewriter
-from backend.providers.base import Provider, ProviderError
+from backend.providers.base import ProviderError
+from tests.fakes import FakeProvider
 from utils import logs
 
 KEY = "AQ.super-secret-key-value-9f2b"
@@ -43,24 +36,12 @@ def captured():
         logger.setLevel(previous)
 
 
-class Exploding(Provider):
+def failing(message):
     """Fails with the key in the message, the way a real client would."""
-
-    name = "exploding"
-
-    def __init__(self, message):
-        self.message = message
-
-    def stream(self, system, prompt):
-        raise ProviderError(self.message)
-        yield  # pragma: no cover
-
-    def check_ready(self):
-        return None
+    return FakeProvider(raises=ProviderError(message))
 
 
 def test_ingest_logs_names_not_contents(tmp_path, captured, neon_migrated):
-    """Through the Neon ingest (2.4): the old upload path went with FAISS (NEO, P5)."""
     from db import ingest
     from tests.test_db_ingest import fake_embed, make_source
 
@@ -87,7 +68,7 @@ def test_routing_logs_the_decision_not_the_question(captured):
 def test_a_failed_rewrite_is_logged_without_the_question(captured):
     history = [{"question": "Explain Transformers.", "answer": "They use attention."}]
     result = query_rewriter.rewrite(
-        "what about its " + PRIVATE, history, provider=Exploding("upstream is down")
+        "what about its " + PRIVATE, history, provider=failing("upstream is down")
     )
     written = "\n".join(captured)
     assert not result.changed
@@ -97,7 +78,7 @@ def test_a_failed_rewrite_is_logged_without_the_question(captured):
 
 def test_a_classifier_key_in_an_error_does_not_reach_the_log(captured):
     """Clients put the key in the URL, so it turns up in their exceptions."""
-    provider = Exploding(f"401 from https://api.example.com/v1?key={KEY}")
+    provider = failing(f"401 from https://api.example.com/v1?key={KEY}")
     intent = intent_classifier.classify(
         "what is the refund window?", has_index=True, provider=provider
     )
@@ -107,7 +88,6 @@ def test_a_classifier_key_in_an_error_does_not_reach_the_log(captured):
 
 
 def test_setup_is_idempotent():
-    """Streamlit re-runs the script on every interaction."""
     logs.setup()
     before = len(logging.getLogger("groundedqa").handlers)
     for _ in range(5):
@@ -178,14 +158,12 @@ def test_a_short_env_value_is_not_treated_as_a_key(monkeypatch):
 
 def test_a_groq_key_is_redacted(monkeypatch):
     """The answerer's key, the one most likely to appear in an error."""
-    from utils import logs
     monkeypatch.setenv("GROQ_API_KEY", "gsk_planted-groq-key-0123456789")
     assert "gsk_planted" not in logs.redact("auth failed for gsk_planted-groq-key-0123456789")
 
 
 def test_a_database_password_is_redacted(monkeypatch):
     """Drivers echo the connection string, password included, when they fail."""
-    from utils import logs
     monkeypatch.delenv("DATABASE_URL", raising=False)
     message = "could not connect to postgresql://neondb_owner:s3cret-Pa55@ep-x.neon.tech/neondb"
     cleaned = logs.redact(message)

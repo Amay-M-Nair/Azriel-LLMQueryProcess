@@ -1,9 +1,4 @@
-"""The pinned snapshot (ROADMAP 1.2): how it picks, and that it reproduces.
-
-The first half runs offline against a fictional company (NWND, calendar fiscal
-year) served by `httpx.MockTransport`. The last test checks the real
-evaluation/snapshot.json against the filings cached in data/filings/.
-"""
+"""The pinned snapshot (ROADMAP 1.2): how it picks, on a fictional company, and that the real one reproduces."""
 
 import hashlib
 import json

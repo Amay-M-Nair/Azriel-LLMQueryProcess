@@ -1,10 +1,4 @@
-"""Turn an intent into the path the question takes.
-
-This is deliberately the dullest file in the project. Routing is where a
-system quietly grows a second copy of its business logic - a little retrieval
-here, a little prompt building there - until no single place describes what
-happens to a question. So this decides, and does nothing.
-"""
+"""Turn an intent into the path the question takes. It decides, and does nothing."""
 
 from dataclasses import dataclass
 
@@ -29,24 +23,10 @@ class Route:
     reason: str
     downgraded_from: str | None = None
 
-    @property
-    def uses_model(self) -> bool:
-        return self.name in (RETRIEVAL, DECOMPOSE, DIRECT)
-
-    @property
-    def cites_sources(self) -> bool:
-        return self.name in (RETRIEVAL, DECOMPOSE)
-
 
 def route(intent: Intent, has_index: bool) -> Route:
-    """Pick the path. `has_index` is checked here, not trusted from the intent.
-
-    The classifier can ask for retrieval against an index that does not exist
-    - the model does not know what is loaded, and a stale intent can outlive
-    a cleared index. Sending that to the RAG path would produce an answer
-    grounded in nothing, so it is downgraded and the downgrade is recorded
-    rather than silently applied.
-    """
+    """Pick the path. The model does not know what is indexed, so asking for retrieval against no index is downgraded,
+    and the downgrade recorded."""
     if intent.name == CALCULATION:
         return Route(CALCULATE, intent, "arithmetic, worked out locally")
 
@@ -70,10 +50,5 @@ def route(intent: Intent, has_index: bool) -> Route:
 
 
 def split(current: Route, why: str) -> Route:
-    """A retrieval question that is split into sub-questions (6.1).
-
-    Decided after the facets are read, since what makes a question worth
-    splitting (a fourth quarter, two periods) is in them; the rule itself is
-    `backend.decompose.wanted`, and this only records the change of route.
-    """
+    """A retrieval question that is split into sub-questions: `backend.decompose.wanted` decides, this records it."""
     return Route(DECOMPOSE, current.intent, why)

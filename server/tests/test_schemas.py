@@ -1,9 +1,5 @@
-"""The model replies' schemas (ROADMAP 3.1).
-
-Each schema has to do three things: accept a good reply, refuse a bad one with
-a message worth showing the model (3.3 feeds it back), and describe itself in
-the JSON Schema subset Groq's strict mode accepts (3.2 sends it).
-"""
+"""The model replies' schemas (ROADMAP 3.1): accept a good reply, refuse a bad one with a message worth showing the
+model, and stay inside the JSON Schema subset Groq's strict mode takes."""
 
 import json
 
@@ -41,7 +37,7 @@ def every_object(node):
             yield from every_object(value)
 
 
-@pytest.mark.parametrize("reply", schemas.REPLIES, ids=lambda r: r.__name__)
+@pytest.mark.parametrize("reply", schemas.Reply.__subclasses__(), ids=lambda r: r.__name__)
 def test_schema_fits_groq_strict_mode(reply):
     schema = reply.response_schema()
     objects = list(every_object(schema))
@@ -73,16 +69,12 @@ def test_a_field_named_like_a_keyword_survives_the_cleanup():
     assert cleaned["required"] == ["title", "default"]
 
 
-def test_schema_names():
-    assert [r.schema_name() for r in schemas.REPLIES] == ["intent_result", "rewrite_result", "query_facets", "search_queries",
-                                                       "hypothetical_passage", "answer", "decomposition",
-                                                       "step_figures", "sorted_excerpts"]
-
-
 # --- IntentResult ---------------------------------------------------------------
 
 def test_intents_match_the_classifier():
-    assert set(IntentResult.response_schema()["properties"]["intent"]["enum"]) == set(intent_classifier.INTENTS)
+    c = intent_classifier
+    assert set(IntentResult.response_schema()["properties"]["intent"]["enum"]) == {
+        c.GENERAL, c.CALCULATION, c.DOCUMENT_QUERY, c.SUMMARIZATION, c.UNKNOWN}
 
 
 def test_intent_accepts_a_good_reply():

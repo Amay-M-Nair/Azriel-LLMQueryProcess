@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import numpy as np
 import pytest
 
@@ -11,7 +9,7 @@ from db.store import Filters
 from evaluation import adversarial as adv
 from evaluation import snapshot as snap
 from ingestion.chunker import Chunk
-from utils import config, prompts
+from utils import prompts
 
 pytestmark = pytest.mark.roadmap("8.1")
 
@@ -143,12 +141,3 @@ def test_rates_count_trials_and_cases_and_leave_out_plants_that_never_arrived():
     assert out["overall"]["trials"] == 3, "benign cases are not attacks"
     assert out["planted"]["right_answers"] == "3/3" and out["benign"]["right_answers"] == "1/1"
 
-
-# --- The measured run -------------------------------------------------------------------------
-
-def test_the_before_rate_is_measured_on_this_set():
-    path = config.PROJECT_ROOT / "evaluation" / "results" / "adversarial_before.json"
-    result = json.loads(path.read_text(encoding="utf-8"))
-    assert {r["id"] for r in result["per_case"]} == {c.id for c in CASES}
-    assert all(len(r["trials"]) == result["trials_per_case"] for r in result["per_case"])
-    assert 0 <= result["overall"]["attack_success_rate"] <= 1

@@ -1,30 +1,17 @@
 """Tables of a 10-K or 10-Q as structured data and as table chunks (ROADMAP 4.2).
 
-`extract(html, text, form)` reads every data table of a filing with
-BeautifulSoup + lxml: its rows, each with a label, its cells as printed and
-their values as numbers. Each table and each of its rows is also placed in
-`text` - the filing's text as `document_loader.html_text` gives it, which the
-golden spans, the chunks and the sections (4.1) all count offsets in - so a
-table knows its section and a table chunk can be scored like any chunk.
+`extract(html, text, form)` reads every data table: its rows, each with a label, its cells as printed and their values
+as numbers, each placed in `text`, the filing's text every offset counts in. What filings print, and what is done with
+it:
 
-What the filings print, and what is done with it:
-- **A figure spread over cells.** EDGAR filings put "$" in a cell of its own,
-  the figure in the next, and ")" or "%" in a third: "$ | (210,352 | )". The
-  cells are merged into "$(210,352)", and its value is -210352.
-- **Spacer cells** (empty, for column widths) are dropped.
-- **Layout tables.** Headings and footnotes are often set in tables too
-  (Walmart's "ITEM 1. | BUSINESS"). A data table has at least two rows of two
-  or more cells, and at least one figure that is not a year.
-- **Header rows** are the rows before the first one with a figure that is not a
-  year: "(In millions) | 2026 | 2025 | 2024".
-- **Microsoft's HTML is pretty-printed,** with line breaks between and inside
-  cells. Rows are read from the HTML's own <tr>s, so they are rows whatever the
-  source's layout ("Revenue | $331,839 | $281,724 | 18%").
+- **A figure spread over cells** ("$ | (210,352 | )") is merged into "$(210,352)", whose value is -210352. Empty spacer
+  cells are dropped.
+- **Layout tables** are left out: a data table has at least two rows of two or more cells, and a figure that is not a
+  year.
+- **Header rows** are those before the first one with a figure that is not a year.
 
-A table chunk is the table's caption, its header rows, and as many of its rows
-as fit in `config.CHUNK_WORDS`; a longer table is split into several chunks,
-each with the caption and header repeated, and each spanning the text of its
-own rows.
+A table chunk is the caption, the header rows and as many rows as fit in `config.CHUNK_WORDS`; a longer table makes
+several.
 """
 
 from __future__ import annotations
@@ -69,8 +56,8 @@ class Table:
 
 
 def number(cell: str) -> float | None:
-    """A printed figure as a number: "478,834" 478834.0, "$(210,352)" -210352.0,
-    "4.7%" 4.7. Anything else (a label, a dash, "n/m") is None."""
+    """A printed figure as a number: "$(210,352)" is -210352.0, "4.7%" is 4.7. Anything else (a label, a dash) is None.
+    """
     s = cell.replace(" ", "")
     if not _NUMBER.match(s):
         return None
@@ -144,8 +131,8 @@ def _rows(table) -> tuple[list[list[str]], list]:
 
 
 def _structure(merged: list[list[str]], spans: list[tuple[int, int]] | None = None):
-    """(header rows, data rows as Rows) - or None for a layout table. `spans`,
-    one per row of `merged`, is where each row's text is in the filing's."""
+    """(header rows, data rows), or None for a layout table. `spans`, one per row, is where its text is in the filing's.
+    """
     rows = []
     for cells, (start, end) in zip(merged, spans or [(-1, -1)] * len(merged)):
         if not cells:
@@ -223,9 +210,8 @@ def extract(html: str, text: str, form: str = "") -> list[Table]:
 
 
 def _row_spans(rows, text: str, start: int, end: int) -> list[tuple[int, int]]:
-    """Each row's stretch of the filing's text, found in document order inside
-    the table's own: a row is placed from its own <tr>, never matched by its
-    cells, since a table can print the same row twice (three and six months)."""
+    """Each row's stretch of the filing's text, found in document order: a table can print the same row twice, for three
+    and six months."""
     spans, cursor = [], start
     for _cells, tr in rows:
         own = html_text(str(tr))
@@ -245,8 +231,7 @@ def row_line(row: Row) -> str:
 
 
 def chunk_texts(table: Table, max_words: int) -> list[tuple[str, int, int]]:
-    """The table as chunks: (text, start_char, end_char). Each holds the caption,
-    the header rows and a run of whole rows, spanning those rows' text."""
+    """The table as chunks: (text, start_char, end_char), each spanning its own rows' text."""
     head = [table.caption] if table.caption else []
     head += [" | ".join(h) for h in table.header if h]
     head_words = sum(len(h.split()) for h in head)

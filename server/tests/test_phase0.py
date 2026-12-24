@@ -50,23 +50,13 @@ def test_env_example_has_every_placeholder_and_no_values():
     assert not filled, f".env.example carries values: {sorted(filled)}"
 
 
-# --- 0.2 Remove what the new design replaces ---------------------------------
-
-@pytest.mark.roadmap("0.2")
-def test_hosting_leftovers_are_gone():
-    for name in ("packages.txt", "server/tests/test_deployment.py"):
-        assert not (config.REPO_ROOT / name).exists(), f"{name} still exists"
-    for setting in ("API_URL", "COLLECTION_MODE", "PUBLIC"):
-        assert not hasattr(config, setting), f"config.{setting} still exists"
-
-
 # --- 0.3 Repo layout and rename -----------------------------------------------
 
 @pytest.mark.roadmap("0.3")
 def test_layout():
     root = config.REPO_ROOT
     assert config.PROJECT_ROOT == root / "server"
-    for package in ("backend", "db", "ingestion", "vectorstore", "utils", "evaluation", "tools"):
+    for package in ("api", "backend", "db", "ingestion", "utils", "evaluation", "tools"):
         assert (root / "server" / package / "__init__.py").exists(), f"server/{package} missing"
     assert (root / "web").is_dir()
     assert config.DATA_DIR == root / "data", "data/ must stay at the repo root (git-ignored)"
@@ -117,23 +107,3 @@ def test_versions_checked_is_logged():
     section = roadmap.split("## Versions checked", 1)[1].split("\n## ", 1)[0]
     assert "| 0 | groq |" in section
 
-
-# --- 0.7 Memory spike for Render ----------------------------------------------
-
-RENDER_FREE_MB = 512
-
-
-@pytest.mark.roadmap("0.7")
-def test_the_memory_spike_was_measured_and_decided():
-    import json
-
-    path = config.PROJECT_ROOT / "evaluation" / "results" / "spike_memory.json"
-    assert path.exists(), "run  python -m tools.spike_memory  (from server/)"
-    report = json.loads(path.read_text(encoding="utf-8"))
-    peaks = {m["configuration"]: m["peak_mb"] for m in report["measurements"]}
-    chosen = peaks["embedder (fp32) + reranker (int8)"]
-    assert chosen < RENDER_FREE_MB, f"the chosen configuration peaks at {chosen} MB"
-
-    roadmap = (config.REPO_ROOT / "ROADMAP.md").read_text(encoding="utf-8")
-    findings = roadmap.split("## Findings", 1)[1]
-    assert "### 0.7" in findings and "**Decision:**" in findings

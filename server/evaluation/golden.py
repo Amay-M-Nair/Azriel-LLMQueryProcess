@@ -1,14 +1,10 @@
 """The golden set (ROADMAP 1.4): hand-verified questions over the pinned snapshot.
 
-    python -m evaluation.golden check                          # validate both files against the filings
-    python -m evaluation.golden search AAPL FY2026 "net sales" # find passages to quote
-    python -m evaluation.golden locate drafts.jsonl            # fill in offsets from quotes
+    python -m evaluation.golden       # validate it against the filings
 """
 
 from __future__ import annotations
 
-import argparse
-import json
 import re
 import sys
 from collections import Counter
@@ -20,11 +16,10 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from evaluation import snapshot as snap
-from ingestion.filings import load_filing_text, source_name
+from ingestion.filings import load_filing_text
 from utils import config, numbers
 
 GOLDEN = config.PROJECT_ROOT / "evaluation" / "golden.jsonl"
-CANDIDATES = config.PROJECT_ROOT / "evaluation" / "golden_candidates.jsonl"
 
 MIN_CASES, MAX_CASES = 60, 101   # 101: every reviewed draft was approved (2026-11-26)
 MIN_PER_TYPE = 8
@@ -121,11 +116,6 @@ def load(path: Path = GOLDEN) -> list[GoldenCase]:
     return cases
 
 
-def save(cases: list[GoldenCase], path: Path) -> None:
-    lines = [case.model_dump_json(exclude_defaults=True) for case in cases]
-    path.write_text("".join(line + "\n" for line in lines), encoding="utf-8", newline="\n")
-
-
 # --- Checking against the filings ----------------------------------------------------------
 
 @lru_cache(maxsize=None)
@@ -162,14 +152,10 @@ def problems(cases: list[GoldenCase], text_of=filing_text, pinned: dict | None =
     return found
 
 
-# A reference answer may say only what its cited passages say. Prose claims
-# need a person to check, but figures can be checked mechanically: every
-# number in the answer must appear in a cited quote or in the calculation,
-# allowing for rounding and for millions written as billions (482,975 -> 483.0).
-_NUMBER, _YEAR, _DAY = numbers.NUMBER, numbers.YEAR, numbers.DAY      # the shared matcher (NEO R9)
+# A reference answer may say only what its cited passages say. A person checks the prose; every figure must appear in a
+# cited quote or in the calculation, allowing for rounding and for millions written as billions.
 _NUMBER_WORDS = {w: float(i) for i, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve".split())}
-_numbers = numbers.numbers_in
 
 
 def uncited_figures(case: GoldenCase) -> list[str]:
@@ -177,11 +163,11 @@ def uncited_figures(case: GoldenCase) -> list[str]:
     if not case.spans:
         return []
     source = " ".join([s.quote for s in case.spans] + [case.calculation])
-    values = [v for v, _, _, _ in _numbers(source)]
+    values = [v for v, _, _, _ in numbers.numbers_in(source)]
     values += [_NUMBER_WORDS[w] for w in re.findall(r"[a-z]+", source.lower()) if w in _NUMBER_WORDS]
     missing = []
-    for value, places, written, at in _numbers(case.answer):
-        if not places and (_YEAR.fullmatch(written) or _DAY.search(case.answer[:at])):
+    for value, places, written, at in numbers.numbers_in(case.answer):
+        if not places and (numbers.YEAR.fullmatch(written) or numbers.DAY.search(case.answer[:at])):
             continue  # a year or a day of the month, not a figure
         tolerance = 0.5 * 10 ** -places + 1e-9
         if not any(abs(v * scale - value) <= tolerance for v in values for scale in (1, 1e-3, 1e3)):
@@ -216,122 +202,15 @@ def shortfalls(cases: list[GoldenCase], pinned: dict | None = None) -> list[str]
     return out
 
 
-# --- Writing cases: finding and locating quotes -------------------------------------------
-
-def resolve(filing: str) -> str:
-    """An accession from either an accession or a name like "AAPL 10-K FY2026"."""
-    if filing in _pinned():
-        return filing
-    by_name = {source_name(f): a for a, f in _pinned().items()}
-    if filing not in by_name:
-        raise ValueError(f"no pinned filing called {filing!r}")
-    return by_name[filing]
-
-
-def locate(draft: dict) -> dict:
-    """Fill each span's accession and offsets from its `filing` and `quote`.
-
-    A quote that appears more than once is an error: a span has to say which
-    passage it means, so the quote has to be long enough to be unique.
-    """
-    spans = []
-    for span in draft.get("spans", []):
-        accession = resolve(span.get("filing") or span["accession"])
-        text = filing_text(accession)
-        quote = span["quote"]
-        start = text.find(quote)
-        if start == -1:
-            raise ValueError(f"{draft['id']}: quote not found in {accession}: {quote[:80]!r}")
-        if text.find(quote, start + 1) != -1:
-            raise ValueError(f"{draft['id']}: quote appears more than once in {accession}; lengthen it: {quote[:80]!r}")
-        spans.append({"accession": accession, "start_char": start, "end_char": start + len(quote), "quote": quote})
-    return {**draft, "spans": spans}
-
-
-def search(ticker: str, period: str, pattern: str, context: int = 1, limit: int = 20) -> list[str]:
-    """Lines of one filing matching `pattern` (case-insensitive), with neighbouring lines."""
-    match = re.fullmatch(r"(FY|Q1|Q2|Q3)(\d{4})", period.upper())
-    if not match:
-        raise ValueError("period is like FY2026 or Q3 2025 written Q32025")
-    form = "10-K" if match.group(1) == "FY" else "10-Q"
-    accession = resolve(f"{ticker.upper()} {form} {match.group(1)}{match.group(2)}")
-    lines = filing_text(accession).split("\n")
-    regex = re.compile(pattern, re.IGNORECASE)
-    out = []
-    for i, line in enumerate(lines):
-        if regex.search(line):
-            block = lines[max(0, i - context): i + context + 1]
-            out.append(f"--- line {i}\n" + "\n".join(block))
-            if len(out) >= limit:
-                break
-    return out
-
-
-# --- CLI ----------------------------------------------------------------------------
-
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("check", help="validate golden.jsonl and golden_candidates.jsonl")
-    s = sub.add_parser("search", help="find lines in a filing")
-    s.add_argument("ticker")
-    s.add_argument("period", help="FY2026, Q12025, ...")
-    s.add_argument("pattern")
-    s.add_argument("--context", type=int, default=1)
-    s.add_argument("--limit", type=int, default=20)
-    loc = sub.add_parser("locate", help="fill offsets in a drafts file and append to the candidates")
-    loc.add_argument("drafts", type=Path)
-    args = parser.parse_args(argv)
-
-    if args.command == "search":
-        for block in search(args.ticker, args.period, args.pattern, args.context, args.limit):
-            print(block)
-        return 0
-
-    if args.command == "locate":
-        existing = load(CANDIDATES)
-        taken = {c.id for c in existing} | {c.id for c in load(GOLDEN)}
-        added, failed = [], 0
-        for line in args.drafts.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            draft = json.loads(line)
-            try:
-                case = GoldenCase.model_validate(locate(draft))
-            except (ValueError, ValidationError) as exc:
-                print(f"  FAILED {draft.get('id')}: {exc}")
-                failed += 1
-                continue
-            if case.id in taken:
-                print(f"  FAILED {case.id}: id already used")
-                failed += 1
-                continue
-            taken.add(case.id)
-            added.append(case)
-        save(existing + added, CANDIDATES)
-        print(f"{len(added)} candidate(s) added, {failed} failed; {len(existing) + len(added)} in {CANDIDATES.name}")
-        return 1 if failed else 0
-
-    status = 0
-    for path in (CANDIDATES, GOLDEN):
-        try:
-            cases = load(path)
-        except ValueError as exc:
-            print(exc)
-            status = 1
-            continue
-        bad = problems(cases)
-        cov = coverage(cases)
-        print(f"{path.name}: {cov['cases']} cases, {cov['from_10q']} from 10-Qs, {cov['verified']} verified")
-        print("  " + ", ".join(f"{t} {n}" for t, n in cov["by_type"].items()))
-        for p in bad:
-            print(f"  PROBLEM {p}")
-        status |= bool(bad)
-    golden = load(GOLDEN)
-    for gap in shortfalls(golden):
-        print(f"  golden set: {gap}")
-    return status
+def main() -> int:
+    cases = load(GOLDEN)
+    bad, cov = problems(cases), coverage(cases)
+    print(f"{GOLDEN.name}: {cov['cases']} cases, {cov['from_10q']} from 10-Qs, {cov['verified']} verified")
+    print("  " + ", ".join(f"{t} {n}" for t, n in cov["by_type"].items()))
+    for line in [f"PROBLEM {p}" for p in bad] + shortfalls(cases):
+        print(f"  {line}")
+    return int(bool(bad))
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

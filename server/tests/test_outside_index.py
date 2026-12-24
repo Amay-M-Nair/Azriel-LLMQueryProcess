@@ -1,14 +1,10 @@
-"""Declining a year no stored filing can report, before any search (NEO, R3).
-
-Part of ROADMAP 5.4's refusal path.
-"""
-
-import json
+"""Declining a year no stored filing can report, before any search (NEO, R3)."""
 
 import pytest
 
 from backend import filters, refusal
 from backend.query_processor import answer_now, process
+from tests.fakes import FakeProvider, FilingStore, facets_reply
 from tests.test_filters import FILINGS, Store, asked
 from utils import config
 
@@ -48,27 +44,14 @@ def test_the_readers_choice_is_left_alone():
     assert why(("AAPL", 2019, "FY"), store=Store(narrowed=True)) is None
 
 
-def test_the_pipeline_declines_without_searching_or_answering(monkeypatch):
-    from tests.test_facets import Queue
-    from tests.test_facets import Store as OneExcerpt
-
-    class Index(OneExcerpt):
-        narrowed = False
-
-        def filings(self):
-            return FILINGS
-
-    searched = []
-    monkeypatch.setattr("backend.query_processor.retrieve", lambda *a, **k: searched.append(1) or [])
-    old = json.dumps({"periods": [{"ticker": "AAPL", "fiscal_year": 2019, "fiscal_period": "FY"}], "metric": None})
-    provider = Queue(old)
-    plan = process("What were Apple's net sales in fiscal 2019?", store=Index(), provider=provider)
-    text = answer_now(plan)
-    assert text.startswith(refusal.OPENING + ":") and searched == []
-    assert plan.trace.answer.declined and plan.trace.retrieved == []
-    assert len(provider.prompts) == 1, "the facets call only: no answer call"
+def test_the_pipeline_declines_without_searching_or_answering(plain_search, monkeypatch):
+    question, old = "What were Apple's net sales in fiscal 2019?", facets_reply(("AAPL", 2019, "FY"))
+    store, provider = FilingStore(filings=FILINGS), FakeProvider(old)
+    plan = process(question, store=store, provider=provider)
+    assert answer_now(plan).startswith(refusal.OPENING + ":") and store.searched == []
+    assert plan.trace.answer.declined and provider.stages == ["facets"], "no answer call"
 
     monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
-    plan = process("What were Apple's net sales in fiscal 2019?", store=Index(), provider=Queue(old, "{}"))
-    assert len(searched) == 1, "off, the question goes on to the search"
-    assert answer_now(plan) == refusal.NOTHING_FOUND, "which found nothing here: declined (5.4)"
+    plan = process(question, store=store, provider=FakeProvider(old))
+    assert len(store.searched) == 1, "off, the question goes on to the search"
+    assert answer_now(plan) == refusal.NOTHING_FOUND

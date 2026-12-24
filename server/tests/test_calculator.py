@@ -1,8 +1,4 @@
-"""The calculator must be right, and must refuse anything it is not sure of.
-
-A false positive here is worse than a false negative: it takes a real
-question away from the model and answers it with a number.
-"""
+"""Arithmetic is worked out locally, and only a real sum is taken for one."""
 
 import pytest
 

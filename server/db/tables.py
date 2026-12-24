@@ -1,11 +1,5 @@
-"""The structured tables of a filing, read back from Neon (stored by 4.2, read by 7.3).
-
-`tables.data` holds each table's caption, header rows, and each row's label,
-cells as printed and values as numbers (`ingestion.tables.Table.data`), and the
-`tables` row carries the stretch of the filing's text it occupies, in the same
-offsets as `chunks`. So a chunk's accession and offsets find the tables, and the
-rows, its text was cut from.
-"""
+"""The structured tables of a filing, read back from Neon. Their offsets are those of `chunks`, so a chunk's span finds
+the tables and rows its text was cut from."""
 
 from __future__ import annotations
 
@@ -38,16 +32,9 @@ def _table(index: int, caption: str | None, section: str | None, data: dict) -> 
     return StoredTable(index, caption or data.get("caption") or "", section or "", data.get("header") or [], rows)
 
 
-def overlapping(conn: psycopg.Connection, accession: str, start_char: int, end_char: int) -> list[StoredTable]:
-    """The tables of `accession` that share text with [start_char, end_char), in the filing's order."""
-    return overlapping_many(conn, [(accession, start_char, end_char)])[0]
-
-
 def overlapping_many(conn: psycopg.Connection, spans: list[tuple[str, int, int]]) -> list[list[StoredTable]]:
-    """`overlapping` for several (accession, start, end) spans in one round trip: one list per span, in order.
-
-    A span that is not located in its filing (an offset below 0, as an XBRL fact's) has no tables.
-    """
+    """The stored tables that share text with each (accession, start, end) span: one list per span, in one round
+    trip. A span not located in its filing (an XBRL fact's) has none."""
     located = [(k, a, s, e) for k, (a, s, e) in enumerate(spans) if s >= 0 and e > s]
     out: list[list[StoredTable]] = [[] for _ in spans]
     if not located:

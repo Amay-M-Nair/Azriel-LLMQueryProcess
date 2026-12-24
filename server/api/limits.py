@@ -1,10 +1,5 @@
-"""How many questions one visitor may ask (ROADMAP 2.5).
-
-Held in memory: right for one server instance, which is what a free host
-runs. A visitor is an IP address. Two windows: a burst limit per minute and a
-daily one, so a single visitor can neither hammer the API nor use up the day's
-Groq quota alone (9.5 adds a cap across all visitors).
-"""
+"""How many questions one visitor (an IP address) may ask, per minute and per day. Held in memory: right for one
+instance."""
 
 from __future__ import annotations
 
@@ -44,8 +39,8 @@ class RateLimiter:
             return None
 
     def _forget_idle(self, now: float) -> None:
-        """Keep memory bounded: drop visitors with nothing in the last minute
-        whose daily count is from an earlier day."""
+        """Keep memory bounded: drop visitors with nothing in the last minute whose daily count is from an earlier day.
+        """
         if len(self._recent) < 10_000:
             return
         day = datetime.fromtimestamp(now, timezone.utc).date().isoformat()

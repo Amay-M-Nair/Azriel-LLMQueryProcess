@@ -1,9 +1,4 @@
-"""ROADMAP.md is generated where it can be, and checked where it cannot.
-
-The failure this guards against is a roadmap that says one thing while the
-code says another: a box ticked over a failing check, or a results table older
-than the pipeline it describes.
-"""
+"""ROADMAP.md's generated blocks: no box ticked over a failing check, and no results older than the pipeline."""
 
 import subprocess
 
@@ -89,7 +84,7 @@ def test_results_are_not_older_than_the_pipeline():
     try:
         last_change = int(subprocess.check_output(
             ["git", "log", "-1", "--format=%ct", "--",
-             "server/backend", "server/ingestion", "server/vectorstore"],
+             "server/backend", "server/ingestion"],
             cwd=config.REPO_ROOT, text=True,
         ).strip() or 0)
     except (OSError, subprocess.CalledProcessError):

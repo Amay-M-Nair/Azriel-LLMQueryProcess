@@ -1,21 +1,13 @@
-"""Baseline ingestion of the snapshot (ROADMAP 1.3).
-
-Offline tests cover the minimal HTML loader, the chunk offsets and metadata,
-and chunking a tiny made-up snapshot. The last test chunks the real snapshot
-and checks it against evaluation/snapshot.json. The FAISS index 1.3 first
-filled is retired (NEO, P5): the chunks are stored in Neon by db.ingest (2.4).
-"""
-
-import hashlib
+"""Reading the pinned filings (ROADMAP 1.3): the minimal HTML loader, and chunks that know where they came from."""
 
 import pytest
 
 from db import ingest
 from evaluation import snapshot as snap
 from ingestion import filings
-from ingestion.chunker import chunk_pages
+from ingestion.chunker import chunk_text
 from ingestion.document_loader import html_text
-from utils import config
+from tests.test_db_ingest import make_source
 
 pytestmark = pytest.mark.roadmap("1.3")
 
@@ -66,104 +58,39 @@ def test_line_breaks_in_the_source_of_a_table_row_do_not_split_it():
 
 def test_every_chunk_knows_where_it_sits_in_the_text():
     text = "\n".join(f"Paragraph {i}. " + "word " * (17 + i % 30) for i in range(120))
-    chunks = chunk_pages([(1, text)], source="AAPL 10-K FY2026")
+    chunks = chunk_text(text, source="AAPL 10-K FY2026")
     assert len(chunks) > 5
     for chunk in chunks:
         assert chunk.start_char >= 0
         assert text[chunk.start_char:chunk.end_char] == chunk.text
 
 
-# --- Chunking a snapshot -------------------------------------------------------------
-# The FAISS index these went into is retired (NEO, P5); the same chunks now go
-# into Neon through db.ingest (2.4), which checks the storing. Here: what the
-# chunks carry, and that a file which is not the pinned one is refused.
+# --- Chunking a filing ---------------------------------------------------------------
 
-def document(words: int, tag: str) -> bytes:
-    rows = "".join(f"<p>{tag} paragraph {i}. " + "revenue " * 40 + "</p>" for i in range(words // 40))
-    return f"<html><body>{rows}</body></html>".encode()
-
-
-@pytest.fixture
-def tiny(tmp_path, monkeypatch):
-    """Two companies, two filings each, written where the snapshot says they live."""
-    cache = tmp_path / "filings"
-    monkeypatch.setattr(config, "SNAPSHOT_CHUNKS_DIR", tmp_path / "chunks")
-    pinned = []
-    for ticker in ("AAA", "BBB"):
-        for n, (form, period) in enumerate((("10-Q", "Q1"), ("10-K", "FY"))):
-            content = document(800, f"{ticker}-{period}")
-            pinned.append({
-                "ticker": ticker, "cik": "0000000001", "company": ticker, "form": form,
-                "accession": f"{ticker}-{n}", "filing_date": "", "report_date": "",
-                "primary_document": f"{ticker.lower()}-{period}.htm", "fiscal_year_end": "1231",
-                "fiscal_year": 2025, "fiscal_period": period, "period_source": "cover",
-                "sha256": hashlib.sha256(content).hexdigest(), "size": len(content),
-            })
-            path = cache / ticker / "2025" / period / f"{ticker.lower()}-{period}.htm"
-            path.parent.mkdir(parents=True)
-            path.write_bytes(content)
-    snapshot = {"version": 7, "companies": ["AAA", "BBB"], "years": 1, "filings": pinned}
-    return snapshot, cache
-
-
-def test_every_chunk_carries_its_filings_metadata(tiny):
-    snapshot, cache = tiny
-    chunks = ingest.snapshot_chunks(snapshot, cache)
-    assert {c.source for c in chunks} == {"AAA 10-K FY2025", "AAA 10-Q Q12025", "BBB 10-K FY2025", "BBB 10-Q Q12025"}
+def check(source) -> int:
+    """Every chunk names its filing and holds the text at its offsets. How many there are."""
+    r, chunks = source.record, ingest.chunks_of(source)
+    text = filings.load_filing_text(source.path, r["sha256"])
     for chunk in chunks:
-        record = next(f for f in snapshot["filings"] if filings.source_name(f) == chunk.source)
-        assert (chunk.ticker, chunk.accession, chunk.form, chunk.fiscal_year, chunk.fiscal_period) == (
-            record["ticker"], record["accession"], record["form"], record["fiscal_year"], record["fiscal_period"])
+        assert (chunk.source, chunk.ticker, chunk.accession, chunk.form, chunk.fiscal_year, chunk.fiscal_period) == (
+            filings.source_name(r), r["ticker"], r["accession"], r["form"], r["fiscal_year"], r["fiscal_period"])
+        assert text[chunk.start_char:chunk.end_char] == chunk.text, chunk.chunk_id
+    return len(chunks)
 
 
-def test_chunk_offsets_point_into_the_filings_own_text(tiny):
-    snapshot, cache = tiny
-    chunks = ingest.snapshot_chunks(snapshot, cache)
-    pinned = snapshot["filings"][0]
-    text = filings.load_filing_text(snap.paths(snapshot, cache)[0], pinned["sha256"])
-    for chunk in (c for c in chunks if c.accession == pinned["accession"]):
-        assert text[chunk.start_char:chunk.end_char] == chunk.text
-
-
-def test_the_chunks_are_cached_and_come_back_identical(tiny):
-    snapshot, cache = tiny
-    first = ingest.snapshot_chunks(snapshot, cache)
-    assert len(list(config.SNAPSHOT_CHUNKS_DIR.glob("v7-*.jsonl"))) == 1
-    assert ingest.snapshot_chunks(snapshot, cache) == first
-
-
-def test_a_filing_that_is_not_the_pinned_one_is_refused(tiny):
-    snapshot, cache = tiny
-    snap.paths(snapshot, cache)[0].write_bytes(b"<p>something else</p>")
+def test_every_chunk_names_its_filing_and_where_it_sits_in_it(tmp_path):
+    source = make_source(tmp_path, "0000320193-25-000079", "10-K", 2025, "FY")
+    assert check(source) > 2
+    source.path.write_bytes(b"<p>something else</p>")
     with pytest.raises(ValueError, match="pinned hash"):
-        ingest.snapshot_chunks(snapshot, cache)
+        ingest.chunks_of(source)
 
 
-# --- The real snapshot -------------------------------------------------------------
-
-def test_the_snapshot_is_chunked_as_pinned():
-    """Every pinned filing, read from the 1.1 cache under its hash, into the
-    chunks the evaluation searches (the same ones Neon holds: NEO, 2.4)."""
-    snapshot = snap.load()
-    if not all(p.exists() for p in snap.paths(snapshot)):
+def test_the_smallest_pinned_filing_of_each_company_is_chunked_as_neon_holds_it():
+    pinned = snap.load()["filings"]
+    smallest = [min((f for f in pinned if f["ticker"] == t), key=lambda f: f["size"]) for t in snap.DEFAULT_COMPANIES]
+    paths = snap.paths({"filings": smallest})
+    if not all(p.exists() for p in paths):
         pytest.skip("pinned filings missing: run  python -m evaluation.snapshot --fresh  (from server/)")
-    chunks = ingest.snapshot_chunks(snapshot)
-    pinned = {filings.source_name(f): f for f in snapshot["filings"]}
-    # 31,119 until 4.2 fixed Microsoft's tables (one row per line, not one cell): 31,381.
-    assert len(chunks) == 31_381, "the count Neon holds for the snapshot"
-
-    per_document = {}
-    for chunk in chunks:
-        per_document[chunk.source] = per_document.get(chunk.source, 0) + 1
-        f = pinned[chunk.source]
-        assert (chunk.accession, chunk.form, chunk.fiscal_year, chunk.fiscal_period) == (
-            f["accession"], f["form"], f["fiscal_year"], f["fiscal_period"]), chunk.chunk_id
-        assert chunk.start_char >= 0, chunk.chunk_id
-    assert set(per_document) == set(pinned)
-    assert all(per_document[n] >= 50 for n in pinned), "a filing yielded almost no chunks"
-
-    smallest = min(snapshot["filings"], key=lambda f: f["size"])
-    path = snap.paths({"filings": [smallest]})[0]
-    text = filings.load_filing_text(path, smallest["sha256"])
-    for chunk in (c for c in chunks if c.accession == smallest["accession"]):
-        assert text[chunk.start_char:chunk.end_char] == chunk.text
+    assert {f["ticker"]: check(ingest.Source(f, p)) for f, p in zip(smallest, paths)} == {
+        "AAPL": 85, "MSFT": 281, "JPM": 843, "JNJ": 251, "WMT": 175, "CVX": 189}

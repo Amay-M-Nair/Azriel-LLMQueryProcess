@@ -1,29 +1,17 @@
-"""The verdict on an answer: supported, partly unsupported, or declined (ROADMAP 7.4).
+"""The verdict on an answer: supported, partly unsupported, declined or unchecked (ROADMAP 7.4).
 
-After the answer has been sent, two checks read each claim against the excerpts it cites:
-- the **numeric verifier** (7.3, `backend.numeric_check`): exact about figures (value,
-  unit, period, direction, company, row), silent about a claim with no figure;
-- the **claim checker** (7.2, `backend.claim_check`, gpt-oss-20b): reads every claim,
-  but is wrong about as often as right where it disagrees with the verifier on figures.
-
-So the verifier decides claims that state figures and the checker decides the rest, and
-each claim is marked:
+After the answer has been sent, the numeric verifier (7.3, exact about figures) and the claim checker (7.2, a model)
+read each claim against what it cites. The verifier decides claims that state figures, the checker the rest:
 
 | The claim | Its mark |
 |---|---|
-| has a figure the verifier finds nowhere it should be | **unsupported** (the verifier's reasons) |
+| has a figure the verifier finds nowhere it should be | **unsupported** |
 | has no figure, and the checker says unsupported | **unsupported** |
-| has figures all found, but the checker is not satisfied; or no figure and the checker says "partly" | **check**: a weak mark, never counted against the answer |
+| has figures all found, but the checker objects; or no figure and the checker says "partly" | **check**, a weak mark |
 | anything else the checks pass | supported |
-| neither check could read it | unchecked |
+| neither check could read it | unchecked, never called supported |
 
-The answer is **partly unsupported** if any claim is unsupported, **declined** if it
-declined, **unchecked** if a claim could not be checked (never called supported on the
-strength of a check that did not run), and **supported** otherwise.
-
-A claim is marked, never removed or reworded. The reasons shown to a reader are the
-verifier's, which say where a figure is printed; the checker's own reason goes to the
-trace only, since it is sometimes invented (NEO 7.2).
+A claim is marked, never removed. The reader sees the verifier's reasons; the checker's go to the trace only.
 """
 
 from __future__ import annotations
@@ -81,8 +69,8 @@ def figure_reason(check: numeric_check.FigureCheck) -> str:
 
 
 def unconfirmed(numbers: ClaimNumbers) -> bool:
-    """The verifier found the claim's figures, but nothing printed with them says which way a figure moved or
-    what period it covers, where the claim says so. On that the checker, who read the words, has the last word."""
+    """The verifier found the claim's figures, but nothing printed with them says which way a figure moved or what
+    period it covers, where the claim says so. There the checker, who read the words, has the last word."""
     claimed = numeric_check.period_of_text(numbers.text)
     for f in numbers.figures:
         printed = f.evidence
@@ -118,8 +106,8 @@ def claim_verdict(n: int, numbers: ClaimNumbers | None, check: ClaimCheck | None
 
 
 def decide(answer: Answer, numbers: list[ClaimNumbers] | None, checked: claim_check.Checked | None) -> Verdict:
-    """The answer's verdict from the two readings. A reading that is missing, or does not have one entry per
-    claim, counts as not having run."""
+    """The answer's verdict from the two readings. One that is missing, or lacks an entry for a claim, counts as not
+    having run."""
     if answer.declined or not answer.claims:
         return Verdict(ANSWER_DECLINED)
     count = len(answer.claims)
@@ -138,8 +126,8 @@ def decide(answer: Answer, numbers: list[ClaimNumbers] | None, checked: claim_ch
 
 
 def excerpts_for(connect: Callable | None, answer: Answer, retrieved: list) -> list[numeric_check.Excerpt]:
-    """The passages (and facts) the answer was given, as the verifier reads them, numbered from 1. The cited
-    passages carry their stored tables, read in one query; a fact, never located in its filing, has none."""
+    """The excerpts as the verifier reads them, numbered from 1. The cited passages carry their stored tables, read in
+    one query."""
     from db import tables
 
     cited = [n for n in answer.cited if 1 <= n <= len(retrieved) and retrieved[n - 1][0].start_char >= 0]
@@ -156,8 +144,8 @@ def excerpts_for(connect: Callable | None, answer: Answer, retrieved: list) -> l
 
 def run(answer: Answer, retrieved: list, worked: list[str], provider, connect: Callable | None
         ) -> tuple[Verdict, claim_check.Checked | None]:
-    """Read an answer both ways and decide. The checker's call runs while the stored tables are read, so the
-    stage takes about one call. Neither check can take the answer down: a failure leaves it unread."""
+    """Read an answer both ways and decide. The checker's call runs while the stored tables are read. Neither check can
+    take the answer down."""
     if answer.declined or not answer.claims:
         return Verdict(ANSWER_DECLINED), None
     texts = [claim_check.excerpt_of(chunk) for chunk, _score in retrieved]

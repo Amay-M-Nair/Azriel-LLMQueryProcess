@@ -24,7 +24,7 @@ def line(event: dict) -> str:
 
 def error_event(error: BaseException) -> str:
     if isinstance(error, (ProviderError, ProviderNotReady)):
-        # Written to be shown: a rate limit, a missing key, a refusal.
+        # Written to be shown: a rate limit, a missing key.
         message = redact(str(error))
     else:
         log.exception("answering failed", exc_info=error)
@@ -37,9 +37,8 @@ def error_event(error: BaseException) -> str:
 
 
 def ask_events(question: str, history: list[dict], filters: Filters | None, services) -> Iterator[str]:
-    """The events for one question. `services` is an `api.services.Services`.
-
-    However it ends (answered, failed, or the reader gone), what happened is traced (8.3) when tracing is on."""
+    """The events for one question. However it ends (answered, failed, or the reader gone), it is traced when tracing is
+    on."""
     kept: list = []          # the question's trace, as soon as there is one
     said: list[str] = []     # what the reader was sent
     try:
@@ -84,9 +83,7 @@ def _events(question: str, history: list[dict], filters: Filters | None, service
         "route": trace.route.name if trace.route else None,
         "searched_for": trace.search_query,
         "rewritten": bool(trace.rewrite and trace.rewrite.query != trace.query.cleaned),
-        # What the question asks about (NEO, after 3.3), or null when not read.
         "facets": trace.facets.result.model_dump() if trace.facets and trace.facets.result else None,
-        # The split route (6.1): its sub-questions and what the calculator worked out, or null.
         "split": ({"steps": [s.sub.question for s in trace.split.steps],
                    "worked": [w.line or f"{w.calculation.label}: not worked out ({w.missing})"
                               for w in trace.split.worked]}
@@ -114,7 +111,6 @@ def _events(question: str, history: list[dict], filters: Filters | None, service
     if trace.answer is not None:
         yield line({"type": "answer", "answer": trace.answer.model_dump()})
     if trace.verdict is not None:
-        # 7.4: supported / partly unsupported / declined, and a mark for each claim.
         yield line(trace.verdict.as_event())
     yield line({
         "type": "done",
@@ -135,7 +131,6 @@ def source(n: int, chunk, score: float) -> dict:
         "fiscal_year": chunk.fiscal_year, "fiscal_period": chunk.fiscal_period,
         "accession": chunk.accession, "chunk_id": chunk.chunk_id,
         "start_char": chunk.start_char, "end_char": chunk.end_char,
-        # 9.2: the UI shows a table chunk as a table, and the section it came from (4.1, 4.2).
         "section": chunk.section or None, "kind": chunk.kind,
         "score": round(float(score), 4), "text": chunk.text,
     }

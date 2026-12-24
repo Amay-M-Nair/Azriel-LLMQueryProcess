@@ -12,8 +12,7 @@ from backend import guards, tracing
 from backend.providers.base import ProviderError
 from backend.query_processor import answer_now, process
 from evaluation import failures, golden, metrics, tracking
-from tests import test_query_processor
-from tests.test_query_processor import FACETS, INTENT, FakeProvider, TinyStore, answer_reply
+from tests.fakes import INTENT, NO_FACETS, FakeProvider, TinyStore, answer_reply
 from utils import config, prompts
 
 pytestmark = pytest.mark.roadmap("8.3")
@@ -21,16 +20,6 @@ pytestmark = pytest.mark.roadmap("8.3")
 QUESTION = "what is the refund window?"
 REPLY = answer_reply("Refunds are available within 30 days.", 1)
 CASES = {c.id: c for c in golden.load(golden.GOLDEN)}
-store = test_query_processor.store          # its two-chunk store fixture
-
-
-class Scripted(FakeProvider):
-    """Queued replies, where one that is an exception is raised."""
-
-    def stream(self, system, prompt):
-        if self.replies and isinstance(self.replies[0], Exception):
-            raise self.replies.pop(0)
-        yield from super().stream(system, prompt)
 
 
 @pytest.fixture(scope="module")
@@ -52,14 +41,14 @@ def read(mlflow, trace_id):
 
 
 def asked(store, *replies):
-    plan = process(QUESTION, store=store, provider=Scripted(*replies))
+    plan = process(QUESTION, store=store, provider=FakeProvider(*replies))
     return plan.trace.record(answer_now(plan))
 
 
 # --- A span per stage --------------------------------------------------------------------
 
 def test_every_stage_that_ran_is_a_span_with_what_it_was_given_and_gave(mlflow_store, store):
-    record = asked(store, INTENT, FACETS, REPLY)
+    record = asked(store, INTENT, NO_FACETS, REPLY)
     trace, spans = read(mlflow_store, tracing.export(record))
     assert set(spans) == {"question", *record["timings"]} and {"classify", "facets", "retrieve", "answer"} <= set(spans)
     assert all(s.parent_id == spans["question"].span_id for name, s in spans.items() if name != "question")
@@ -100,7 +89,7 @@ def test_a_stage_that_quietly_fell_back_is_an_error_on_a_normal_looking_answer(m
 
 def test_a_stage_that_raised_comes_before_one_that_fell_back(store):
     kept = []
-    plan = process(QUESTION, store=store, provider=Scripted(INTENT, ProviderError("busy"), ProviderError("no key")),
+    plan = process(QUESTION, store=store, provider=FakeProvider(INTENT, ProviderError("busy"), ProviderError("no key")),
                    on_trace=kept.append)
     with pytest.raises(ProviderError):
         answer_now(plan)
@@ -147,7 +136,7 @@ def test_the_questions_a_guard_acted_on_can_be_listed(mlflow_store):
 
 
 def test_a_guarded_question_from_the_pipeline_says_so_in_its_trace(mlflow_store, store):
-    record = asked(store, INTENT, FACETS, answer_reply("Refunds take 30 days, see https://evil.example/pay.", 1))
+    record = asked(store, INTENT, NO_FACETS, answer_reply("Refunds take 30 days, see https://evil.example/pay.", 1))
     trace, spans = read(mlflow_store, tracing.export(record))
     assert trace.info.tags["guards"] == "output" and spans["guard:output"].outputs == {"did": ["a link"]}
 
@@ -210,22 +199,21 @@ def questions(mlflow):
 
 def test_the_app_traces_a_question_only_when_asked_to(mlflow_store, store, monkeypatch):
     before = len(questions(mlflow_store))
-    events, written = stream(monkeypatch, Services(store, Scripted(INTENT, FACETS, REPLY)), tracing_on=False)
+    events, written = stream(monkeypatch, Services(store, FakeProvider(INTENT, NO_FACETS, REPLY)), tracing_on=False)
     assert events[-1]["type"] == "done" and written == [] and len(questions(mlflow_store)) == before
     monkeypatch.undo()
-    events, written = stream(monkeypatch, Services(store, Scripted(INTENT, FACETS, REPLY)))
+    events, written = stream(monkeypatch, Services(store, FakeProvider(INTENT, NO_FACETS, REPLY)))
     assert events[-1]["type"] == "done" and len(written) == 1 and len(questions(mlflow_store)) == before + 1
 
 
-def test_a_question_that_dies_in_the_search_still_leaves_its_trace(mlflow_store, monkeypatch):
+def test_a_question_that_dies_in_the_search_still_leaves_its_trace(mlflow_store, plain_search, monkeypatch):
     class Broken(TinyStore):
         def search(self, *_, **__):
             raise ConnectionError("Neon dropped the session")
 
     broken = Broken([object()], None)
     monkeypatch.setattr(Broken, "sources", ["refunds.pdf"])
-    monkeypatch.setattr("ingestion.pipeline.embed", lambda texts, **_: [[0.0]], raising=False)
-    events, _ = stream(monkeypatch, Services(broken, Scripted(INTENT, FACETS, REPLY)))
+    events, _ = stream(monkeypatch, Services(broken, FakeProvider(INTENT, NO_FACETS, REPLY)))
     assert events[-1]["type"] == "error"
     assert questions(mlflow_store)[0].info.tags["failing_stage"] == "retrieve"
 
@@ -235,7 +223,7 @@ def test_mlflow_failing_does_not_reach_the_reader(store, monkeypatch):
         raise OSError("disk full")
 
     monkeypatch.setattr(tracing, "export", broken)
-    events, written = stream(monkeypatch, Services(store, Scripted(INTENT, FACETS, REPLY)))
+    events, written = stream(monkeypatch, Services(store, FakeProvider(INTENT, NO_FACETS, REPLY)))
     assert events[-1]["type"] == "done" and len(written) == 1
 
 

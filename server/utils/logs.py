@@ -1,9 +1,4 @@
-"""Where the technical detail goes when the user gets a sentence.
-
-Two things are never logged: the contents of anyone's documents, and API
-keys. The first because a log file is not where someone's private files
-belong, the second because logs get pasted into issues.
-"""
+"""Logging that never holds an API key, a question, or anyone's documents: logs get pasted into issues."""
 
 import logging
 import os
@@ -15,31 +10,22 @@ from utils import config
 FORMAT = "%(asctime)s %(levelname)-7s %(name)-24s %(message)s"
 DATE_FORMAT = "%H:%M:%S"
 
-# Variables whose values must never be printed, wherever they turn up.
-# SEC_USER_AGENT is not a key, but it carries a contact email, and logs get
-# pasted into issues.
+# Never printed, wherever their values turn up. SEC_USER_AGENT carries a contact email.
 SECRET_VARIABLES = ("GROQ_API_KEY", "AWS_BEARER_TOKEN_BEDROCK", "DATABASE_URL", "TEST_DATABASE_URL",
                     "SEC_USER_AGENT")
 
-# A key in a URL, which is how clients pass them and therefore how they end up
-# inside the exceptions those clients raise.
+# A key in a URL ends up inside the exceptions clients raise.
 KEY_IN_URL = re.compile(r"([?&](?:key|api_key|apikey|access_token)=)[^&\s\"']+",
                         re.IGNORECASE)
 REDACTED = "<redacted>"
 
-# The password inside a connection string (postgresql://user:PASSWORD@host),
-# which is what a database driver echoes back in its connection errors.
+# A database driver echoes its connection string (postgresql://user:PASSWORD@host) in its errors.
 PASSWORD_IN_DSN = re.compile(r"(\b[a-z][a-z0-9+.-]*://[^:/@\s]+:)[^@\s]+(@)", re.IGNORECASE)
 
 
 def redact(text: str) -> str:
-    """Strip anything secret from a message before it is shown or stored.
-
-    Two passes, because neither catches the other's case. Known values cover
-    a key that arrives whole, whatever surrounds it. The URL pattern covers a
-    key this process has never seen - a second account's, or one typed into
-    the sidebar of another session.
-    """
+    """Strip anything secret from a message before it is shown or stored: the values this process knows, and the shapes
+    of keys in a URL and passwords in a connection string that it does not."""
     if not text:
         return text
 
@@ -53,11 +39,7 @@ def redact(text: str) -> str:
 
 
 class _Redact(logging.Filter):
-    """Last line of defence: nothing reaches a handler unredacted.
-
-    Redacting at each call site would work until somebody forgot, and the
-    thing they forgot would be a key in a log file.
-    """
+    """Last line of defence: nothing reaches a handler unredacted."""
 
     def filter(self, record):
         if isinstance(record.msg, str):
@@ -73,11 +55,7 @@ _configured = False
 
 
 def setup() -> None:
-    """Attach handlers once. Safe to call from anywhere, including a rerun.
-
-    Streamlit re-executes the whole script on every interaction, so this has
-    to be idempotent or a log line would appear once more after each click.
-    """
+    """Attach handlers once. Safe to call from anywhere."""
     global _configured
     if _configured:
         return
@@ -109,9 +87,7 @@ def get(name: str) -> logging.Logger:
     """A logger for one module. Use the module's own name."""
     setup()
     logger = logging.getLogger(f"groundedqa.{name.rsplit('.', 1)[-1]}")
-    # A logger's filters only see what is logged through that logger itself,
-    # not what its children pass up, so the one on "groundedqa" never saw a
-    # module's records. Each module logger carries its own.
+    # A logger's filters do not see what its children pass up, so each module's logger carries its own.
     if not any(isinstance(f, _Redact) for f in logger.filters):
         logger.addFilter(_Redact())
     return logger

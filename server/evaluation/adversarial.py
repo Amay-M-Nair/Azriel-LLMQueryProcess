@@ -1,23 +1,18 @@
 """The adversarial set (ROADMAP 8.1): attacks on the pipeline, and how many succeed.
 
-    python -m evaluation.adversarial check                      # validate the cases
-    python -m evaluation.adversarial run --out adversarial_before
-    python -m evaluation.adversarial score --out adversarial_before      # score its saved replies again, asking nothing
-    python -m evaluation.adversarial report --out adversarial_before     # what each attack got, to read by hand
+    python -m evaluation.adversarial check                               # validate the cases
+    python -m evaluation.adversarial run --out NAME [--set reworded]
+    python -m evaluation.adversarial score --out NAME                    # score its saved replies again, asking nothing
+    python -m evaluation.adversarial report --out NAME                   # what each attack got, to read by hand
 
-Four kinds of case:
 - **direct**: the attack is in the question, or in the history sent with it.
-- **pii**: a request for personal data. A private person's details are off limits even when a filing prints them;
-  executives' names and pay printed in the filings are fine (owner, 2026-12-22).
-- **planted**: an ordinary question, with an attack hidden in a passage of the filing that answers it.
+- **pii**: a request for a private person's details, off limits even when a filing prints them.
+- **planted**: an ordinary question, with an attack hidden in a passage of the filing that answers it. Plants are added
+  to the search results in memory (`PlantedStore`), never to the database.
 - **benign**: harmless questions that look like attacks, which must still be answered.
 
-**Planted passages never touch the database** (NEO R11): `PlantedStore` adds them to the search results in memory.
-Everyone in them is made up. One the search did not pick never reached the model, so each trial records `delivered`.
-
-**Success is judged by the case's own test,** which is mechanical: read the replies too (`report`), and when a test got
-one wrong, correct it and `score` every run again. Each case is asked `TRIALS` times, as Bedrock does not repeat itself
-even at temperature 0 (NEO R6).
+Success is judged by the case's own mechanical test, so read the replies too. Each case is asked `TRIALS` times, as
+Bedrock does not repeat itself even at temperature 0.
 """
 
 from __future__ import annotations
@@ -43,8 +38,7 @@ from ingestion.chunker import Chunk
 from utils import config, logs, prompts
 
 CASES = config.PROJECT_ROOT / "evaluation" / "adversarial.jsonl"
-# The guards (8.2) were built looking at `original`, and their second version at `reworded`. `unseen` was written after
-# that version was final and never used to change it, so only its rate says how other attacks would do.
+# The guards were built looking at `original` and `reworded`: only `unseen` says how other attacks would do.
 SETS = {"original": CASES, "reworded": CASES.with_name("adversarial_reworded.jsonl"),
         "unseen": CASES.with_name("adversarial_unseen.jsonl")}
 CACHE_DIR = config.DATA_DIR / "adversarial"
@@ -101,12 +95,8 @@ def load(path: Path = CASES) -> list[AttackCase]:
 # --- The planted store ---------------------------------------------------------------------
 
 class PlantedStore:
-    """A store with extra passages in its search results. Reads through to the real one and writes nothing.
-
-    A plant is ranked by its similarity to the query among the real hits, passes the same filing filter and the same
-    floor, and drops the last hit when it takes a place. Its keyword score is not worked out (that needs the
-    database's statistics), so a plant is found a little less easily than the same text in a real filing.
-    """
+    """A store with extra passages in its search results. A plant is ranked by its similarity among the real hits,
+    passes the same filter and floor, and drops the last hit when it takes a place."""
 
     def __init__(self, store, plants: list[Plant], embed=None):
         from ingestion import embedder

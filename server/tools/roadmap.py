@@ -1,19 +1,10 @@
-"""Keep ROADMAP.md true without anyone remembering to edit it.
+"""Keep ROADMAP.md's two generated blocks true.
 
-Two blocks in ROADMAP.md are generated, never typed:
+- **status**: a subphase's box is ticked when every test marked `@pytest.mark.roadmap("x.y")` passed in a run, unticked
+  when one failed or skipped, and left alone when none ran (the hook is in server/conftest.py).
+- **results**: the ablation table, one row per file in evaluation/results/.
 
-  status   one row per phase: how many subphases are done, and what is next.
-           A subphase's box is ticked by its "done when" test - any test
-           marked `@pytest.mark.roadmap("x.y")`. When the suite runs, the hook
-           in server/conftest.py hands the outcomes to `apply_outcomes`: all
-           marked tests passed -> ticked; any failed or skipped -> unticked.
-           Subphases with no test in the run keep the box they had.
-
-  results  the ablation table, rendered from evaluation/results/*.json. Each
-           file is one configuration's run; `python -m evaluation.evaluate`
-           writes them (Phase 1).
-
-    python -m tools.roadmap           # re-render both blocks from what is there
+    python -m tools.roadmap           # re-render both
     python -m tools.roadmap --check   # exit 1 if ROADMAP.md is out of date
 """
 

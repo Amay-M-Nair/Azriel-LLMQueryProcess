@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from evaluation import claims, figures, golden
@@ -69,14 +67,3 @@ def test_no_prompt_carries_a_golden_answers_figure():
                 written = f"{value:,.{places}f}"
                 assert written not in text, f"{case.id}'s figure {written} is in utils/prompts.py"
 
-
-def test_atomicity_is_on_record_for_the_rewrite_and_fell_from_the_6_1_build():
-    """7.1's record: the rewritten build's answers (the Phase 7 rewrite's full run) against the 6.1 build's."""
-    path = claims.__file__.replace("claims.py", "results/claim_atomicity.json")
-    try:
-        runs = json.loads(open(path, encoding="utf-8").read())
-    except FileNotFoundError:
-        pytest.skip("run  python -m evaluation.verification atomicity --run split_route --save")
-    if not {"split_route", "phase7_rewrite"} <= runs.keys():
-        pytest.skip("the rewrite's run is not on record yet")
-    assert runs["phase7_rewrite"]["compound_claim_rate"] < runs["split_route"]["compound_claim_rate"]

@@ -1,20 +1,16 @@
 """RAGAS with DeepSeek on AWS Bedrock as the judge, every grade cached (ROADMAP 1.6).
 
-    python -m evaluation.judge --ping           # one tiny call: is the judge reachable?
-    python -m evaluation.judge                  # grade 5 answered cases, one per type
-    python -m evaluation.judge --ids a b c      # these cases
+    python -m evaluation.judge       # one tiny call: is the judge reachable?
 """
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import hashlib
 import json
 import os
 import re
 import sys
-import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,12 +22,10 @@ from utils import config, logs
 log = logs.get(__name__)
 
 METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall", "answer_correctness")
-REPORT = config.PROJECT_ROOT / "evaluation" / "results" / "ragas_check.json"
 
 # What each RAGAS metric is given.
 ARGUMENTS: dict[str, Callable[["Sample"], dict]] = {
-    # Faithfulness also reads what the calculator worked out on the split route (6.1): a
-    # result such as Q4 = year less nine months is stated by no passage, yet rests on them.
+    # Faithfulness also reads what the calculator worked out: no passage states it, yet it rests on them.
     "faithfulness": lambda s: {"user_input": s.user_input, "response": s.response,
                                "retrieved_contexts": list(s.contexts) + list(s.worked)},
     "answer_relevancy": lambda s: {"user_input": s.user_input, "response": s.response},
@@ -43,25 +37,16 @@ ARGUMENTS: dict[str, Callable[["Sample"], dict]] = {
                                      "reference": s.reference},
 }
 
-# Settings that change what a metric's grade means. Passed to the metric, and part
-# of every grade's key, so changing one re-grades that metric only.
+# Part of every grade's key, so changing one re-grades that metric only.
 METRIC_SETTINGS: dict[str, dict] = {
-    # RAGAS's default strictness=3 sends one prompt three times and averages. The
-    # call cache answers the second and third from the first, so 3 would only
-    # pretend to average: 1 says what actually happens.
+    # RAGAS's default asks three times and averages, but the call cache would answer the second and third.
     "answer_relevancy": {"strictness": 1},
-    # Facts only. RAGAS's default gives 25% to embedding similarity with the
-    # reference, which pays a wrong figure on the right topic: an answer that put
-    # Apple's Services at $35B (the filing says $109B) scored 0.45.
+    # Facts only: RAGAS's default gives 25% to similarity, which pays a wrong figure on the right topic.
     "answer_correctness": {"weights": [1.0, 0.0]},
 }
 
 
-# What the passage metrics are when the pipeline retrieved nothing (a question it
-# routed to "clarify", say), which RAGAS refuses to score. Context precision and
-# recall are 0: no passage was useful, none held what the reference needs.
-# Faithfulness does not apply: a reply with no passages makes no claim from them.
-# None is left out of the mean, and the result's n says how many were.
+# When nothing was retrieved, which RAGAS refuses to score. None (no claim from passages) is left out of the mean.
 NO_PASSAGES: dict[str, float | None] = {"context_precision": 0.0, "context_recall": 0.0, "faithfulness": None}
 
 
@@ -293,37 +278,6 @@ def answerable(cases: list[golden.GoldenCase]) -> list[golden.GoldenCase]:
     return [c for c in cases if c.spans]
 
 
-def default_cases(cases: list[golden.GoldenCase], n: int = 5) -> list[golden.GoldenCase]:
-    """The first answerable case of each type, in a fixed order, until there are n."""
-    order = [golden.QuestionType.TABLE_LOOKUP, golden.QuestionType.TEXT_LOOKUP, golden.QuestionType.CROSS_PERIOD,
-             golden.QuestionType.DEFINITION, golden.QuestionType.SUMMARY, golden.QuestionType.FOLLOW_UP]
-    picked = []
-    for t in order:
-        found = next((c for c in answerable(cases) if c.type is t), None)
-        if found:
-            picked.append(found)
-    return picked[:n]
-
-
-def record(report: GradeReport, judge: str, answers_from: str, path: Path = REPORT) -> dict:
-    """Append this run to evaluation/results/ragas_check.json and return the whole file."""
-    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"runs": []}
-    data["judge"] = judge
-    data["answers"] = answers_from
-    data["scores"] = report.scores()
-    data["runs"].append({
-        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "judge": judge,
-        "graded": len(report.rows),
-        "cache_hits": report.cache_hits,
-        "judge_calls": report.judge_calls,
-        "errors": len(report.errors),
-    })
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
-    return data
-
-
 def ping() -> int:
     """One tiny call to the judge model; if it is refused, list the models the key can reach."""
     from openai import OpenAI
@@ -346,49 +300,6 @@ def ping() -> int:
     return 0
 
 
-def main(argv: list[str]) -> int:
-    from evaluation import answers
-
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--ids", nargs="*", help="case ids (default: one answered case per type, 5 in all)")
-    parser.add_argument("--ping", action="store_true", help="one tiny call: is the judge reachable?")
-    args = parser.parse_args(argv)
-    logs.setup()
-    if args.ping:
-        return ping()
-
-    pool = golden.load(golden.GOLDEN)
-    chosen = [c for c in pool if c.id in set(args.ids)] if args.ids else default_cases(pool)
-    skipped = [c.id for c in chosen if not c.spans]
-    if skipped:
-        print(f"  not graded by RAGAS (unanswerable, scored by refusal accuracy in 5.4): {', '.join(skipped)}")
-    chosen = answerable(chosen)
-    store = answers.load_store()
-    answer_dir = config.ANSWER_CACHE_DIR / answers.fingerprint()
-    samples = []
-    for case in chosen:
-        print(f"  answering {case.id}", flush=True)
-        samples.append(sample_for(case, answers.answer(case, store, answer_dir)))
-
-    metrics, calls = make_judge()
-    judge = judge_name()
-    cache = ScoreCache(config.JUDGE_CACHE_DIR / "scores.jsonl")
-    started = time.monotonic()
-    report = asyncio.run(grade(samples, metrics, cache, judge, calls,
-                               on_progress=lambda m: print(f"  {m}", flush=True)))
-    record(report, judge, answer_dir.name)
-
-    print(f"\nanswers {answer_dir.name}; judge {config.JUDGE_MODEL}")
-    print(f"{'case':38}" + "".join(f"{m[:12]:>13}" for m in METRICS))
-    for case_id, scores in report.scores().items():
-        cells = "".join(f"{'—' if scores.get(m) is None else format(scores[m], '.2f'):>13}" for m in METRICS)
-        print(f"{case_id:38}{cells}")
-    print(f"\n{len(report.rows)} grades: {report.cache_hits} from cache, {report.judge_calls} judge calls, "
-          f"{time.monotonic() - started:.0f}s")
-    for row in report.errors:
-        print(f"  ERROR {row['case_id']} / {row['metric']}: {row['error'][:200]}")
-    return 1 if report.errors else 0
-
-
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    logs.setup()
+    sys.exit(ping())

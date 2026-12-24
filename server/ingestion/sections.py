@@ -1,34 +1,16 @@
 """Which part of a 10-K or 10-Q each stretch of a filing's text belongs to (ROADMAP 4.1).
 
-`sections(text, form)` splits the visible text of a filing - exactly the text
-`document_loader.html_text` gives, so character offsets (the golden set's
-spans, the chunks' own) mean the same thing before and after - into named
-sections: "Business", "Risk Factors", "MD&A", "Financial Statements", ...
+`sections(text, form)` splits the text `document_loader.html_text` gives into named sections ("Risk Factors", "MD&A").
+The two forms number their Items differently, so a section is a name, never a number. Text before the first Item is
+"Cover".
 
-The two forms number their Items differently (a 10-K's Item 7 is MD&A, a
-10-Q's is Part I Item 2), so a section is stored as a name, never a number.
-Text before the first Item is "Cover".
-
-How the Items are found, from what the 72 pinned filings showed:
-
-1. **Item headings.** A line that starts "Item 7." (or "ITEM 7. |", "Item 7 -",
-   "Item 7.Management's...") and goes on with *that Item's own title*. Requiring
-   the title is what keeps out running page headers ("PART II / Item 8" on every
-   page of Microsoft's filings) and sentences that mention an Item.
-2. **Not the table of contents.** A line ending in a page number ("| 24",
-   "| 9-31") is a contents entry. So is an entry whose next lines are page-
-   numbered entries (JPMorgan's 10-Q lists "Item 1. | Financial Statements"
-   with its statements under it). Then, of what is left, the longest run of
-   Items in their proper order is kept, preferring the later of two candidates
-   for the same Item: a contents entry without a page number comes before the
-   real heading, never after it.
-3. **Items that only point elsewhere.** JPMorgan and Chevron file their MD&A and
-   financial statements as a separate block ("appears on pages 46-160", "is
-   presented in the Financial Table of Contents"), after Item 14 or 15. Inside
-   such a pointer Item, in an Exhibits Item, and in the Cover, the filing's own
-   headings for those blocks start sections too: "Management's discussion and
-   analysis", "Report of Independent Registered Public Accounting Firm",
-   "Notes to consolidated financial statements" and a few more (`_RELOCATED`).
+1. **Item headings:** a line that starts "Item 7." and goes on with that Item's own title, which keeps out page headers
+   and sentences that mention an Item.
+2. **Not the table of contents:** page-numbered lines, or a line with page-numbered entries under it. Of what is left,
+   the longest run of Items in order is kept, preferring the later of two candidates: a contents entry comes before the
+   real heading.
+3. **Items that only point elsewhere:** JPMorgan and Chevron file their MD&A and statements as a separate block. Inside
+   such an Item, an Exhibits Item and the Cover, the block's own headings start sections too (`_RELOCATED`).
 """
 
 from __future__ import annotations
@@ -39,8 +21,7 @@ from dataclasses import dataclass
 
 COVER = "Cover"
 
-# (key, section name, title pattern). The key is the Item as the form numbers it;
-# the order of each list is the order the Items must appear in.
+# (the Item as the form numbers it, section name, title pattern), in the order the Items must appear.
 _TEN_K = [
     ("1", "Business", r"business"),
     ("1A", "Risk Factors", r"risk\s+factors"),
@@ -81,9 +62,6 @@ _TEN_Q = [
 ]
 ITEMS = {"10-K": _TEN_K, "10-Q": _TEN_Q}
 
-#: Every name a section can have.
-NAMES = frozenset([COVER] + [name for items in ITEMS.values() for _, name, _ in items])
-
 # "Item 7." / "ITEM 7. |" / "Item 7 —" / "Item 1.Financial" / "Item 1A |"
 _ITEM_LINE = re.compile(r"^item\s*(\d{1,2}[a-c]?)\s*(?:[.:—–-]\s*)?(?:\|\s*)?(.+)$", re.IGNORECASE)
 # A contents entry ends with its page: "| 24", "| 9-31", "| 70 through 107".
@@ -91,14 +69,11 @@ _PAGE_END = re.compile(r"\|\s*\d{1,3}(\s*([-–]|through|to)\s*\d{1,3})?\s*$")
 # ...or has it on the next line by itself (Microsoft's contents).
 _PAGE_ALONE = re.compile(r"^\s*\d{1,3}\s*$")
 
-# Headings of the blocks a pointer Item sends the reader to. Matched against a
-# whole line, before any " | " cell (Chevron prints "| Financial Table of Contents"
-# beside its page headers).
+# Headings of the blocks a pointer Item sends the reader to, matched against a whole line, before any " | " cell.
 _UNAUDITED = r"(\s*\(unaudited\))?:?"
 _RELOCATED = [
     ("MD&A", r"management.s\s+discussion\s+and\s+analysis(\s+of\s+financial\s+condition\s+and\s+results\s+of\s+operations)?:?"),
-    # JPMorgan opens its 10-Q's MD&A with this table, and puts it just before
-    # the MD&A in its 10-K ("Three-Year Summary of ..."), outside any Item.
+    # JPMorgan opens its MD&A with this table, outside any Item in its 10-K.
     ("MD&A", r"(three-year\s+summary\s+of\s+)?consolidated\s+financial\s+highlights" + _UNAUDITED),
     ("Financial Statements", r"reports?\s+of\s+independent\s+registered\s+public\s+accounting\s+firm.*"),
     ("Financial Statements", r"reports?\s+of\s+management"),
@@ -106,12 +81,10 @@ _RELOCATED = [
     ("Financial Statements", r"consolidated\s+financial\s+statements:?"),
     # Plural only: Chevron's MD&A has a part called "Consolidated Statement of Income".
     ("Financial Statements", r"consolidated\s+statements\s+of\s+income" + _UNAUDITED),
-    # JPMorgan lists its glossary under Item 8 (10-K) and Item 1 (10-Q).
     ("Financial Statements", r"glossary\s+of\s+terms\s+and\s+acronyms"),
     ("Market for Common Equity", r"five-year\s+stock\s+performance"),        # JPMorgan's Item 5 points here
 ]
-# A relocated section shorter than this is a list naming those blocks (an
-# exhibits index, a contents page), not the block itself.
+# A relocated section shorter than this is a list naming those blocks, not the block itself.
 _RELOCATED_MIN_CHARS = 1000
 # What an Item that only points elsewhere says, near its start.
 _POINTER = re.compile(
@@ -140,8 +113,8 @@ def _lines(text: str) -> list[tuple[int, str]]:
 
 
 def _is_contents(lines: list[tuple[int, str]], i: int) -> bool:
-    """For a relocated block's heading: a contents entry, page-numbered itself
-    (on its line or the next), or with page-numbered entries listed under it."""
+    """A relocated block's heading that is a contents entry: page-numbered itself (on its line or the next), or with
+    page-numbered entries under it."""
     if _PAGE_END.search(lines[i][1]):
         return True
     following = [line for _, line in lines[i + 1:i + 4]]
@@ -154,11 +127,8 @@ _CONTENTS_LOOKAHEAD = 60
 
 
 def _leads_contents(lines: list[tuple[int, str]], i: int) -> bool:
-    """For an Item heading: a contents entry, page-numbered itself, or with
-    mostly page-numbered lines between it and the next Item line (JPMorgan's
-    10-Q lists its statements under "Item 1. | Financial Statements").
-    Looking only at the next few lines is not enough: Apple's Item 8 opens with
-    an index of its statements, page numbers and all, and is the real heading."""
+    """An Item heading that is a contents entry: page-numbered itself, or with mostly page-numbered lines before the
+    next Item. The next few lines alone are not enough: Apple's real Item 8 opens with an index of its statements."""
     if _PAGE_END.search(lines[i][1]):
         return True
     paged = total = 0
@@ -187,8 +157,8 @@ def _candidates(lines, items):
 
 
 def _ordered(candidates):
-    """The longest run of candidates whose Items are in order, preferring later
-    candidates where two runs are as long (a contents entry comes first)."""
+    """The longest run of candidates whose Items are in order, preferring later candidates where two runs are as long.
+    """
     best: list[tuple[int, int]] = []          # (length, previous index)
     for i, (k, _, _) in enumerate(candidates):
         length, previous = 1, -1
@@ -243,8 +213,8 @@ def sections(text: str, form: str) -> list[Section]:
 
 
 def _merge(starts, length):
-    """Sections from their starts, a repeated name (a page header) continuing
-    the section it repeats. Each comes with whether a relocated heading began it."""
+    """Sections from their starts, a repeated name (a page header) continuing the section it repeats, each with whether
+    a relocated heading began it."""
     out: list[tuple[Section, bool]] = []
     previous_end, current, heading, relocated_ = 0, COVER, "", False
     for pos, name, line, is_relocated in starts:
@@ -264,9 +234,7 @@ def section_at(found: list[Section], position: int) -> str:
 
 
 def section_of(found: list[Section], start: int, end: int) -> str:
-    """The section holding most of the stretch [start, end): a chunk that runs
-    across a heading belongs where most of its text is. An unlocated stretch
-    (-1) is the Cover's only if the filing has no sections at all."""
+    """The section holding most of the stretch [start, end). An unlocated stretch (-1) is the first section's."""
     if start < 0 or end <= start:
         return section_at(found, max(start, 0))
     first = max(bisect_right([s.start for s in found], start) - 1, 0)

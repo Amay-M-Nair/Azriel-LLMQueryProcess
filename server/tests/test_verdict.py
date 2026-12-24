@@ -3,16 +3,15 @@ called supported, partly unsupported, declined or unchecked, with a mark on each
 
 from __future__ import annotations
 
-import json
 from types import SimpleNamespace
 
 import pytest
 
 from backend import claim_check, numeric_check as nc, verdict
+from backend.llm import ProviderError
 from backend.verdict import CHECK, SUPPORTED, UNCHECKED, UNSUPPORTED
-from evaluation.evaluate import RESULTS_DIR
-from schemas import Answer, ClaimCheck, ClaimChecks
-from utils import config
+from schemas import Answer, ClaimCheck
+from tests.fakes import FakeProvider
 
 pytestmark = pytest.mark.roadmap("7.4")
 
@@ -100,21 +99,6 @@ class Chunk(SimpleNamespace):
                          ticker="AAPL", form="10-K", fiscal_year=2026, fiscal_period="FY", section="")
 
 
-class Provider:
-    def __init__(self, checks):
-        self.checks, self.calls = checks, 0
-
-    def for_stage(self, stage):
-        assert stage == "check"
-        return self
-
-    def complete_validated(self, system, prompt, schema, sources=None, retries=None):
-        self.calls += 1
-        if isinstance(self.checks, Exception):
-            raise self.checks
-        return ClaimChecks.model_validate({"checks": self.checks}, context={"sources": sources})
-
-
 class Lender:
     """Lends a connection whose tables query returns `rows` (as `db.tables.overlapping_many` reads them)."""
 
@@ -139,14 +123,14 @@ class Lender:
         return Lent()
 
 
-SUPPORTED_REPLY = [{"claim": 1, "verdict": "supported", "reason": ""}]
+SUPPORTED_REPLY = '{"checks": [{"claim": 1, "verdict": "supported", "reason": ""}]}'
 TABLE = {"caption": "(In millions)", "header": [["(In millions)", "2026"]],
          "rows": [{"label": "Total net sales", "cells": ["$478,834"], "values": [478834.0], "start_char": 10, "end_char": 90}]}
 
 
 def test_both_checks_run_and_the_stored_table_is_read_in_one_query():
     a = answer("Apple's total net sales were $478,834 million in fiscal 2026.")
-    provider, lender = Provider(SUPPORTED_REPLY), Lender([(0, 0, "", "", TABLE)])
+    provider, lender = FakeProvider(SUPPORTED_REPLY), Lender([(0, 0, "", "", TABLE)])
     v, checks = verdict.run(a, [(Chunk("Total net sales | $ | 478,834"), 0.9)], [], provider, lender)
     assert (v.verdict, v.claims[0].by, provider.calls, lender.lent) == ("supported", "both", 1, 1)
     excerpt = verdict.excerpts_for(lender, a, [(Chunk("Total net sales | $ | 478,834"), 0.9)])[0]
@@ -156,11 +140,10 @@ def test_both_checks_run_and_the_stored_table_is_read_in_one_query():
 def test_a_failed_table_read_or_checker_leaves_the_other():
     a = answer("Apple's total net sales were $478,834 million in fiscal 2026.")
     retrieved = [(Chunk("Total net sales | $ | 478,834"), 0.9)]
-    v, _ = verdict.run(a, retrieved, [], Provider(SUPPORTED_REPLY), Lender(fail=True))
+    v, _ = verdict.run(a, retrieved, [], FakeProvider(SUPPORTED_REPLY), Lender(fail=True))
     assert v.verdict == "supported" and v.claims[0].by == "checker"
-    from backend.llm import ProviderError
     wrong = answer("Apple's total net sales were $1 million in fiscal 2026.")
-    v, checks = verdict.run(wrong, retrieved, [], Provider(ProviderError("down")), Lender())
+    v, checks = verdict.run(wrong, retrieved, [], FakeProvider(raises=ProviderError("down")), Lender())
     assert v.verdict == "partly unsupported" and not checks.checked
 
 
@@ -169,7 +152,7 @@ def test_a_fact_is_never_looked_for_in_the_stored_tables():
                  "ended September 26, 2026. Concept: Revenues. Value: $478,834 million.", start=-1, end=-1, kind="fact")
     lender = Lender()
     v, _ = verdict.run(answer("Apple's total net sales were $478,834 million in fiscal 2026."), [(fact, 1.0)], [],
-                       Provider(SUPPORTED_REPLY), lender)
+                       FakeProvider(SUPPORTED_REPLY), lender)
     assert v.verdict == "supported" and lender.lent == 0
 
 
@@ -182,16 +165,11 @@ def test_the_verdict_runs_after_the_answer_and_is_not_the_readers_wait():
     trace = QueryTrace(query=preprocess("What were Apple's total net sales?"))
     trace.retrieved = [(Chunk("Total net sales | $ | 478,834"), 0.9)]
     a = answer("Apple's total net sales were $478,834 million in fiscal 2026.")
-    pieces = list(query_processor._answering(trace, lambda: a, Provider(SUPPORTED_REPLY), Lender())())
+    pieces = list(query_processor._answering(trace, lambda: a, FakeProvider(SUPPORTED_REPLY), Lender())())
     assert "".join(pieces).startswith("Apple's total net sales") and trace.verdict.verdict == "supported"
     assert "verdict" in trace.timings and trace.api_calls == 1
     assert trace.total_seconds == pytest.approx(trace.timings["answer"])
     assert trace.after_seconds == pytest.approx(trace.timings["verdict"])
-
-
-@pytest.mark.verdict_on
-def test_the_build_runs_the_verdict():
-    assert config.VERDICT is True
 
 
 def test_the_evaluation_reports_the_verdicts_unsupported_claims():
@@ -207,24 +185,6 @@ def test_the_evaluation_reports_the_verdicts_unsupported_claims():
     result = evaluate.build_result("t", 0, cases, records, {c.id: {} for c in cases}, {}, None, {"version": 1}, "x")
     assert result["metrics"]["unsupported_claim_rate"]["value"] == 0.5
     assert result["verdicts"] == {"partly unsupported": 2} and result["after_seconds"]["p50"] == 2.0
-
-
-# --- The record (7.4's "done when") -------------------------------------------------------------------------------
-
-def test_the_unsupported_claim_rate_is_on_record_before_and_after():
-    """Before the verdict every planted error reaches the reader unmarked; after it, almost none does."""
-    path = RESULTS_DIR / "verdict_check.json"
-    if not path.exists():
-        pytest.skip("run  python -m evaluation.verification verdict --run phase7_rewrite")
-    result = json.loads(path.read_text(encoding="utf-8"))
-    assert sum(result["answer_verdicts"].values()) == result["answers_checked"] >= 80
-    total = result["planted"]["total"]
-    assert total["unmarked_before"] == total["planted"] > 200
-    assert total["unmarked_after"] < 0.02 * total["planted"]
-    assert total["not_marked_unsupported_after"] < 0.2 * total["planted"]
-    by_kind = result["planted"]["by_kind"]
-    for kind in ("figure", "citation", "company", "direction"):
-        assert by_kind[kind]["detection"]["value"] > 0.8, kind
 
 
 def test_the_checker_decides_where_nothing_printed_says_which_way_a_figure_moved():

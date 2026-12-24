@@ -1,8 +1,5 @@
-"""The current pipeline stays within evaluation/thresholds.json (ROADMAP 1.9).
-
-The last test is the harness itself: it reads the run the thresholds name and
-fails on any shortfall. The rest check the rule on hand-made runs.
-"""
+"""The current pipeline stays within evaluation/thresholds.json (ROADMAP 1.9): the rule on hand-made runs, then the run
+the thresholds name."""
 
 import json
 import math

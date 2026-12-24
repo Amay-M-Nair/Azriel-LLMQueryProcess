@@ -131,40 +131,11 @@ def bootstrap_ci(values: Sequence[float], statistic: Callable[[np.ndarray], floa
     return point, float(low), float(high)
 
 
-def paired_difference(a: Sequence[float], b: Sequence[float], resamples: int = DEFAULT_RESAMPLES,
-                      confidence: float = 0.95, seed: int = DEFAULT_SEED) -> tuple[float, float, float]:
-    """mean(b - a) with a bootstrap interval, over questions both configurations scored.
-
-    If the interval excludes 0, b differs from a by more than resampling the
-    questions would explain.
-    """
-    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
-    if a.shape != b.shape:
-        raise ValueError("a paired comparison needs both configurations scored on the same questions")
-    return bootstrap_ci(b - a, resamples=resamples, confidence=confidence, seed=seed)
-
-
-def summarize(per_question: Sequence[dict[str, float]], resamples: int = DEFAULT_RESAMPLES,
-              seed: int = DEFAULT_SEED) -> dict[str, dict]:
-    """{metric: {"value", "ci": [low, high], "n"}} in the shape the Results table reads."""
-    out = {}
-    for name in per_question[0] if per_question else []:
-        values = np.array([q[name] for q in per_question], dtype=float)
-        value, low, high = bootstrap_ci(values, resamples=resamples, seed=seed)
-        key = "mrr" if name == "reciprocal_rank" else name
-        out[key] = {"value": value, "ci": [low, high], "n": int(np.sum(~np.isnan(values)))}
-    return out
-
-
 # --- Agreement between raters ----------------------------------------------------------
 
 def cohens_kappa(a: Sequence, b: Sequence) -> float:
-    """Agreement between two raters' labels beyond chance: (p_o - p_e) / (1 - p_e).
-
-    p_o is how often they agree; p_e is how often they would agree by chance,
-    each labelling at their own observed rates. NaN when p_e is 1: both used a
-    single label and the same one throughout, so agreement says nothing.
-    """
+    """Agreement between two raters' labels beyond chance: (p_o - p_e) / (1 - p_e). NaN when both used a single label
+    throughout, so agreement says nothing."""
     a, b = np.asarray(a), np.asarray(b)
     if a.shape != b.shape or a.ndim != 1 or a.size == 0:
         raise ValueError("kappa needs two equally long, non-empty lists of labels")

@@ -1,21 +1,14 @@
-"""HyDE (ROADMAP 5.3): search with the passage that would answer the question.
-
-Never takes the question down: a failed call or an invalid reply leaves the
-question searched alone.
-"""
+"""HyDE (ROADMAP 5.3): search with the passage that would answer the question."""
 
 import re
 from dataclasses import dataclass
 
-from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady
+from backend.llm import Provider, attempt
 from schemas import HypotheticalPassage
-from utils import logs, prompts
+from utils import prompts
 
-log = logs.get(__name__)
-
-#: A figure: a number standing on its own, with any currency sign, separators,
-#: decimals or percent sign. Years ("fiscal 2026") are put back by `scrub`; a
-#: number joined to letters is a name, not a figure ("Q3", "10-K"), and stays.
+WRITTEN = "written by the model"
+#: A number standing on its own, with any currency or percent sign. One joined to letters is a name ("Q3", "10-K").
 FIGURE = re.compile(r"(?<![\w.$-])\$?\d[\d,]*(?:\.\d+)?%?(?![\w-])")
 
 
@@ -38,7 +31,7 @@ class Hypothetical:
 
     @property
     def cost_a_call(self) -> bool:
-        return self.reason == "written by the model"
+        return self.reason == WRITTEN
 
 
 def write(question: str, provider: Provider | None = None) -> Hypothetical:
@@ -49,15 +42,6 @@ def write(question: str, provider: Provider | None = None) -> Hypothetical:
         return Hypothetical(None, "no provider to write with")
 
     system, user = prompts.hyde_prompt(question)
-    try:
-        reply = provider.for_stage("hyde").complete_validated(system, user, HypotheticalPassage)
-    except InvalidReply as exc:
-        log.info("hypothetical passage did not validate: %s", exc)
-        return Hypothetical(None, "the passage did not validate")
-    except (ProviderNotReady, ProviderError) as exc:
-        log.info("HyDE unavailable: %s", logs.redact(exc))
-        return Hypothetical(None, "HyDE call failed")
-    except Exception:  # never let this sink the question
-        log.warning("writing the hypothetical passage failed", exc_info=True)
-        return Hypothetical(None, "HyDE call failed")
-    return Hypothetical(scrub(reply.passage), "written by the model")
+    reply, why = attempt(lambda: provider.for_stage("hyde").complete_validated(system, user, HypotheticalPassage),
+                         "the passage", "HyDE call")
+    return Hypothetical(scrub(reply.passage) if reply else None, why or WRITTEN)

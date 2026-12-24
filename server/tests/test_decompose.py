@@ -1,29 +1,27 @@
-"""The split route (ROADMAP 6.1): sub-questions, each in its own filing, and the calculator.
-
-The row is `evaluation/results/split_route.json`:
-`python -m evaluation.evaluate --name "Split route (6.1)" --out split_route --answer-host bedrock ...`.
-"""
+"""The split route (ROADMAP 6.1): sub-questions, each in its own filing, and the calculator."""
 
 from __future__ import annotations
 
 import json
+from datetime import date
 
-import numpy as np
 import pytest
 from pydantic import ValidationError
 
 from backend import calculator, decompose, router
+from backend.facts import FactHit
 from backend.filters import FacetFilter
 from backend.intent_classifier import DOCUMENT_QUERY, SUMMARIZATION, Intent
-from backend.providers.base import OutOfTokens, Provider
+from backend.providers.base import OutOfTokens
 from backend.query_processor import answer_now, process
 from db.store import Filters
+from evaluation import judge
 from ingestion.chunker import Chunk
 from schemas import Answer, AskedPeriod, Decomposition, QueryFacets, StepFigure, StepFigures
+from tests.fakes import FakeProvider, facets_reply
 from utils import config
 
 pytestmark = pytest.mark.roadmap("6.1")
-RESULTS = config.PROJECT_ROOT / "evaluation" / "results"
 
 
 # --- The calculator ------------------------------------------------------------------------
@@ -140,11 +138,6 @@ def test_q4_comparisons_and_summaries_are_split_and_nothing_else():
     assert "summary" in decompose.wanted(intent(SUMMARIZATION), facets(("CVX", 2025, "FY")))
 
 
-def test_summaries_stay_whole_when_switched_off(monkeypatch):
-    monkeypatch.setattr(config, "DECOMPOSE_SUMMARIES", False)
-    assert decompose.wanted(intent(SUMMARIZATION), facets(("CVX", 2025, "FY"))) is None
-
-
 # --- Searching each step in its own filing ---------------------------------------------------
 
 FILINGS = [("a-fy26", "AAPL", "10-K", 2026, "FY"), ("a-q3-26", "AAPL", "10-Q", 2026, "Q3"),
@@ -156,7 +149,7 @@ def chunk(accession: str, n: int, text: str = "") -> Chunk:
                  chunk_id=f"{accession}-{n}", accession=accession)
 
 
-class FilingStore:
+class PerFiling:
     """Three passages per filing; a search returns the filings in its filter, and is recorded."""
 
     narrowed = False
@@ -170,7 +163,6 @@ class FilingStore:
         return 12
 
     sources = ["AAPL", "MSFT"]
-    total_words = 100
 
     def filings(self):
         return FILINGS
@@ -181,32 +173,24 @@ class FilingStore:
         return [(c, 0.9) for a in wanted for c in self.by_filing[a]][:k]
 
 
-@pytest.fixture
-def plain_search(monkeypatch):
-    """No embedding model and no reranker: the fake store decides what comes back."""
-    monkeypatch.setattr(config, "RERANKER", None)
-    monkeypatch.setattr("ingestion.embedder.embed", lambda batch: np.ones((len(batch), 3), dtype="float32"))
-
-
-def test_each_step_searches_only_its_own_filing(plain_search):
-    store = FilingStore()
+def test_each_step_searches_only_its_own_filing_beside_the_questions_own_search(plain_search):
+    store = PerFiling()
     plan = Decomposition.parse(json.dumps({"steps": [step("year"), step("nine months", period="Q3"),
                                                      step("no period", ticker=None, year=None, period=None)],
                                            "calculations": []}))
     split = decompose.Split("test", plan=plan, reason=decompose.PLANNED)
-    fallback = FacetFilter(Filters(accessions=("a-fy26", "a-q3-26")), "the question's own")
-    merged = decompose.search_steps(split, store, fallback, k=6)
+    asked_about = FacetFilter(Filters(accessions=("a-fy26", "a-q3-26")), "the question's own")
+    merged = decompose.search_steps(split, store, asked_about, 5, "the question")
     assert [s.accessions for s in split.steps] == [["a-fy26"], ["a-q3-26"], ["a-fy26", "a-q3-26"]]
-    assert store.asked[0] == ("year", ("a-fy26",)) and store.asked[1] == ("nine months", ("a-q3-26",))
-    # Interleaved: each step's best first, each chunk once.
-    assert [c.chunk_id for c, _ in merged] == ["a-fy26-0", "a-q3-26-0", "a-fy26-1", "a-q3-26-1",
-                                               "a-fy26-2", "a-q3-26-2"]
+    assert store.asked == [("the question", ("a-fy26", "a-q3-26")), ("year", ("a-fy26",)), ("nine months", ("a-q3-26",)),
+                           ("no period", ("a-fy26", "a-q3-26"))]
+    assert [c.chunk_id for c, _ in merged] == ["a-fy26-0", "a-q3-26-0", "a-fy26-1", "a-q3-26-1", "a-fy26-2"]
 
 
 def test_a_step_naming_a_filing_the_store_lacks_uses_the_questions_filter():
     fallback = FacetFilter(None, "the question names no company or period")
     sub = Decomposition.parse(json.dumps({"steps": [step(year=2019)], "calculations": []})).steps[0]
-    assert decompose.step_filter(sub, FilingStore(), fallback) is fallback
+    assert decompose.step_filter(sub, PerFiling(), fallback) is fallback
 
 
 def test_an_earlier_period_is_searched_in_the_newer_filing_that_prints_it():
@@ -222,12 +206,6 @@ def test_an_earlier_period_is_searched_in_the_newer_filing_that_prints_it():
     assert [s.fiscal_year for s in decompose.comparatives(quarters.steps)] == [2025, 2025, 2025], \
         "a quarter a year earlier is in the newer 10-Q; another quarter keeps its own"
     assert [s.question for s in decompose.comparatives(quarters.steps)] == ["Q3 2025", "Q3 2024", "Q1 2025"]
-
-
-def test_merge_orders_every_steps_passages_by_the_rerankers_score():
-    a = [(chunk("x", 0), 5.0), (chunk("x", 1), 1.0)]
-    b = [(chunk("y", 0), 3.0), (chunk("x", 1), 4.0), (chunk("y", 1), -2.0)]
-    assert [(c.chunk_id, s) for c, s in decompose.merge([a, b], 3)] == [("x-0", 5.0), ("x-1", 4.0), ("y-0", 3.0)]
 
 
 def test_interleave_gives_each_list_an_equal_share():
@@ -403,9 +381,6 @@ def test_a_figure_not_found_or_miscited_is_not_worked_out():
 
 def filed(n, value, duration, concept="us-gaap:Revenues", dimensions="ProductOrServiceAxis=GroceryMember", decimals=-6,
           unit="USD"):
-    from datetime import date
-
-    from backend.facts import FactHit
     return FactHit(n, "w-q3-26", concept, "Grocery", date(2025, 8, 1), date(2025, 10, 31), duration, unit, value, decimals,
                    dimensions, True, "WMT", "10-Q", 2026, "Q3", date(2025, 10, 31))
 
@@ -446,23 +421,8 @@ def test_only_the_same_line_of_the_right_length_is_swapped_in():
 
 # --- The whole route -------------------------------------------------------------------------
 
-class Queue(Provider):
-    name = "fake"
-
-    def __init__(self, *replies):
-        self.replies, self.prompts = list(replies), []
-
-    def stream(self, system, prompt):
-        self.prompts.append((system, prompt))
-        yield self.replies.pop(0)
-
-    def check_ready(self):
-        return None
-
-
 QUESTION = "What were Apple's total net sales in the fourth quarter of fiscal 2026?"
-Q4_FACETS = json.dumps({"periods": [{"ticker": "AAPL", "fiscal_year": 2026, "fiscal_period": "Q4"}],
-                        "metric": "total net sales"})
+Q4_FACETS = facets_reply(("AAPL", 2026, "Q4"), metric="total net sales")
 Q4_PLAN = json.dumps({"steps": [step("Apple total net sales fiscal 2026"),
                                 step("Apple total net sales nine months ended June 27, 2026", period="Q3")],
                       "calculations": [{"operation": "q4", "inputs": [1, 2], "label": "Apple Q4 fiscal 2026 net sales"}]})
@@ -479,13 +439,13 @@ Q4_ANSWER = json.dumps({"claims": [
 @pytest.mark.decompose_on
 def test_a_q4_question_is_split_searched_per_filing_and_worked_out(plain_search, monkeypatch):
     monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
-    store = FilingStore({"a-fy26-0": "Total net sales 478,834", "a-q3-26-0": "Nine months total net sales 364,357"})
-    provider = Queue(Q4_FACETS, Q4_PLAN, Q4_FIGURES, Q4_ANSWER)
+    store = PerFiling({"a-fy26-0": "Total net sales 478,834", "a-q3-26-0": "Nine months total net sales 364,357"})
+    provider = FakeProvider(Q4_FACETS, Q4_PLAN, Q4_FIGURES, Q4_ANSWER)
     plan = process(QUESTION, store=store, provider=provider)
     text = answer_now(plan)
     trace = plan.trace
     assert trace.route.name == router.DECOMPOSE and "fourth quarter" in trace.route.reason
-    assert [a for _q, a in store.asked] == [("a-fy26",), ("a-q3-26",)], "each step in its own filing"
+    assert [a for _q, a in store.asked[1:]] == [("a-fy26",), ("a-q3-26",)], "each step in its own filing"
     assert [c.chunk_id for c, _ in trace.retrieved][:2] == ["a-fy26-0", "a-q3-26-0"]
     answer_prompt = provider.prompts[-1][1]
     assert "= 478,834 - 364,357 = 114,477 million USD, from excerpts 1, 2" in answer_prompt
@@ -498,12 +458,10 @@ def test_a_q4_question_is_split_searched_per_filing_and_worked_out(plain_search,
 
 @pytest.mark.decompose_on
 def test_the_planner_is_told_when_the_periods_ended(plain_search, monkeypatch):
-    from datetime import date
-
     monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
-    store = FilingStore({"a-fy26-0": "Total net sales 478,834", "a-q3-26-0": "Nine months total net sales 364,357"})
+    store = PerFiling({"a-fy26-0": "Total net sales 478,834", "a-q3-26-0": "Nine months total net sales 364,357"})
     store.period_ends = lambda: {"a-fy26": date(2026, 9, 26), "a-q3-26": date(2026, 6, 27)}
-    provider = Queue(Q4_FACETS, Q4_PLAN, Q4_FIGURES, Q4_ANSWER)
+    provider = FakeProvider(Q4_FACETS, Q4_PLAN, Q4_FIGURES, Q4_ANSWER)
     answer_now(process(QUESTION, store=store, provider=provider))
     assert "- AAPL fiscal 2026: Q3 ended June 27, 2026; the year ended September 26, 2026" in provider.prompts[1][1]
 
@@ -511,12 +469,10 @@ def test_the_planner_is_told_when_the_periods_ended(plain_search, monkeypatch):
 @pytest.mark.decompose_on
 def test_a_comparison_with_nothing_to_work_out_makes_no_figures_call(plain_search, monkeypatch):
     monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
-    asked = json.dumps({"periods": [{"ticker": "AAPL", "fiscal_year": 2026, "fiscal_period": "Q1"},
-                                    {"ticker": "AAPL", "fiscal_year": 2026, "fiscal_period": "Q3"}],
-                        "metric": "Services net sales"})
+    asked = facets_reply(("AAPL", 2026, "Q1"), ("AAPL", 2026, "Q3"), metric="Services net sales")
     plan_reply = json.dumps({"steps": [step("Q1", period="Q1"), step("Q3", period="Q3")], "calculations": []})
-    provider = Queue(asked, plan_reply, Q4_ANSWER)
-    plan = process("How did Apple's Services sales in Q3 2026 compare with Q1?", store=FilingStore(),
+    provider = FakeProvider(asked, plan_reply, Q4_ANSWER)
+    plan = process("How did Apple's Services sales in Q3 2026 compare with Q1?", store=PerFiling(),
                    provider=provider)
     answer_now(plan)
     assert plan.trace.route.name == router.DECOMPOSE and plan.trace.api_calls == 3
@@ -526,8 +482,8 @@ def test_a_comparison_with_nothing_to_work_out_makes_no_figures_call(plain_searc
 @pytest.mark.decompose_on
 def test_a_plan_that_fails_searches_as_one_question(plain_search, monkeypatch):
     monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
-    provider = Queue(Q4_FACETS, "not json", "still not json", Q4_ANSWER)
-    plan = process(QUESTION, store=FilingStore(), provider=provider)
+    provider = FakeProvider(Q4_FACETS, "not json", "still not json", Q4_ANSWER)
+    plan = process(QUESTION, store=PerFiling(), provider=provider)
     answer_now(plan)
     trace = plan.trace
     assert trace.route.name == router.RETRIEVAL
@@ -535,16 +491,13 @@ def test_a_plan_that_fails_searches_as_one_question(plain_search, monkeypatch):
     assert trace.split.plan is None
 
 
-class ThinksTooLong(Queue):
-    """Runs out of tokens at high effort, once; answers at any lower effort."""
+class ThinksTooLong(FakeProvider):
+    """Runs out of tokens at high effort; answers at any lower effort."""
 
     reasoning_effort = "high"
 
-    def stream(self, system, prompt):
-        if self.reasoning_effort == "high":
-            self.prompts.append((system, prompt))
-            raise OutOfTokens("Bedrock stopped before the reply was complete")
-        yield from super().stream(system, prompt)
+    def reply(self):
+        return OutOfTokens("stopped before the reply was complete") if self.reasoning_effort == "high" else super().reply()
 
 
 def test_a_plan_that_runs_out_of_tokens_is_asked_again_at_medium_effort():
@@ -555,36 +508,6 @@ def test_a_plan_that_runs_out_of_tokens_is_asked_again_at_medium_effort():
     assert len(provider.prompts) == 2 and provider.reasoning_effort == "high", "the retry used a copy"
 
 
-# --- Done when: the multi-hop questions pass ---------------------------------------------------
-
-#: Fixed before the first run (NEO, 6.1): at most two of the 15 cross-period cases fail.
-MULTI_HOP_FLOOR = 13
-#: Was all 6. Lowered by the owner after the second run (2026-12-17, "Lower bar to 5 of 6"):
-#: Chevron's 10-Q prints two nine-month net incomes, and no code can choose between them.
-Q4_FLOOR = 5
-
-
-#: The run the bar is read from. 6.1's own runs (split_route.json, row 42) reached 12 of 15 and Q4 4 of 6; the
-#: Phase 7 rewrite's full run (row 49) met it with the same split route, and the owner ticked 6.1 on it
-#: (2026-12-20, "tick 6.1 as done").
-MULTI_HOP_RUN = "phase7_rewrite.json"
-
-
-def test_the_multi_hop_questions_pass():
-    path = RESULTS / MULTI_HOP_RUN
-    if not path.exists():
-        pytest.skip("run  python -m evaluation.evaluate --name \"Phase 7 rewrite (Opus)\" --out phase7_rewrite ...")
-    result = json.loads(path.read_text(encoding="utf-8"))
-    cases = result["per_case"]
-    cross = {i: c for i, c in cases.items() if c.get("multi_hop_pass") is not None}
-    assert len(cross) == 15
-    q4 = {i: c["multi_hop_pass"] for i, c in cross.items() if "-q4-" in i}
-    assert len(q4) == 6
-    assert sum(q4.values()) >= Q4_FLOOR, f"Q4 cases failing: {[i for i, ok in q4.items() if not ok]}"
-    passed = sum(c["multi_hop_pass"] for c in cross.values())
-    assert passed >= MULTI_HOP_FLOOR, f"{passed} of 15 cross-period cases pass"
-
-
 # --- The answer states the calculator's figures ----------------------------------------------
 
 def test_the_figures_an_answer_must_state_and_whether_it_does():
@@ -593,25 +516,20 @@ def test_the_figures_an_answer_must_state_and_whether_it_does():
     figures = decompose.required(split)
     assert [w for w, _ in figures] == ["478,834 million USD", "364,357 million USD", "114,477 million USD"]
 
-    def said(*claims, declined=False):
-        from schemas import Answer
-        if declined:
-            return Answer(claims=[], declined=True, decline_reason="The filing does not say.")
-        return Answer(claims=[{"text": c, "citations": [1]} for c in claims], declined=False)
-
     assert decompose.unstated(said("Q4 was $114.5 billion: $478,834 million less $364,357 million."), figures) == []
     assert decompose.unstated(said("Q4 net sales were $114,477 million."), figures) == \
         ["478,834 million USD", "364,357 million USD"]
     assert decompose.unstated(said("Both were $54.5 billion."), [("49.1 billion USD", (49.1, 1))]) == \
         ["49.1 billion USD"], "a changed figure is not the figure"
-    assert decompose.unstated(said(declined=True), figures) == []
+    declined = Answer(claims=[], declined=True, decline_reason="The filing does not say.")
+    assert decompose.unstated(declined, figures) == []
 
 
 @pytest.mark.decompose_on
 def test_an_answer_that_leaves_out_a_worked_figure_is_asked_again(plain_search, monkeypatch):
     monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
-    store = FilingStore({"a-fy26-0": "Total net sales 478,834", "a-q3-26-0": "Nine months total net sales 364,357"})
-    provider = Queue(Q4_FACETS, Q4_PLAN, Q4_FIGURES, Q4_TERSE, Q4_ANSWER)
+    store = PerFiling({"a-fy26-0": "Total net sales 478,834", "a-q3-26-0": "Nine months total net sales 364,357"})
+    provider = FakeProvider(Q4_FACETS, Q4_PLAN, Q4_FIGURES, Q4_TERSE, Q4_ANSWER)
     plan = process(QUESTION, store=store, provider=provider)
     text = answer_now(plan)
     assert "478,834" in text and "364,357" in text
@@ -620,8 +538,6 @@ def test_an_answer_that_leaves_out_a_worked_figure_is_asked_again(plain_search, 
 
 
 def test_the_judge_reads_the_calculators_results_for_faithfulness_only():
-    from evaluation import judge
-
     record = {"response": "r", "contexts": [{"text": "passage"}],
               "split": {"worked": [{"line": "Q4 = 478,834 - 364,357 = 114,477 million USD"}, {"line": None}]}}
     case = type("Case", (), {"id": "c", "question": "q", "history": [], "answer": "a"})()

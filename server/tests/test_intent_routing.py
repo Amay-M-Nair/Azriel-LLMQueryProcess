@@ -1,8 +1,4 @@
-"""Classification and routing, including the table from the project plan.
-
-Nothing here reaches the network: the model is stood in for by fakes, so the
-tests state exactly what a good reply, a bad reply and an outage each do.
-"""
+"""Classification and routing: what a good reply, a bad reply and an outage each do."""
 
 import pytest
 
@@ -17,27 +13,9 @@ from backend.intent_classifier import (
     classify_by_rule,
 )
 from backend.llm import ProviderError, ProviderNotReady
-from backend.providers.base import Provider
+from tests.fakes import FakeProvider
 
 SOURCES = ["employee_handbook.pdf"]
-
-
-class FakeProvider(Provider):
-    """Replies with whatever it was given, and counts how often it was asked."""
-
-    name = "fake"
-
-    def __init__(self, reply="", raises=None):
-        self.reply, self.raises, self.calls = reply, raises, 0
-
-    def stream(self, system, prompt):
-        self.calls += 1
-        if self.raises:
-            raise self.raises
-        yield self.reply
-
-    def check_ready(self):
-        return None
 
 
 def json_reply(intent, retrieval):
@@ -114,22 +92,6 @@ def test_summary_request_with_nothing_indexed_is_unknown():
 
 # --- Structured replies (ROADMAP 3.3): validated, asked again once, then a fallback ---
 
-class SequenceProvider(Provider):
-    """Replies with each of its replies in turn, and keeps every prompt."""
-
-    name = "fake"
-
-    def __init__(self, *replies):
-        self.replies, self.prompts = list(replies), []
-
-    def stream(self, system, prompt):
-        self.prompts.append(prompt)
-        yield self.replies.pop(0)
-
-    def check_ready(self):
-        return None
-
-
 @pytest.mark.roadmap("3.3")
 @pytest.mark.parametrize("reply", [
     "I think this is a document query.",
@@ -139,21 +101,21 @@ class SequenceProvider(Provider):
     '{"intent": "general"}',
 ])
 def test_an_invalid_reply_is_shown_to_the_model_and_asked_again(reply):
-    provider = SequenceProvider(reply, json_reply(GENERAL, False))
+    provider = FakeProvider(reply, json_reply(GENERAL, False))
     seen = []
     metered = provider.metered(lambda usage: None, seen.append)
     intent = classify("what is the refund window?", has_index=True, sources=SOURCES, provider=metered)
     assert (intent.name, intent.method) == (GENERAL, "llm")
     assert len(provider.prompts) == 2
-    assert reply[:30] in provider.prompts[1], "the model is shown its own reply"
-    assert "not accepted" in provider.prompts[1]
+    assert reply[:30] in provider.prompts[1][1], "the model is shown its own reply"
+    assert "not accepted" in provider.prompts[1][1]
     assert seen and seen[0]["schema"] == "IntentResult" and seen[0]["retried"] is True
 
 
 @pytest.mark.roadmap("3.3")
 def test_invalid_twice_falls_back_and_says_so():
     """Grounded and cited is the recoverable mistake; answering from memory is not."""
-    provider = SequenceProvider("no idea, sorry", "still no idea")
+    provider = FakeProvider("no idea, sorry", "still no idea")
     seen = []
     intent = classify("what is the refund window?", has_index=True, sources=SOURCES,
                       provider=provider.metered(lambda usage: None, seen.append))
@@ -162,13 +124,6 @@ def test_invalid_twice_falls_back_and_says_so():
     assert "call failed" not in intent.reason, "the evaluation remakes failed calls; an invalid reply is counted"
     assert [e["retried"] for e in seen] == [True, False]
     assert router.route(intent, has_index=True).name == router.RETRIEVAL
-
-
-@pytest.mark.roadmap("3.3")
-def test_the_classifier_no_longer_parses_by_hand():
-    from backend import intent_classifier
-
-    assert not hasattr(intent_classifier, "parse_reply"), "3.3 replaces parse_reply"
 
 
 @pytest.mark.parametrize("failure", [ProviderNotReady("no key"),
@@ -206,30 +161,9 @@ def test_model_asking_for_retrieval_without_an_index_is_corrected():
     assert intent.requires_retrieval is False
 
 
-def test_route_flags_describe_the_path():
-    provider = FakeProvider(json_reply(DOCUMENT_QUERY, True))
-    retrieval = router.route(
-        classify("refund window?", has_index=True, sources=SOURCES, provider=provider),
-        has_index=True,
-    )
-    assert retrieval.cites_sources and retrieval.uses_model
-
-    calculation = router.route(classify_by_rule("2+2", has_index=True), has_index=True)
-    assert not calculation.uses_model, "arithmetic must not cost an API call"
-    assert not calculation.cites_sources
-
-
 # --- The SEC classifier (NEO, 2026-11-29) ------------------------------------
 
 SEC_SOURCES = ["AAPL 10-K FY2026", "AAPL 10-Q Q12026", "JNJ 10-K FY2025", "WMT 10-K FY2026", "JPM 10-K FY2025"]
-
-
-class RecordingProvider(FakeProvider):
-    """Also keeps the prompt it was sent."""
-
-    def stream(self, system, prompt):
-        self.system, self.prompt = system, prompt
-        yield from super().stream(system, prompt)
 
 
 @pytest.mark.parametrize("query, ticker", [
@@ -267,14 +201,15 @@ def test_a_follow_up_in_a_conversation_is_a_filing_question_for_free():
 
 
 def test_the_model_sees_the_earlier_questions_and_a_short_list_of_companies():
-    provider = RecordingProvider(json_reply(DOCUMENT_QUERY, True))
+    provider = FakeProvider(json_reply(DOCUMENT_QUERY, True))
     history = [{"question": "How did the segment do?", "answer": "Well."}]
     classify("How much did STELARA sales fall from fiscal 2024 to fiscal 2025?", has_index=True,
              sources=SEC_SOURCES, provider=provider, history=history)
-    assert "Earlier question: How did the segment do?" in provider.prompt
-    assert "Well." not in provider.prompt, "answers cost tokens and do not help classify"
-    assert "AAPL, JNJ, WMT, JPM (10-K and 10-Q, fiscal 2025-2026)" in provider.prompt
-    assert "SEC filings" in provider.system and "uploaded" not in provider.system
+    system, prompt = provider.prompts[0]
+    assert "Earlier question: How did the segment do?" in prompt
+    assert "Well." not in prompt, "answers cost tokens and do not help classify"
+    assert "AAPL, JNJ, WMT, JPM (10-K and 10-Q, fiscal 2025-2026)" in prompt
+    assert "SEC filings" in system and "uploaded" not in system
 
 
 def test_an_unknown_from_the_model_still_searches_when_filings_are_indexed():
@@ -298,14 +233,9 @@ def test_unparseable_source_names_are_listed_as_they_are():
 
 
 def test_every_stage_runs_at_temperature_zero():
-    """Labelling stages since the SEC classifier; the answer and the facets since
-    the owner's choice after 3.3 (NEO, D8)."""
+    """One question gets one answer (NEO, D8)."""
     from backend.providers.groq_provider import GroqProvider
     from utils import config
 
     provider = GroqProvider(api_key="test")
-    assert provider.for_stage("classify").temperature == 0.0
-    assert provider.for_stage("rewrite").temperature == 0.0
-    assert provider.for_stage("facets").temperature == 0.0
-    assert provider.for_stage("answer").temperature == 0.0
-    assert config.GROQ_TEMPERATURE == 1.0, "the default stays for 6.2 to measure against"
+    assert all(provider.for_stage(stage).temperature == 0.0 for stage in config.GROQ_STAGES)

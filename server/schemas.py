@@ -1,33 +1,14 @@
 """What every model reply must look like (ROADMAP 3.1).
 
-Six replies, six schemas:
-- `IntentResult`   the classifier's: which intent, and whether to search.
-- `RewriteResult`  the rewriter's: the follow-up as a question that stands alone.
-- `QueryFacets`    the companies, periods and figure a filing question asks about
-                   (NEO, after 3.3; for 4.3's filters).
-- `SearchQueries`  more ways to search for a filing question (ROADMAP 5.2).
-- `HypotheticalPassage`  a passage that would answer it, to search with (ROADMAP 5.3).
-- `Answer`         the answer's: claims, each naming the excerpts it rests on,
-                   or a decline that says what the filings do not cover.
+A reply's class is sent to the model as the JSON schema to follow, its docstring and field descriptions included:
+**changing those words changes the request.** It then validates the reply before anything uses it, and its error is what
+a retry shows the model. `Answer` is also the API's `answer` event.
 
-They do two jobs. They are sent to the model as the JSON schema its reply must
-follow (3.2), and they validate the reply before anything uses it (3.3), so a
-reply the code acts on is data, not text that was guessed at. They are also the
-API's models: the `answer` event is an `Answer` as JSON.
+`response_schema()` stays inside Groq's strict mode: every property required, every object closed, an optional value
+written as "this type or null". Checks that subset does not support are validators instead.
 
-**The JSON schema stays inside Groq's strict mode.** Strict mode (constrained
-decoding, on gpt-oss-20b and 120b) accepts a subset of JSON Schema: every
-property required, every object closed (`additionalProperties: false`), and
-optional values written as "this type or null". `response_schema()` produces
-exactly that. Checks the subset may not support (lengths, ranges, patterns)
-are pydantic validators instead: they never reach the schema, but they run on
-every reply, and their message is what 3.3 feeds back to the model.
-
-**Citation numbers depend on the question,** since each question has its own
-excerpts. Pass `context={"sources": n}` when validating: with n > 0, every
-claim cites at least one excerpt and every number is 1..n; with n = 0 (a
-direct answer, nothing retrieved), no claim may cite anything. Without the
-context, numbers are only checked to be positive.
+Pass `sources=n` when parsing an `Answer`: with n > 0, every claim cites at least one of the n excerpts; with 0, none
+may cite.
 """
 
 from __future__ import annotations
@@ -40,12 +21,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 
 from utils import config
 
-#: The intents the classifier may name. Kept in step with
-#: `backend.intent_classifier.INTENTS` by a test, so neither drifts.
+#: The intents the classifier may name (`backend.intent_classifier`).
 IntentName = Literal["general", "calculation", "document_query", "summarization", "unknown"]
 
-#: Longest rewritten question accepted. The rewriter also refuses a rewrite
-#: many times longer than the question it came from (`looks_degenerate`).
 MAX_REWRITE_CHARS = 500
 
 
@@ -60,17 +38,13 @@ class Reply(BaseModel):
 
     @classmethod
     def schema_name(cls) -> str:
-        """The name sent with the schema: lowercase, underscores (Groq: a-z, 0-9, _ and -, ≤64)."""
+        """The name sent with the schema: lowercase, underscores."""
         return re.sub(r"(?<!^)(?=[A-Z])", "_", cls.__name__).lower()
 
     @classmethod
     def response_schema(cls) -> dict[str, Any]:
-        """The JSON schema for the model, in Groq's strict subset.
-
-        Pydantic's own schema, with every property made required (a field with
-        a default is optional to pydantic, never to strict mode) and the
-        keywords strict mode has no use for dropped: titles and defaults.
-        """
+        """The JSON schema for the model, in Groq's strict subset: pydantic's own, every property required, titles and
+        defaults dropped."""
         return _strict(cls.model_json_schema(mode="validation"))
 
     @classmethod
@@ -147,34 +121,6 @@ class QueryFacets(Reply):
     def keys(self) -> set[tuple[str | None, int | None, str | None]]:
         """The (ticker, fiscal_year, fiscal_period) triples asked about."""
         return {(p.ticker, p.fiscal_year, p.fiscal_period) for p in self.periods}
-
-
-class SearchQueries(Reply):
-    """More search queries for one filing question (ROADMAP 5.2, multi-query).
-
-    Each is searched within the same filings as the question, and the lists
-    are fused with RRF. Validated as the rewrite is: each a single non-empty
-    line of bounded length, and no more than `config.MULTI_QUERY_COUNT`.
-    """
-
-    queries: list[str] = Field(description="The search queries, one line each.")
-
-    @field_validator("queries")
-    @classmethod
-    def lines(cls, value: list[str]) -> list[str]:
-        value = [q.strip() for q in value]
-        if not value:
-            raise ValueError("give at least one search query")
-        if len(value) > config.MULTI_QUERY_COUNT:
-            raise ValueError(f"give at most {config.MULTI_QUERY_COUNT} search queries, not {len(value)}")
-        for q in value:
-            if not q:
-                raise ValueError("a search query is empty")
-            if "\n" in q:
-                raise ValueError("each search query must be a single line")
-            if len(q) > MAX_REWRITE_CHARS:
-                raise ValueError(f"a search query is longer than {MAX_REWRITE_CHARS} characters")
-        return value
 
 
 #: Longest hypothetical passage accepted (5.3): about the size of a chunk (160 words).
@@ -266,19 +212,12 @@ class Answer(Reply):
         return sorted({n for claim in self.claims for n in claim.citations})
 
     def text(self) -> str:
-        """The answer as prose: each claim followed by its citations, as "[1]" or "[2, 4]".
-
-        This is what a reader sees and what the judge grades, so it uses the
-        citation style the prompts have always asked for.
-        """
+        """The answer as prose, each claim followed by its citations, "[1]" or "[2, 4]": what a reader sees and the
+        judge grades."""
         return "".join(self.pieces())
 
     def pieces(self) -> list[str]:
-        """`text()` in the order it reads: one piece per claim, then the gap, if any.
-
-        What the API sends as `token` events. The pieces join to `text()`
-        exactly, so a client that only reads tokens shows the same answer.
-        """
+        """`text()` in the order it reads, one piece per claim, then the gap, if any: the API's `token` events."""
         if self.declined:
             return [self.decline_reason or ""]
         parts = [claim.text + (f" [{', '.join(map(str, claim.citations))}]" if claim.citations else "")
@@ -434,10 +373,6 @@ class SortedExcerpts(Reply):
     states: list[int] = Field(description="Every excerpt that prints what the question asks for, clearest first.")
     completes: list[int] = Field(description="Every excerpt that adds the comparison, parts, conditions or reasons.")
     maybe: list[int] = Field(description="Other excerpts on the same item and period that might help.")
-
-
-REPLIES: tuple[type[Reply], ...] = (IntentResult, RewriteResult, QueryFacets, SearchQueries, HypotheticalPassage,
-                                      Answer, Decomposition, StepFigures, SortedExcerpts)
 
 
 def _strict(schema: dict[str, Any]) -> dict[str, Any]:

@@ -1,15 +1,5 @@
-"""Puts server/ on sys.path so tests can import its packages, and keeps
-ROADMAP.md's boxes in step with the tests that define them.
-
-pytest prepends the directory holding this conftest.py, which is what makes
-`from backend import ...` work without installing the project. pyproject.toml
-also lists server/ under pythonpath, for runs that start elsewhere.
-
-A test marked `@pytest.mark.roadmap("x.y")` is the "done when" check for
-subphase x.y. After a run, each subphase that had marked tests in it is ticked
-if they all passed and unticked otherwise (see tools/roadmap.py). Set
-GROUNDEDQA_NO_ROADMAP=1 to run without touching ROADMAP.md.
-"""
+"""Puts server/ on sys.path, and keeps ROADMAP.md's boxes in step with the tests that define them (tools/roadmap.py).
+Set GROUNDEDQA_NO_ROADMAP=1 to run without touching ROADMAP.md."""
 
 import os
 

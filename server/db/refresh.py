@@ -5,10 +5,7 @@
     python -m db.refresh --test        # the Neon test branch instead
     python -m db.refresh --ticker AAPL --ticker MSFT
 
-It writes to the live index only, and never touches the pinned snapshot: its
-filings are already stored, and the refresh only inserts. The evaluation reads
-the snapshot's filings alone (and its own keyword table), so a refresh never
-moves a score. Lives in db/, not ingestion/, so adding it does not mark the results stale.
+It only inserts, and the evaluation reads the pinned snapshot's filings alone, so a refresh never moves a score.
 """
 
 from __future__ import annotations
@@ -67,12 +64,8 @@ def stored(conn: psycopg.Connection, ticker: str) -> tuple[set[str], str | None,
 
 
 def new_filings(listed: Sequence, have: set[str], newest: str | None, protected: set[str]) -> list:
-    """Of EDGAR's listing (newest first), the filings to add, oldest first.
-
-    New means not stored, and filed no earlier than the newest one stored, so
-    years of history before the index began stay out. With nothing stored, the
-    company starts from its latest 10-K, as `db.ingest --latest` does. The
-    snapshot's filings are never offered, whatever the dates say.
+    """Of EDGAR's listing (newest first), the filings to add, oldest first: not stored, and filed no earlier than the
+    newest one stored. With nothing stored, the company starts from its latest 10-K. The snapshot's are never offered.
     """
     if newest is None:
         tenk = next((f for f in listed if f.form == "10-K"), None)
@@ -88,8 +81,7 @@ def refresh_company(conn: psycopg.Connection, client, ticker: str, protected: se
     have, newest, ciks = stored(conn, ticker)
     listed = client.list_filings(ticker)
     if listed and ciks and listed[0].cik not in ciks:
-        # A ticker can move to a new company record (NEO, 1.1: ExxonMobil in 2026).
-        # Its new filings are stored under the new CIK; nothing older is fetched.
+        # A ticker can move to a new company record: its new filings are stored under the new CIK.
         result.note = f"EDGAR now lists {ticker} under CIK {listed[0].cik}; stored filings are under {sorted(ciks)}"
         log.warning("%s: %s", ticker, result.note)
     wanted = new_filings(listed, have, newest, protected)
@@ -112,8 +104,8 @@ def refresh(conn: psycopg.Connection, tickers: Sequence[str] | None = None, clie
             snapshot: dict | None = None, dry_run: bool = False,
             embed: Callable[[list[str]], np.ndarray] | None = None,
             on_progress: Callable[[str], None] | None = None) -> RefreshReport:
-    """Bring every tracked company up to date. `conn` needs pgvector registered
-    and the schema migrated; a company that fails is recorded and skipped."""
+    """Bring every tracked company up to date. `conn` needs pgvector registered and the schema migrated; a company that
+    fails is recorded and skipped."""
     from evaluation import snapshot as snap
     from ingestion import edgar
 
@@ -122,7 +114,6 @@ def refresh(conn: psycopg.Connection, tickers: Sequence[str] | None = None, clie
     protected = {f["accession"] for f in snapshot["filings"]}
     report = RefreshReport(started=datetime.now(timezone.utc).isoformat(timespec="seconds"), dry_run=dry_run)
     began = time.monotonic()
-    # A client handed in is the caller's to close; one made here is closed here.
     with (nullcontext(client) if client is not None else edgar.EdgarClient()) as edgar_client:
         for ticker in tickers or config.TRACKED_TICKERS:
             ticker = edgar.normalise_ticker(ticker)

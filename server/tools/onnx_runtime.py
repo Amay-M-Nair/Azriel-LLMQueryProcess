@@ -1,10 +1,4 @@
-"""Run an exported model with onnxruntime + tokenizers alone.
-
-This is the production inference path: it imports no torch and no
-transformers, which is the whole reason it fits on a small Render instance.
-Models come from tools/onnx_export.py. The reranker runs on it
-(vectorstore/reranker.py, 5.1); the embedder does at 9.4.
-"""
+"""The exported search model on onnxruntime + tokenizers alone: no torch (`tools.onnx_export`)."""
 
 from __future__ import annotations
 
@@ -14,46 +8,24 @@ from pathlib import Path
 import numpy as np
 
 
-class OnnxModel:
+class OnnxEmbedder:
     def __init__(self, directory: Path, threads: int = 2):
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
         directory = Path(directory)
-        self.meta = json.loads((directory / "meta.json").read_text(encoding="utf-8"))
         self.tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
-        self.tokenizer.enable_truncation(self.meta["max_length"])
+        self.tokenizer.enable_truncation(json.loads((directory / "meta.json").read_text(encoding="utf-8"))["max_length"])
         self.tokenizer.enable_padding()
         options = ort.SessionOptions()
-        options.intra_op_num_threads = threads      # Render's shared CPUs
-        self.session = ort.InferenceSession(
-            str(directory / "model.onnx"), options, providers=["CPUExecutionProvider"]
-        )
-
-    def _feed(self, encodings) -> dict:
-        arrays = {
-            "input_ids": np.array([e.ids for e in encodings], dtype=np.int64),
-            "attention_mask": np.array([e.attention_mask for e in encodings], dtype=np.int64),
-            "token_type_ids": np.array([e.type_ids for e in encodings], dtype=np.int64),
-        }
-        # The graph's own input list, not the tokenizer's: an exporter prunes
-        # inputs the model ignores (DeBERTa never reads token_type_ids).
-        return {i.name: arrays[i.name] for i in self.session.get_inputs()}
+        options.intra_op_num_threads = threads
+        self.session = ort.InferenceSession(str(directory / "model.onnx"), options, providers=["CPUExecutionProvider"])
 
     def embed(self, texts: list[str]) -> np.ndarray:
-        """Pooled as the model was trained (mean, or CLS for bge; exports before
-        4.6 have no "pooling" and are MiniLM's mean), then L2-normalised."""
+        """CLS-pooled unit vectors, as `ingestion.embedder` makes them."""
         encodings = self.tokenizer.encode_batch(texts)
-        feed = self._feed(encodings)
-        hidden = self.session.run(None, feed)[0]
-        if self.meta.get("pooling", "mean") == "cls":
-            pooled = hidden[:, 0]
-        else:
-            mask = feed["attention_mask"][..., None].astype(np.float32)
-            pooled = (hidden * mask).sum(axis=1) / np.clip(mask.sum(axis=1), 1e-9, None)
-        return pooled / np.clip(np.linalg.norm(pooled, axis=1, keepdims=True), 1e-12, None)
-
-    def score(self, queries: list[str], passages: list[str]) -> np.ndarray:
-        """Cross-encoder logits for each (query, passage) pair."""
-        encodings = self.tokenizer.encode_batch(list(zip(queries, passages)))
-        return self.session.run(None, self._feed(encodings))[0]
+        feed = {"input_ids": [e.ids for e in encodings], "attention_mask": [e.attention_mask for e in encodings],
+                "token_type_ids": [e.type_ids for e in encodings]}
+        hidden = self.session.run(None, {i.name: np.array(feed[i.name], dtype=np.int64)
+                                         for i in self.session.get_inputs()})[0][:, 0]
+        return hidden / np.clip(np.linalg.norm(hidden, axis=1, keepdims=True), 1e-12, None)

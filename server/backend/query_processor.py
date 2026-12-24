@@ -1,48 +1,39 @@
-"""The whole journey of a question, in one place.
+"""The whole journey of a question, in one place: read `process` to see what happens to one.
 
-Everything else in backend/ does one step and knows nothing about the others.
-This is the only module that knows the order they go in, which is what keeps
-the flow readable: to find out what happens to a question, read `process`.
-
-It returns a plan and a trace rather than an answer, because the answer is
-streamed and the caller decides how. The trace is the same object the debug
-panel renders and the evaluation harness scores, so what you see while using
-the app is exactly what gets measured.
+It returns a plan and a trace. The answer is streamed by the caller; the trace is what the panel shows, the evaluation
+scores and MLflow keeps.
 """
 
 import time
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
-from itertools import chain, zip_longest
+from itertools import zip_longest
 from typing import Callable, Iterator, Protocol
 
 from backend import (calculator, claim_check, decompose, facets, facts, filters, guards, hyde, intent_classifier,
-                     multi_query, pricing, query_rewriter, rag, refusal, router, sorter)
+                     pricing, query_rewriter, rag, refusal, router, sorter)
 from backend import verdict as verdict_
 from backend.decompose import Split
 from backend.facets import Facets
 from backend.filters import FacetFilter
 from backend.intent_classifier import Intent
 from backend.hyde import Hypothetical
-from backend.multi_query import Expansion
 from backend.llm import InvalidReply, Provider
 from backend.query_rewriter import Rewrite
 from backend.router import Route
 from ingestion.chunker import Chunk
-from ingestion.pipeline import pool, retrieve
+from ingestion.pipeline import retrieve
 from schemas import Answer
 from utils import config, logs, prompts
+from utils.preprocessing import Query, preprocess
 
 log = logs.get(__name__)
-from utils.preprocessing import Query, preprocess
 
 
 class Store(Protocol):
-    """What the pipeline asks of an index: `db.store.PgVectorStore` in the
-    service and the evaluation (2.6), or any store with the same answers."""
+    """What the pipeline asks of an index: `db.store.PgVectorStore`, or any store with the same answers."""
 
     sources: list[str]
-    total_words: int
 
     def __len__(self) -> int: ...
 
@@ -56,12 +47,7 @@ AFTER_ANSWER = ("verdict",)
 
 @dataclass
 class QueryTrace:
-    """What happened to one question, and what it cost.
-
-    Written once and read twice: by the debug panel, and by the evaluation
-    harness. Anything worth measuring later belongs here rather than in a log
-    line nobody parses.
-    """
+    """What happened to one question, and what it cost. Anything worth measuring belongs here, not in a log line."""
 
     query: Query
     intent: Intent | None = None
@@ -69,7 +55,6 @@ class QueryTrace:
     rewrite: Rewrite | None = None
     facets: Facets | None = None                      # what the question asks about
     filter: FacetFilter | None = None                 # the filings searched because of it (4.3)
-    expansion: Expansion | None = None                # more search queries (5.2), when on
     hypothetical: Hypothetical | None = None          # the passage HyDE searched with (5.3), when on
     split: Split | None = None                        # the split route's plan, searches and figures (6.1)
     retrieved: list[tuple[Chunk, float]] = field(default_factory=list)
@@ -88,9 +73,7 @@ class QueryTrace:
     invalid: list[dict] = field(default_factory=list)  # one per reply that did not validate (3.3)
 
     def record_invalid(self, event: dict) -> None:
-        """A reply that did not fit its schema. Each was a model call that the
-        stage's own count does not include (a fallback, or the retry before a
-        reply that did validate), so it is counted here."""
+        """A reply that did not fit its schema: a call the stage's own count does not include."""
         self.invalid.append(event)
         self.api_calls += 1
 
@@ -101,13 +84,13 @@ class QueryTrace:
 
     @property
     def total_seconds(self) -> float:
-        """The question's latency: every stage up to and including the streamed answer. The stages that run
-        after the reader has the answer (the verdict, 7.4) are not part of it: see `after_seconds`."""
+        """What the reader waited for: every stage up to and including the answer, not those after it (`after_seconds`).
+        """
         return sum(s for stage, s in self.timings.items() if stage not in AFTER_ANSWER)
 
     @property
     def after_seconds(self) -> float:
-        """Time spent after the answer was sent: the verdict (7.4)."""
+        """Time spent after the answer was sent."""
         return sum(s for stage, s in self.timings.items() if stage in AFTER_ANSWER)
 
     @property
@@ -117,11 +100,7 @@ class QueryTrace:
 
     @property
     def cost(self) -> float | None:
-        """Dollars spent on this question, or None when it cannot be known.
-
-        Unknown when a call's model has no price, or when a call reported no
-        usage (fewer usage records than calls made).
-        """
+        """Dollars spent on this question, or None when a call's model has no price or a call reported no usage."""
         costs = [pricing.call_cost(u) for u in self.usage]
         if len(costs) < self.api_calls or any(c is None for c in costs):
             return None
@@ -140,8 +119,8 @@ class QueryTrace:
             self.timings[stage] = time.monotonic() - started
 
     def record(self, response: str | None) -> dict:
-        """Everything the question's journey left behind, as plain data. The evaluation caches it with each answer,
-        and `backend.tracing` turns it into an MLflow trace (8.3), so both describe the same run."""
+        """Everything the question's journey left behind, as plain data: what the evaluation keeps, and what
+        `backend.tracing` turns into an MLflow trace."""
         return {
             "question": self.query.original,
             "response": response,
@@ -162,8 +141,6 @@ class QueryTrace:
             "filter_reason": self.filter.reason if self.filter else None,
             "route": self.route.name if self.route else None,
             "search_query": self.search_query,
-            "search_queries": self.expansion.queries if self.expansion else None,
-            "expansion_reason": self.expansion.reason if self.expansion else None,
             "hypothetical": self.hypothetical.passage if self.hypothetical else None,
             "hypothetical_reason": self.hypothetical.reason if self.hypothetical else None,
             "split": self.split.record() if self.split else None,
@@ -211,10 +188,9 @@ def process(
 ) -> Plan:
     """Preprocess, classify, route, and prepare the answer.
 
-    `connect` lends a database connection after the answer is sent, for the verdict's table reads (7.4); the
-    API's connection is closed by then. Without it, the store's own is used if it has one.
-
-    `on_trace` is handed the trace as soon as it exists, so a question whose planning raises still leaves one (8.3).
+    `connect` lends a database connection for the verdict's table reads after the answer is sent, when the API's own is
+    closed; without it, the store's is used. `on_trace` is handed the trace as soon as it exists, so a question whose
+    planning raises still leaves one.
     """
     history = history or []
     say = on_stage or (lambda _message: None)
@@ -266,8 +242,7 @@ def process(
             with trace.timed("calculate"):
                 return Plan(trace, answer=calculator.answer(query.cleaned))
         except calculator.NotArithmetic as exc:
-            # The rule said this was a sum and the parser disagreed. Rather
-            # than fail, let the model have it.
+            # The rule said this was a sum and the parser disagreed: let the model have it.
             trace.notes.append(f"not arithmetic after all ({exc}); answering directly")
             trace.route = router.Route(
                 router.DIRECT, trace.intent, "arithmetic parse failed"
@@ -293,43 +268,30 @@ def process(
         if trace.rewrite.cost_a_call:
             trace.api_calls += 1
 
-        # What the question is about: companies, periods, the figure. The search
-        # keeps to the filings it names (4.3).
+        # The companies and periods it is about: the search keeps to their filings.
         with trace.timed("facets"):
             trace.facets = facets.extract(trace.search_query, provider=provider)
         if trace.facets.cost_a_call:
             trace.api_calls += 1
-        if config.DATED_PERIODS:
-            # "The three months ended September 30, 2026": the filings say whose quarter that is, not the model.
-            found = filters.settled(trace.search_query, trace.facets.result, store)
-            if found is not trace.facets.result:
-                trace.facets.result = found
-                trace.notes.append("the periods asked about were settled by the question's words and the filings' dates")
+        # "The three months ended September 30, 2026": the filings say whose quarter that is, not the model.
+        found = filters.settled(trace.search_query, trace.facets.result, store)
+        if found is not trace.facets.result:
+            trace.facets.result = found
+            trace.notes.append("the periods asked about were settled by the question's words and the filings' dates")
         if config.DECLINE_OUTSIDE_INDEX and (why := filters.outside_index(trace.facets.result, store)):
-            # Nothing the index holds can answer it, so no search and no answer
-            # call: the decline is exact and free (NEO, R3).
+            # Nothing the index holds can answer it: the decline is exact and free.
             trace.filter = FacetFilter(None, "every period asked about is outside the index")
             trace.answer = Answer(claims=[], declined=True, decline_reason=why)
             trace.notes.append("declined before searching: the periods asked about are not indexed")
             return Plan(trace, answer=trace.answer.text())
-        trace.filter = (filters.filters_for(trace.facets.result, store) if config.FACET_FILTERS
-                        else FacetFilter(None, "facet filters are off"))
+        trace.filter = filters.filters_for(trace.facets.result, store)
 
-        # A fourth quarter, a comparison or a summary: split into sub-questions,
-        # each searched in its own filing (6.1). A plan that fails searches as one.
         if config.DECOMPOSE and (why := decompose.wanted(trace.intent, trace.facets.result)):
             split = _split(trace, store, provider, why, say, length, history, connect)
             if split is not None:
                 return split
 
-        if config.MULTI_QUERY:
-            # More ways to search for the question, fused with its own search (5.2).
-            with trace.timed("expand"):
-                trace.expansion = multi_query.expand(trace.search_query, provider=provider)
-            if trace.expansion.cost_a_call:
-                trace.api_calls += 1
         if config.HYDE:
-            # A passage like the answer, to search by its meaning (5.3).
             with trace.timed("hyde"):
                 trace.hypothetical = hyde.write(trace.search_query, provider=provider)
             if trace.hypothetical.cost_a_call:
@@ -337,24 +299,18 @@ def process(
 
         say(f"Searching {len(store)} passage{'' if len(store) == 1 else 's'}")
         with trace.timed("retrieve"):
-            more = {"queries": trace.expansion.queries} if trace.expansion and trace.expansion.queries else {}
-            if trace.hypothetical and trace.hypothetical.passage:
-                more["passage"] = trace.hypothetical.passage
-            trace.retrieved = (pool(store, trace.search_query, config.SORT_POOL, filters=trace.filter.filters, **more)
-                               if config.SORT_POOL else
-                               retrieve(store, trace.search_query, k=config.TOP_K, filters=trace.filter.filters, **more))
+            trace.retrieved = retrieve(store, trace.search_query, config.SORT_POOL, trace.filter.filters,
+                                       trace.hypothetical.passage if trace.hypothetical else None)
         _hold_back(trace)
 
         if not trace.retrieved and trace.intent.name in (intent_classifier.DOCUMENT_QUERY,
                                                           intent_classifier.SUMMARIZATION):
-            # A filing question the search found nothing for: the filing does not
-            # say, and no model is asked to answer it from memory (5.4).
+            # The filing does not say, and no model is asked to answer from memory.
             trace.answer = Answer(claims=[], declined=True, decline_reason=refusal.NOTHING_FOUND)
             trace.notes.append("nothing in the filings matched; declined without an answer call")
             return Plan(trace, answer=trace.answer.text())
         if not trace.retrieved:
-            # Not a filing question (a greeting, gibberish: D5 searches those too) and
-            # nothing matched: answered as a direct question, and the trace says so.
+            # A greeting or gibberish, and nothing matched: answered as a direct question.
             trace.notes.append("nothing in the documents matched; answering unaided")
             trace.route = router.Route(
                 router.DIRECT, trace.intent, "no matching excerpts",
@@ -363,7 +319,7 @@ def process(
         else:
             _add_facts(trace, store, [(trace.filter.filters, trace.search_query,
                                        [p.fiscal_period for p in (trace.facets.result.periods if trace.facets.result else [])],
-                                       config.FACT_POOL if config.SORT_POOL else config.FACT_K)])
+                                       config.FACT_POOL)])
             _sort(trace, provider, say, config.FACT_K)
             trace.api_calls += 1
             say(f"Writing from {len(trace.retrieved)} excerpts")
@@ -394,11 +350,10 @@ def _hold_back(trace: QueryTrace) -> None:
 
 
 def _add_facts(trace: QueryTrace, store, searches: list[tuple]) -> None:
-    """Add the XBRL facts that fit the question (P6) to the passages, as excerpts the answer can cite.
+    """Add the XBRL facts that fit the question to the passages, as excerpts the answer can cite.
 
-    `searches` is each search to make, as (filters, question, fiscal periods asked, how many facts): one for a
-    question, one per step on the split route, which take turns when the sorter chooses among them. A fact two
-    searches find is added once. Nothing is added, and nothing fails, when the store has no database, a search names no
+    `searches` is each search to make, as (filters, question, fiscal periods asked, how many facts): one for a question,
+    one per step on the split route, which take turns. Nothing fails when the store has no database, a search names no
     filing, or the lookup fails.
     """
     conn = getattr(store, "conn", None)
@@ -417,8 +372,7 @@ def _add_facts(trace: QueryTrace, store, searches: list[tuple]) -> None:
                 trace.notes.append("the XBRL facts could not be looked up")
                 break                                      # those already found still count
             lists.append(found)
-        in_order = (hit for turn in zip_longest(*lists) for hit in turn if hit) if config.SORT_POOL else chain(*lists)
-        for hit in in_order:
+        for hit in (hit for turn in zip_longest(*lists) for hit in turn if hit):
             if hit.id not in seen:
                 seen.add(hit.id)
                 trace.fact_hits.append(hit)
@@ -426,10 +380,8 @@ def _add_facts(trace: QueryTrace, store, searches: list[tuple]) -> None:
 
 
 def _sort(trace: QueryTrace, provider, say, facts_kept: int, parts: list[str] | tuple[str, ...] = ()) -> None:
-    """Put the pool in order and keep the best `config.TOP_K` passages and `facts_kept` facts of it (`backend.sorter`).
-    Before anything reads the excerpts by number: the figure reader, the answer and its citations."""
-    if not config.SORT_POOL:
-        return
+    """Put the pool in order and keep the best `config.TOP_K` passages and `facts_kept` facts (`backend.sorter`), before
+    anything reads the excerpts by number."""
     say(f"Reading {len(trace.retrieved)} excerpts")
     with trace.timed("sort"):
         trace.retrieved, trace.sorting = sorter.sort(trace.search_query, trace.retrieved, config.TOP_K, provider, parts,
@@ -442,12 +394,11 @@ def _sort(trace: QueryTrace, provider, say, facts_kept: int, parts: list[str] | 
 
 def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
            history: list[dict], connect: Callable | None = None) -> Plan | None:
-    """The split route (6.1): plan, search each step in its filing, read and work
-    out the figures, and plan the answer. None when there is no plan: the
-    question then takes the retrieval route as before, and the trace says why."""
+    """The split route (`backend.decompose`): plan, search, work out, and plan the answer. None when there is no plan:
+    the question then takes the retrieval route."""
     say("Splitting the question into parts")
     with trace.timed("decompose"):
-        calendar = filters.calendar(trace.facets.result, store) if config.DATED_PERIODS else []
+        calendar = filters.calendar(trace.facets.result, store)
         trace.split = decompose.plan(trace.search_query, trace.facets.result, why, provider, calendar)
     if trace.split.cost_a_call:
         trace.api_calls += 1
@@ -458,15 +409,13 @@ def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
     steps = len(trace.split.plan.steps)
     say(f"Searching {steps} part{'' if steps == 1 else 's'}, each in its own filing")
     with trace.timed("retrieve"):
-        trace.retrieved = decompose.search_steps(trace.split, store, trace.filter, config.SORT_POOL or config.TOP_K,
-                                                 trace.search_query)
+        trace.retrieved = decompose.search_steps(trace.split, store, trace.filter, config.SORT_POOL, trace.search_query)
     _hold_back(trace)
     if not trace.retrieved:
         trace.answer = Answer(claims=[], declined=True, decline_reason=refusal.NOTHING_FOUND)
         trace.notes.append("nothing in the filings matched any part; declined without an answer call")
         return Plan(trace, answer=trace.answer.text())
-    _add_facts(trace, store, [(s.filter.filters, s.sub.question, [s.sub.fiscal_period],
-                               config.FACT_STEP_POOL if config.SORT_POOL else config.FACT_STEP_K)
+    _add_facts(trace, store, [(s.filter.filters, s.sub.question, [s.sub.fiscal_period], config.FACT_STEP_POOL)
                               for s in trace.split.steps])
     _sort(trace, provider, say, config.FACT_STEP_K * steps, [s.sub.question for s in trace.split.steps])
     texts = [chunk.text for chunk, _ in trace.retrieved]
@@ -500,17 +449,10 @@ UNREADABLE = ("I could not put together a checked answer to that. "
 
 def _answering(trace: QueryTrace, make_answer: Callable[[], Answer], checker: Provider | None = None,
                connect: Callable | None = None) -> Callable[[], Iterator[str]]:
-    """The answer as a stream of text pieces, its generation timed as the "answer" stage.
+    """The answer as a stream of text pieces, timed as the "answer" stage: generated whole, validated, kept on the
+    trace, then sent piece by piece. One that never validates is said plainly.
 
-    The answer is generated whole (Groq's strict mode does not stream, NEO
-    3.2), validated, kept on the trace, then sent piece by piece. One that
-    never validates is not an error to the reader: they are told plainly,
-    and the trace records it.
-
-    With `config.VERDICT`, the answer is then read against its excerpts both ways
-    (7.4: the numeric verifier and the claim checker) once it has been sent, so
-    the reader does not wait for it. `checker` is the provider for the checker's
-    call; `connect` lends a database connection for the stored tables.
+    The verdict runs once the answer has been sent, so the reader does not wait for it.
     """
     def run() -> Iterator[str]:
         with trace.timed("answer"):
@@ -519,8 +461,7 @@ def _answering(trace: QueryTrace, make_answer: Callable[[], Answer], checker: Pr
             except InvalidReply:
                 trace.answer = None
                 trace.notes.append("the answer did not validate, even when asked again")
-                # The answer call was counted when it was planned, and its last
-                # invalid reply again by `record_invalid`: one call, not two.
+                # Counted when it was planned, and again by `record_invalid`: one call, not two.
                 trace.api_calls -= 1
         if trace.answer is None:
             yield UNREADABLE

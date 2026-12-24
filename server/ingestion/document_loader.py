@@ -1,23 +1,13 @@
 """The visible text of an SEC filing's HTML (ROADMAP 1.3).
 
-`html_text` is the one loader the project has: every pinned filing is read
-through it, the golden set's spans are character offsets into its output, and
-the chunks' offsets and 4.1's sections (`ingestion.sections`) are too. So it
-is changed only together with all of those.
-
-The PDF, Word and OCR readers of the old document-chat app went in 4.1 (NEO.md,
-D3 and D6): nothing in the SEC pipeline read them.
+Every offset in the project (the golden spans, the chunks, the sections, the tables) counts in this text, so it is
+changed only together with all of those. It knows block elements from inline ones, keeps a table row on one line with
+cells joined by " | ", and drops what a reader never sees: scripts, styles and anything inside display:none, which in an
+inline-XBRL filing is the hidden facts.
 """
 
 import re
 from html.parser import HTMLParser
-
-# Deliberately minimal: the baseline loader for ROADMAP 1.3. 4.1 finds the
-# sections in its output rather than changing it, so offsets stay as they were.
-# It knows block elements from inline ones, keeps table rows on one line with
-# cells joined by " | ", and drops what a reader never
-# sees: scripts, styles, and anything inside display:none, which in an
-# inline-XBRL filing is the hidden block of machine-readable facts.
 
 _BLOCK = {"p", "div", "br", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6",
           "table", "ul", "ol", "section", "article", "header", "footer", "hr", "blockquote", "pre"}
@@ -86,9 +76,7 @@ class _TextOfHtml(HTMLParser):
 
     def handle_data(self, data):
         if not self.hidden:
-            # A line break in the HTML source is only whitespace. Inside a table row
-            # it must not end the line, or a pretty-printed table (Microsoft's, with
-            # line breaks between its cells) comes out one cell per line (NEO, 4.2).
+            # Inside a table row a line break in the source must not end the line: Microsoft's tables are pretty-printed.
             in_row = self.in_cell or any(tag == "tr" for tag, _, _ in self.stack)
             self.parts.append(data.replace("\r", " ").replace("\n", " ") if in_row else data)
 
@@ -100,9 +88,7 @@ def html_text(document: str) -> str:
     parser.close()
     lines = []
     for line in "".join(parser.parts).split("\n"):
-        # str.split() with no argument also splits on no-break spaces (&#160;),
-        # so this collapses every run of whitespace to one space. Empty cells,
-        # which filings use for spacing columns, are dropped.
+        # Every run of whitespace is one space, and the empty cells filings use for spacing are dropped.
         cells = [" ".join(cell.split()) for cell in line.split(" | ")]
         line = " | ".join(cell for cell in cells if cell)
         if line:

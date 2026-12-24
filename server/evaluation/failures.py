@@ -1,27 +1,17 @@
 """The failure taxonomy (ROADMAP 5.5): every failed question, tagged with its cause.
 
-    python -m evaluation.failures                    (the 5.4 run, refusal_path)
-    python -m evaluation.failures --run hyde_full
+    python -m evaluation.failures --run wide_pool_sorter
 
-**A failure** is
-- an answerable case that was declined, or answered with answer_correctness
-  under CORRECTNESS_CUT, or that states none of the reference's figures, or (a
-  cross-period case) not its headline figure (R5's multi-hop pass);
-- an unanswerable case that was answered.
+A failure is an answerable case declined, answered with correctness under CORRECTNESS_CUT, without any of the
+reference's figures or (cross-period) without its headline figure; or an unanswerable case answered. Its cause is the
+first of these that holds:
 
-**Its cause**, the first of these that holds (ROADMAP 5.5's four, retrieval split
-three ways as NEO's 5.x review proposed):
-1. `parsing`: some golden span is covered by no chunk the index holds, so no
-   search could find it.
-2. `retrieval:filter`: the search was kept to filings (4.3) that exclude a
-   filing the evidence is in.
-3. `retrieval:rewrite`: a follow-up whose facets contradict the golden periods:
-   the rewrite resolved it to another period (R4 case 4).
-4. `retrieval:ranking`: some evidence is in the filings searched but not among
-   the 20 passages the answer model was given.
-5. `wrong_refusal`: every piece of evidence was given, and the answer declined.
-6. `generation`: every piece of evidence was given, and the answer is wrong;
-   or an unanswerable case answered.
+1. `parsing`: no chunk of the index covers some golden span.
+2. `retrieval:filter`: the search was kept to filings that exclude one the evidence is in.
+3. `retrieval:rewrite`: a follow-up resolved to another period.
+4. `retrieval:ranking`: some evidence was not among the passages the answer model was given.
+5. `wrong_refusal`: all the evidence was given, and the answer declined.
+6. `generation`: all the evidence was given, and the answer is wrong; or an unanswerable case answered.
 """
 
 from __future__ import annotations
@@ -35,7 +25,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 from evaluation import golden, metrics
-from evaluation.evaluate import RESULTS_DIR, _located, chunk_ranges, commit, span_ranges
+from evaluation.evaluate import RESULTS_DIR, commit, located, span_ranges
 from evaluation.figures import check as figure_check
 from utils import config, logs
 
@@ -50,8 +40,7 @@ def gold_periods(case: golden.GoldenCase) -> set[tuple]:
 
 
 def facets_consistent(case: golden.GoldenCase, record: dict) -> bool | None:
-    """Whether the facets read fit the golden periods (`answers.facets_summary`'s
-    `consistent`), or None when none were read."""
+    """Whether the facets read fit the golden periods, or None when none were read."""
     from evaluation.answers import _fits, expand
 
     if not record.get("facets"):
@@ -67,8 +56,7 @@ def given_recall(case: golden.GoldenCase, record: dict) -> float:
     if not record.get("contexts"):
         return 0.0
     n = len(record["contexts"])
-    return metrics.score_question(_located(chunk_ranges(record["contexts"])), span_ranges(case),
-                                  ks=(n,))[f"recall_at_{n}"]
+    return metrics.score_question(located(record["contexts"]), span_ranges(case), ks=(n,))[f"recall_at_{n}"]
 
 
 def unparsed(case: golden.GoldenCase, indexed: dict[str, list[metrics.Range]]) -> list[int]:
@@ -162,7 +150,7 @@ def taxonomy(cases: list[golden.GoldenCase], records: dict[str, dict], per_case:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m evaluation.failures", description=__doc__.split("\n\n")[0])
-    parser.add_argument("--run", default="refusal_path", help="the results file to tag, without .json")
+    parser.add_argument("--run", required=True, help="the results file to tag, without .json")
     args = parser.parse_args(argv)
     logs.setup()
     result = json.loads((RESULTS_DIR / f"{args.run}.json").read_text(encoding="utf-8"))

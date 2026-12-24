@@ -1,13 +1,5 @@
-"""The golden set (ROADMAP 1.4): its schema, its checks, and the review that approves it.
+"""The golden set (ROADMAP 1.4): its schema, its checks, and the real file against the pinned filings."""
 
-The offline tests use a made-up filing. The last tests read the real files:
-every drafted candidate must check out against the pinned filings, and the
-"done when" (every approved case valid, 60-101 of them, at least 8 of each
-type and 20 from 10-Qs, all verified by hand) is skipped, not failed, while
-the review is still under way, so 1.4 stays unticked until it is finished.
-"""
-
-import json
 from datetime import date
 
 import pytest
@@ -87,10 +79,10 @@ def test_unknown_fields_and_bad_ids_are_refused():
         case(id="Not An Id")
 
 
-def test_cases_round_trip_through_jsonl(tmp_path):
+def test_cases_are_read_from_jsonl(tmp_path):
     path = tmp_path / "golden.jsonl"
     cases = [case(), case(id="nwnd-other", verified={"by": "Reviewer", "on": "2026-11-26"})]
-    golden.save(cases, path)
+    path.write_text("".join(c.model_dump_json() + "\n" for c in cases), encoding="utf-8")
     assert golden.load(path) == cases
     assert golden.load(path)[1].verified.on == date(2026, 11, 26)
 
@@ -148,75 +140,12 @@ def test_shortfalls_name_what_is_missing():
     assert any("not verified" in g for g in gaps)
 
 
-def test_locate_finds_a_unique_quote_and_refuses_an_ambiguous_one(monkeypatch):
-    monkeypatch.setattr(golden, "_pinned", lambda: PINNED)
-    monkeypatch.setattr(golden, "filing_text", lambda a: TEXT)
-    draft = {"id": "x", "spans": [{"accession": ACCESSION, "quote": "approximately 5,000 employees"}]}
-    located = golden.locate(draft)["spans"][0]
-    assert TEXT[located["start_char"]:located["end_char"]] == "approximately 5,000 employees"
-    with pytest.raises(ValueError, match="more than once"):
-        golden.locate({"id": "x", "spans": [{"accession": ACCESSION, "quote": "Total net sales | 1,000"}]})
-    with pytest.raises(ValueError, match="not found"):
-        golden.locate({"id": "x", "spans": [{"accession": ACCESSION, "quote": "dividend"}]})
-
-
-# --- The review page's writes --------------------------------------------------------------
-
-@pytest.fixture
-def review(tmp_path, monkeypatch):
-    from evaluation import review_app
-
-    monkeypatch.setattr(golden, "GOLDEN", tmp_path / "golden.jsonl")
-    monkeypatch.setattr(golden, "CANDIDATES", tmp_path / "golden_candidates.jsonl")
-    monkeypatch.setattr(review_app, "REJECTED", tmp_path / "golden_rejected.jsonl")
-    golden.save([case(id="nwnd-a"), case(id="nwnd-b")], golden.CANDIDATES)
-    return review_app
-
-
-def test_approving_writes_the_case_with_the_reviewer_and_any_corrected_answer(review):
-    review.approve(case(id="nwnd-b"), "About 5,000 people.", "Reviewer", "checked")
-    approved = golden.load(golden.GOLDEN)
-    assert [c.id for c in approved] == ["nwnd-b"]
-    assert approved[0].answer == "About 5,000 people."
-    assert approved[0].verified.by == "Reviewer" and approved[0].verified.note == "checked"
-    assert golden.load(golden.CANDIDATES)[1].answer == "About 5,000.", "the candidates file is never changed"
-
-
-def test_approved_cases_keep_the_candidates_order(review):
-    review.approve(case(id="nwnd-b"), "b", "Reviewer", "")
-    review.approve(case(id="nwnd-a"), "a", "Reviewer", "")
-    assert [c.id for c in golden.load(golden.GOLDEN)] == ["nwnd-a", "nwnd-b"]
-
-
-def test_rejecting_records_the_reason_and_undoes_an_approval(review):
-    review.approve(case(id="nwnd-a"), "a", "Reviewer", "")
-    review.reject(case(id="nwnd-a"), "Reviewer", "the figure is the wrong column")
-    assert golden.load(golden.GOLDEN) == []
-    row = json.loads(review.REJECTED.read_text(encoding="utf-8"))
-    assert row["id"] == "nwnd-a" and row["note"] == "the figure is the wrong column"
-    review.approve(case(id="nwnd-a"), "a", "Reviewer", "")
-    assert review.rejected() == {}, "approving after rejecting clears the rejection"
-
-
-# --- The real files ------------------------------------------------------------------------
-
-def test_every_drafted_candidate_checks_out_against_the_filings():
-    candidates = golden.load(golden.CANDIDATES)
-    assert candidates, "no candidates drafted"
-    try:
-        found = golden.problems(candidates)
-    except FileNotFoundError:
-        pytest.skip("the pinned filings are not cached: run  python -m evaluation.snapshot")
-    assert found == []
-
+# --- The real file -------------------------------------------------------------------------
 
 def test_the_golden_set_is_complete_and_verified():
     cases = golden.load(golden.GOLDEN)
     try:
-        found = golden.problems(cases)
+        assert golden.problems(cases) == []
     except FileNotFoundError:
         pytest.skip("the pinned filings are not cached: run  python -m evaluation.snapshot")
-    assert found == [], "approved cases that do not check out"
-    gaps = golden.shortfalls(cases)
-    if gaps:
-        pytest.skip("golden set not finished: " + "; ".join(gaps))
+    assert golden.shortfalls(cases) == []

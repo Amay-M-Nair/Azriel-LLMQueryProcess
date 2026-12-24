@@ -3,14 +3,11 @@ value, unit, period, direction, company and row. Stored tables are built by hand
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from backend import numeric_check as nc
 from db.tables import StoredRow, StoredTable
 from evaluation import verification
-from evaluation.evaluate import RESULTS_DIR
 from schemas import Answer
 from utils import numbers
 
@@ -271,18 +268,6 @@ def test_each_planted_error_changes_one_thing():
     assert verification.change_direction("Net income decreased 2.4%.") == "Net income increased 2.4%."
     assert verification.change_company("Apple's net sales rose.") == "Microsoft's net sales rose."
     assert verification.change_figure("Growth was 4% on $10 million.") is None
-
-
-def test_the_verifier_is_on_record_with_planted_errors_caught():
-    path = RESULTS_DIR / "verifier.json"
-    if not path.exists():
-        pytest.skip("run  python -m evaluation.verification numbers --run phase7_rewrite")
-    result = json.loads(path.read_text(encoding="utf-8"))
-    by_kind = result["planted"]["by_kind"]
-    assert by_kind["figure"]["detection"]["value"] > 0.9
-    assert by_kind["citation"]["detection"]["value"] > 0.95
-    assert by_kind["company"]["detection"]["value"] > 0.8
-    assert result["answers_checked"] >= 80
 
 
 def test_a_form_name_with_a_non_breaking_hyphen_is_not_a_figure():

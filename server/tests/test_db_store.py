@@ -1,26 +1,16 @@
-"""Search over Postgres gives what the FAISS store gave (ROADMAP 2.2).
+"""Hybrid search over Postgres (ROADMAP 2.2), against the same search written out in numpy.
 
-Done when: store tests pass against a test database. The central check runs
-`PgVectorStore` and a reference store over the same chunks and vectors and asks
-for identical results, in every branch of the search: meaning only, hybrid over
-every chunk, hybrid over a pool, the similarity floor with its keyword rescue,
-and a store scoped to some filings. 2.6 checked the same at full size on the
-golden set, against FAISS itself.
-
-The reference is the retired FAISS store's search ported to numpy, line for
-line: what the baseline ran on. Until FAISS was retired (NEO, P5) these tests
-ran against FAISS directly, and the port was checked to return the same as
-FAISS on every case here before FAISS went.
+Every branch is compared: meaning only, hybrid over every chunk, hybrid over a pool, the similarity floor with its
+keyword rescue, and a store scoped to some filings. The keyword half is a word count, by both.
 """
 
 import numpy as np
 import pytest
 
-from db.store import Filters, KeywordIndex, PgVectorStore, where
+from db.store import Filters, PgVectorStore, blend, where
 from ingestion.chunker import Chunk
 from ingestion.filings import source_name
 from utils import config
-from vectorstore.keyword import BM25
 
 pytestmark = pytest.mark.roadmap("2.2")
 
@@ -63,20 +53,28 @@ def corpus(seed=7):
 CHUNKS, VECTORS, SECTIONS = corpus()
 
 
-class ReferenceStore:
-    """The retired FAISS store's search, ported to numpy line for line.
+def word_count(query: str, text: str) -> float:
+    return float(sum(text.split().count(word) for word in query.split()))
 
-    An exact inner-product scan (what IndexFlatIP did), the original BM25
-    (vectorstore/keyword.py) over the store's own chunks, and the same blend,
-    pool sizes and keyword rescue. Kept independent of db/store.py on purpose:
-    it restates the baseline's behaviour rather than reusing the code under test.
-    """
+
+class WordCount:
+    """The keyword half as `PgVectorStore` asks for it: scores by database id."""
+
+    def __init__(self, conn):
+        self.texts = dict(conn.execute("SELECT id, text FROM chunks").fetchall())
+
+    def scores(self, query, ids):
+        return np.array([word_count(query, self.texts[int(i)]) for i in ids], dtype=np.float32)
+
+
+class ReferenceStore:
+    """The same search in numpy: an exact scan, the blend, the pool sizes and the keyword rescue. It restates the
+    behaviour rather than reusing the code under test."""
 
     def __init__(self, keep=lambda chunk: True):
         rows = [i for i, c in enumerate(CHUNKS) if keep(c)]
         self.chunks = [CHUNKS[i] for i in rows]
         self.vectors = VECTORS[rows]
-        self.bm25 = BM25([c.text for c in self.chunks])
 
     def __len__(self):
         return len(self.chunks)
@@ -84,10 +82,6 @@ class ReferenceStore:
     @property
     def sources(self):
         return list(dict.fromkeys(c.source for c in self.chunks))
-
-    @property
-    def total_words(self):
-        return sum(len(c.text.split()) for c in self.chunks)
 
     def search(self, query_vector, k, query=None, min_similarity=None):
         total = len(self)
@@ -101,11 +95,11 @@ class ReferenceStore:
         else:
             pool = k
         scores = self.vectors @ np.asarray(query_vector, dtype="float32")
-        ids = np.argsort(-scores, kind="stable")[:pool]       # ties in insertion order, as FAISS's scan
+        ids = np.argsort(-scores, kind="stable")[:pool]       # ties in insertion order
         cosine = scores[ids]
         lexical = None
         if query:
-            raw = self.bm25.scores(query)[ids]
+            raw = np.array([word_count(query, self.chunks[i].text) for i in ids], dtype=np.float32)
             if raw.max() > 0:
                 lexical = raw / raw.max()
                 spread = cosine.max() - cosine.min()
@@ -119,11 +113,6 @@ class ReferenceStore:
                 related |= lexical >= config.KEYWORD_RESCUE
             cosine, ids = cosine[related], ids[related]
         return [(self.chunks[int(i)], float(score)) for i, score in zip(ids[:k], cosine[:k])]
-
-
-def faiss_store(keep=lambda chunk: True) -> ReferenceStore:
-    """The baseline's search over these chunks (named for what it stands in for)."""
-    return ReferenceStore(keep)
 
 
 def query_vector(near: int, noise: float, seed: int) -> np.ndarray:
@@ -156,18 +145,13 @@ def db(neon_migrated):
     return conn
 
 
-def keyword_index(conn, scope: Filters | None = None) -> KeywordIndex:
-    """Loaded from Postgres as at startup (2.3), in small batches to cross their edges."""
-    return KeywordIndex.load(conn, scope, batch=64)
-
-
 def assert_same(expected, got):
     assert [c.chunk_id for c, _ in got] == [c.chunk_id for c, _ in expected]
     assert [c for c, _ in got] == [c for c, _ in expected], "every Chunk field must survive Postgres"
     assert np.allclose([s for _, s in got], [s for _, s in expected], atol=1e-5)
 
 
-# --- Filters and the keyword index (no database) ------------------------------
+# --- Filters and the blend (no database) ---------------------------------------
 
 def test_filters_become_sql_conditions():
     assert where(Filters()) == ("", [])
@@ -188,15 +172,17 @@ def test_snapshot_scope_is_its_accessions():
     assert Filters.snapshot(snapshot).accessions == tuple(f[0] for f in FILINGS)
 
 
-def test_keyword_scores_are_bm25_by_id():
-    index = KeywordIndex([10, 20, 30], ["cash and debt", "xenoberry pie", "cash cash"])
-    assert index.scores("xenoberry", [20, 10]).tolist()[1] == 0
-    assert index.scores("xenoberry", [20, 10])[0] > 0
-    with pytest.raises(LookupError, match="Rebuild it"):
-        index.scores("cash", [40])
+def test_the_blend_by_hand():
+    cosine, ids = np.array([0.9, 0.8, 0.7], dtype="float32"), np.array([10, 20, 30])
+    got, order, lexical = blend(cosine, ids, np.array([0.0, 2.0, 1.0], dtype="float32"))
+    # 10: 0.65 * 1.0; 20: 0.65 * 0.5 + 0.35 * 1.0 = 0.675; 30: 0.35 * 0.5
+    assert order.tolist() == [20, 10, 30] and lexical.tolist() == [1.0, 0.0, 0.5]
+    assert got.tolist() == pytest.approx([0.8, 0.9, 0.7]), "the score returned stays the cosine"
+    _, order, lexical = blend(cosine, ids, np.zeros(3, dtype="float32"))
+    assert order.tolist() == [10, 20, 30] and lexical is None, "no keyword match: ranked by meaning"
 
 
-# --- The same answers as FAISS -----------------------------------------------
+# --- The same answers as the reference ---------------------------------------
 
 CASES = [  # (query text, near chunk, noise, k, min_similarity)
     (None, 5, 1.0, 10, None),                                    # meaning only
@@ -209,48 +195,41 @@ CASES = [  # (query text, near chunk, noise, k, min_similarity)
 
 
 @pytest.mark.parametrize("text, near, noise, k, floor", CASES)
-def test_search_matches_the_baseline_search(db, text, near, noise, k, floor):
+def test_search_matches_the_reference(db, text, near, noise, k, floor):
     probe = query_vector(near, noise, seed=near)
-    expected = faiss_store().search(probe, k, query=text, min_similarity=floor)
-    got = PgVectorStore(db, keyword=keyword_index(db)).search(probe, k, query=text, min_similarity=floor)
+    expected = ReferenceStore().search(probe, k, query=text, min_similarity=floor)
+    got = PgVectorStore(db, keyword=WordCount(db)).search(probe, k, query=text, min_similarity=floor)
     assert got, "the case should return something"
     assert_same(expected, got)
 
 
 @pytest.mark.parametrize("text, near, noise, k, floor", CASES[1:5])
-def test_search_over_a_pool_matches_the_baseline_search(db, monkeypatch, text, near, noise, k, floor):
+def test_search_over_a_pool_matches_the_reference(db, monkeypatch, text, near, noise, k, floor):
     """Above HYBRID_EXACT_LIMIT both stores blend over a candidate pool."""
     monkeypatch.setattr(config, "HYBRID_EXACT_LIMIT", 100)
     probe = query_vector(near, noise, seed=near)
-    expected = faiss_store().search(probe, k, query=text, min_similarity=floor)
-    got = PgVectorStore(db, keyword=keyword_index(db)).search(probe, k, query=text, min_similarity=floor)
+    expected = ReferenceStore().search(probe, k, query=text, min_similarity=floor)
+    got = PgVectorStore(db, keyword=WordCount(db)).search(probe, k, query=text, min_similarity=floor)
     assert_same(expected, got)
 
 
-def test_a_scoped_store_matches_a_baseline_store_of_just_those_filings(db):
+def test_a_scoped_store_matches_a_reference_of_just_those_filings(db):
     """The evaluation's view: only the pinned filings, as if nothing else existed."""
     scope = Filters(accessions=[f[0] for f in FILINGS[:3]])
-    expected_store = faiss_store(keep=lambda c: c.accession in scope.accessions)
-    store = PgVectorStore(db, scope=scope, keyword=keyword_index(db, scope))
+    expected_store = ReferenceStore(keep=lambda c: c.accession in scope.accessions)
+    store = PgVectorStore(db, scope=scope, keyword=WordCount(db))
 
     assert len(store) == len(expected_store) == 3 * PER_FILING
     assert store.sources == expected_store.sources
-    assert store.total_words == expected_store.total_words
     probe = query_vector(190, 1.0, seed=1)   # nearest to an MSFT chunk, which is out of scope
     assert_same(expected_store.search(probe, 10, query="xenoberry cash"),
                 store.search(probe, 10, query="xenoberry cash"))
 
 
-def test_the_whole_store_reports_what_the_baseline_store_reports(db):
-    store, expected = PgVectorStore(db), faiss_store()
-    assert (len(store), store.sources, store.total_words) == (len(expected), expected.sources,
-                                                              expected.total_words)
-
-
 # --- Filters ------------------------------------------------------------------
 
 def test_a_q4_question_searches_the_10k_and_the_q3_10q(db):
-    store = PgVectorStore(db, keyword=keyword_index(db))
+    store = PgVectorStore(db, keyword=WordCount(db))
     q4 = Filters(tickers=["AAPL"], fiscal_years=[2025], fiscal_periods=["FY", "Q3"])
     assert store.count(q4) == 2 * PER_FILING
     found = store.search(query_vector(0, 1.0, seed=3), 500, query="revenue", filters=q4)
@@ -267,7 +246,7 @@ def test_filters_by_form_and_section(db):
 
 
 def test_nothing_matching_returns_nothing(db):
-    store = PgVectorStore(db, keyword=keyword_index(db))
+    store = PgVectorStore(db, keyword=WordCount(db))
     assert store.search(query_vector(0, 1.0, seed=5), 5, query="cash", filters=Filters(tickers=["JPM"])) == []
     empty = PgVectorStore(db, scope=Filters(accessions=["0000000000-00-000000"]))
-    assert len(empty) == 0 and empty.sources == [] and empty.total_words == 0
+    assert len(empty) == 0 and empty.sources == []

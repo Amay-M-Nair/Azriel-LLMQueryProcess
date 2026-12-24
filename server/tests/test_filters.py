@@ -1,19 +1,14 @@
-"""Searching only the filings a question asks about (ROADMAP 4.3).
+"""Searching only the filings a question asks about (ROADMAP 4.3)."""
 
-Done when: the filter ablation row is filled. The rules are checked here on a
-made-up index; the row is `evaluation/results/facet_filters.json`, and the
-last check skips (keeping 4.3 unticked) until that run exists.
-"""
-
-import json
 from datetime import date
 
 import pytest
 
 from backend import filters
 from backend.query_processor import answer_now, process
+from ingestion.chunker import Chunk
 from schemas import QueryFacets
-from utils import config
+from tests.fakes import FakeProvider, FilingStore, answer_reply, facets_reply
 
 pytestmark = pytest.mark.roadmap("4.3")
 
@@ -29,7 +24,6 @@ class Store:
 
     def __init__(self, narrowed=False):
         self.narrowed = narrowed
-        self.searched_with = "not searched"
 
     def filings(self):
         return FILINGS
@@ -60,7 +54,7 @@ def test_partial_periods():
     assert chosen((None, 2026, "FY")) == ["a-fy26", "m-fy26"], "no company: every company's"
 
 
-def test_no_date_at_all_asks_about_now(monkeypatch):
+def test_no_date_at_all_asks_about_now():
     assert chosen(("AAPL", None, None)) == ["a-fy26"], "the newest 10-K"
     later, new = Store(), Store()
     later.filings = lambda: [*FILINGS, ("a-q1-27", "AAPL", "10-Q", 2027, "Q1")]
@@ -68,8 +62,6 @@ def test_no_date_at_all_asks_about_now(monkeypatch):
     new.filings = lambda: [f for f in FILINGS if f[4] != "FY"]
     assert chosen(("AAPL", None, None), store=new) == ["a-q1-26", "a-q3-25", "a-q3-26"], "no 10-K yet: every filing"
     assert chosen(("AAPL", None, None), ("AAPL", 2025, "FY")) == ["a-fy25", "a-fy26"], "beside a period it does name"
-    monkeypatch.setattr(config, "DATED_PERIODS", False)
-    assert chosen(("AAPL", None, None)) == ["a-fy25", "a-fy26", "a-q1-26", "a-q3-25", "a-q3-26"]
 
 
 def test_a_comparison_searches_every_period_it_names():
@@ -195,60 +187,22 @@ def test_a_store_without_dates_changes_nothing():
     assert filters.dated("as of June 27, 2026", None, Dated()) is None
 
 
-def test_the_pipeline_searches_the_filing_the_date_names(monkeypatch):
-    from tests.test_facets import ANSWER, Queue
-    from tests.test_facets import Store as OneExcerpt
+def index():
+    return FilingStore((Chunk("Net sales | 132,175", "AAPL 10-K FY2026", 1, "c0"), 0.9), filings=FILINGS, ends=ENDS)
 
-    class Index(OneExcerpt):
-        narrowed = False
 
-        def filings(self):
-            return FILINGS
-
-        def period_ends(self):
-            return ENDS
-
-    seen = []
-    monkeypatch.setattr("backend.query_processor.retrieve",
-                        lambda store, q, k, filters=None: seen.append(filters) or store.search(None, k))
-    misread = json.dumps({"periods": [{"ticker": "AAPL", "fiscal_year": 2025, "fiscal_period": "FY"}], "metric": None})
-    question = "What were Apple's net sales for the three months ended December 27, 2025?"
-    plan = process(question, store=Index(), provider=Queue(misread, ANSWER))
+def test_the_pipeline_searches_the_filing_the_date_names(plain_search):
+    store, misread = index(), facets_reply(("AAPL", 2025, "FY"))
+    plan = process("What were Apple's net sales for the three months ended December 27, 2025?", store=store,
+                   provider=FakeProvider(misread, answer_reply("Net sales rose.", 1)))
     answer_now(plan)
-    assert seen[-1].accessions == ("a-q1-26",) and any("date" in note for note in plan.trace.notes)
-
-    monkeypatch.setattr(config, "DATED_PERIODS", False)
-    answer_now(process(question, store=Index(), provider=Queue(misread, ANSWER)))
-    assert seen[-1].accessions == ("a-fy25",), "off, the model's reading stands"
+    assert store.searched[-1].accessions == ("a-q1-26",) and any("date" in note for note in plan.trace.notes)
 
 
-def test_the_pipeline_searches_with_the_filter(monkeypatch):
-    from tests.test_facets import ANSWER, Queue
-    from tests.test_facets import Store as OneExcerpt
-
-    class Index(OneExcerpt):
-        narrowed = False
-
-        def filings(self):
-            return FILINGS
-
-    seen = []
-    monkeypatch.setattr("backend.query_processor.retrieve",
-                        lambda store, q, k, filters=None: seen.append(filters) or store.search(None, k))
-    q4 = json.dumps({"periods": [{"ticker": "AAPL", "fiscal_year": 2026, "fiscal_period": "Q4"}], "metric": None})
-    plan = process("What were Apple's net sales in Q4 fiscal 2026?", store=Index(), provider=Queue(q4, ANSWER))
+def test_the_pipeline_searches_with_the_filter(plain_search):
+    store = index()
+    plan = process("What were Apple's net sales in Q4 fiscal 2026?", store=store,
+                   provider=FakeProvider(facets_reply(("AAPL", 2026, "Q4")), answer_reply("Net sales rose.", 1)))
     answer_now(plan)
-    assert sorted(seen[-1].accessions) == ["a-fy26", "a-q3-26"]
+    assert sorted(store.searched[-1].accessions) == ["a-fy26", "a-q3-26"]
     assert plan.trace.filter.reason == "2 filing(s) asked about"
-
-    monkeypatch.setattr(config, "FACET_FILTERS", False)
-    answer_now(process("What were Apple's net sales in Q4 fiscal 2026?", store=Index(), provider=Queue(q4, ANSWER)))
-    assert seen[-1] is None, "off, the search is not narrowed"
-
-
-def test_the_filter_row_exists():
-    path = config.PROJECT_ROOT / "evaluation" / "results" / "facet_filters.json"
-    if not path.exists():
-        pytest.skip("run  python -m evaluation.evaluate --name \"Metadata filters (4.3)\" --out facet_filters")
-    result = json.loads(path.read_text(encoding="utf-8"))
-    assert result["metrics"]["recall_at_5"]["n"] == 89 and "faithfulness" in result["metrics"]

@@ -1,27 +1,20 @@
-"""The FastAPI service (ROADMAP 2.5).
+"""The FastAPI service (ROADMAP 2.5): the real app and pipeline over two small made-up filings in a throwaway schema, with
+a stand-in answer model and embedder."""
 
-Done when: API tests pass and /ask streams locally. These run the real app
-and the real pipeline against two small made-up filings in a throwaway schema
-on the Neon test branch, with a stand-in answer model and embedder: the event
-stream, filters, failures, the guards (size, validation, rate limit, CORS),
-the other endpoints, and the keyword index's disk cache. Streaming against the
-real data and Groq is checked by hand (NEO.md).
-"""
-
-import copy
 import hashlib
 import json
+from contextlib import nullcontext
 
-import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
 from api import app as api_app
 from api.limits import RateLimiter
-from api.services import Services, lend
-from backend.providers.base import Provider, ProviderError
+from api.services import Services
+from backend.providers.base import ProviderError
 from db import ingest
-from db.keyword import KeywordIndex, fingerprint
+from tests.fakes import INTENT, FakeProvider, facets_reply
+from tests.test_db_ingest import fake_embed
 from utils import config
 
 pytestmark = pytest.mark.roadmap("2.5")
@@ -31,56 +24,26 @@ ANSWER = {"claims": [{"text": "Total net sales were $478.8 billion.", "citations
                      {"text": "Services grew.", "citations": [1, 2]}],
           "declined": False, "decline_reason": None}
 ANSWER_TEXT = "Total net sales were $478.8 billion. [1] Services grew. [1, 2]"
-# Both companies, so the facet filter (4.3) searches both made-up filings and the
-# answer's two citations have two excerpts to point at. (Until 4.5 the whole
-# index was sent, being under 4,000 words, and the filter was never reached.)
-FACETS = {"periods": [{"ticker": "AAPL", "fiscal_year": 2025, "fiscal_period": "FY"},
-                      {"ticker": "MSFT", "fiscal_year": 2025, "fiscal_period": "FY"}], "metric": "total net sales"}
+# Both companies, so the search reads both made-up filings and the answer's two citations have two excerpts to point at.
+FACETS = facets_reply(("AAPL", 2025, "FY"), ("MSFT", 2025, "FY"), metric="total net sales")
+BY_STAGE = {
+    "classify": INTENT, "facets": FACETS, "answer": json.dumps(ANSWER),
+    "rewrite": '{"question": "What were Apple\'s net sales in fiscal 2024?"}',
+    "check": json.dumps({"checks": [{"claim": 1, "verdict": "supported", "reason": ""},
+                                    {"claim": 2, "verdict": "unsupported", "reason": "it says nothing of services"}]}),
+}
 
 
-def fake_embed(texts, **_):
-    out = np.zeros((len(texts), config.EMBED_DIM), dtype=np.float32)
-    for i, text in enumerate(texts):
-        rng = np.random.default_rng(int(hashlib.sha256(text.encode()).hexdigest()[:8], 16))
-        v = rng.normal(size=config.EMBED_DIM).astype(np.float32)
-        out[i] = v / np.linalg.norm(v)
-    return out
+class Staged(FakeProvider):
+    """Gives each stage its fixed reply."""
 
+    def __init__(self, **replies):
+        super().__init__(usage={"model": "fake", "prompt_tokens": 10, "cached_tokens": 0, "completion_tokens": 5,
+                                "reasoning_tokens": 0})
+        self.by_stage = BY_STAGE | replies
 
-class FakeProvider(Provider):
-    """Classifies everything as a filing question and gives a fixed answer."""
-
-    name = "fake"
-
-    def __init__(self, fail_answer=None):
-        self.fail_answer, self.prompts = fail_answer, []
-
-    def for_stage(self, stage):
-        staged = copy.copy(self)
-        staged.stage = stage
-        return staged
-
-    def stream(self, system, prompt):
-        self.prompts.append((self.stage, prompt))
-        self._report_usage({"model": "fake", "prompt_tokens": 10, "cached_tokens": 0,
-                            "completion_tokens": 5, "reasoning_tokens": 0})
-        if self.stage == "answer":
-            if self.fail_answer:
-                yield '{"claims": ['
-                raise self.fail_answer
-            yield json.dumps(ANSWER)
-        elif self.stage == "rewrite":
-            yield '{"question": "What were Apple\'s net sales in fiscal 2024?"}'
-        elif self.stage == "facets":
-            yield json.dumps(FACETS)
-        elif self.stage == "check":
-            yield json.dumps({"checks": [{"claim": 1, "verdict": "supported", "reason": ""},
-                                         {"claim": 2, "verdict": "unsupported", "reason": "it says nothing of services"}]})
-        else:
-            yield '{"intent": "document_query", "requires_retrieval": true}'
-
-    def check_ready(self):
-        return None
+    def reply(self):
+        return self.by_stage[self.stage]
 
 
 def html(company, title, paragraphs):
@@ -110,16 +73,15 @@ def db(neon_migrated, tmp_path_factory):
 
 
 @pytest.fixture
-def client_for(db, monkeypatch, tmp_path):
+def client_for(db, monkeypatch):
     """A factory: a TestClient over the real app, with the given provider."""
     monkeypatch.setattr("ingestion.embedder.embed", fake_embed)
-    monkeypatch.setattr(config, "KEYWORD_CACHE_DIR", tmp_path / "keyword_cache")
     clients = []
 
     def make(provider=None, **settings):
         for name, value in settings.items():
             monkeypatch.setattr(config, name, value)
-        services = Services(lambda: lend(db), provider or FakeProvider())
+        services = Services(lambda: nullcontext(db), provider or Staged())
         client = TestClient(api_app.create_app(start=lambda: services))
         client.__enter__()
         clients.append(client)
@@ -159,7 +121,7 @@ def test_ask_streams_stages_route_sources_tokens_then_done(client_for):
     # Two calls, the facets and the answer: the question names Apple, so the
     # classifier's rule settles it for free.
     assert done["api_calls"] == 2 and done["tokens"]["prompt_tokens"] == 20 and "answer" in done["seconds"]
-    assert route["facets"] == FACETS, "what the question asks about, for the debug panel"
+    assert route["facets"] == json.loads(FACETS), "what the question asks about, for the trace panel"
     assert done["invalid_replies"] == 0
 
 
@@ -191,22 +153,22 @@ def test_filters_narrow_the_search(client_for):
 
 
 def test_history_reaches_the_pipeline(client_for):
-    provider = FakeProvider()
+    provider = Staged()
     ask(client_for(provider), question="And the year before?",
         history=[{"question": "What were Apple's net sales in fiscal 2025?", "answer": "$478.8 billion."}])
-    rewrite_prompts = [p for stage, p in provider.prompts if stage == "rewrite"]
+    rewrite_prompts = [prompt for stage, (_, prompt) in zip(provider.stages, provider.prompts) if stage == "rewrite"]
     assert rewrite_prompts and "Apple's net sales in fiscal 2025" in rewrite_prompts[0]
 
 
 def test_a_failing_answer_ends_with_an_error_not_done(client_for):
-    events = ask(client_for(FakeProvider(fail_answer=ProviderError("Groq is rate limited; try in 20s"))),
+    events = ask(client_for(Staged(answer=ProviderError("Groq is rate limited; try in 20s"))),
                  question="What were Apple's total net sales?")
     assert events[-1] == {"type": "error", "message": "Groq is rate limited; try in 20s"}
     assert "done" not in [e["type"] for e in events]
 
 
 def test_an_unexpected_failure_says_little_and_logs_the_rest(client_for):
-    events = ask(client_for(FakeProvider(fail_answer=KeyError("internal detail"))), question="Net sales?")
+    events = ask(client_for(Staged(answer=KeyError("internal detail"))), question="Net sales?")
     assert events[-1]["type"] == "error" and "internal detail" not in events[-1]["message"]
 
 
@@ -258,7 +220,7 @@ def test_limiter_windows():
 
 def test_health_does_not_touch_the_database_unless_asked(client_for, db):
     lent = []
-    services = Services(lambda: lent.append(1) or lend(db), FakeProvider(), keyword=KeywordIndex([], []))
+    services = Services(lambda: lent.append(1) or nullcontext(db), Staged())
     with TestClient(api_app.create_app(start=lambda: services)) as client:
         assert client.get("/health").json() == {"status": "ok"} and lent == []
         deep = client.get("/health", params={"deep": 1}).json()
@@ -271,57 +233,3 @@ def test_filings_lists_what_is_stored(client_for):
         ("AAPL", "10-K", 2025, "FY"), ("MSFT", "10-K", 2025, "FY")]
     assert filings[0]["filed"] == "2025-10-31" and filings[0]["period_end"] == "2025-09-27"
 
-
-# --- The keyword index's disk cache -------------------------------------------------
-
-def test_the_keyword_cache_is_reused_until_the_chunks_change(db, tmp_path):
-    built, from_cache = KeywordIndex.cached(db, cache_dir=tmp_path)
-    assert not from_cache and len(list(tmp_path.glob("*.npz"))) == 1
-    again, from_cache = KeywordIndex.cached(db, cache_dir=tmp_path)
-    assert from_cache
-    ids = [i for (i,) in db.execute("SELECT id FROM chunks ORDER BY id").fetchall()]
-    for query in ["total net sales", "Greater China", "nothing here", ""]:
-        assert np.array_equal(again.scores(query, ids), built.scores(query, ids)), "the cache is the same index"
-
-    before = fingerprint(db)
-    add_extra_filing(db)
-    try:
-        assert fingerprint(db) != before
-        rebuilt, from_cache = KeywordIndex.cached(db, cache_dir=tmp_path)
-        assert not from_cache and len(rebuilt) == len(ids) + 1
-    finally:
-        remove_extra_filing(db)
-
-
-def test_the_service_rebuilds_the_index_when_the_chunks_change(db, monkeypatch, tmp_path):
-    monkeypatch.setattr(config, "KEYWORD_CACHE_DIR", tmp_path)
-    now = [0.0]
-    services = Services(lambda: lend(db), FakeProvider(), clock=lambda: now[0])
-    first = services.keyword_index(db)
-    now[0] += config.API_KEYWORD_RECHECK_SECONDS - 1
-    assert services.keyword_index(db) is first, "not rechecked before it is due"
-    now[0] += 2
-    assert services.keyword_index(db) is first, "rechecked, unchanged: kept"
-    add_extra_filing(db)
-    try:
-        now[0] += config.API_KEYWORD_RECHECK_SECONDS
-        assert len(services.keyword_index(db)) == len(first) + 1, "rebuilt with the new chunk"
-    finally:
-        remove_extra_filing(db)
-
-
-EXTRA = "0000000001-25-000001"
-
-
-def add_extra_filing(db):
-    """One more filing with one chunk: what an ingest or the refresh would add."""
-    db.execute("INSERT INTO filings (accession, cik, ticker, company, form, fiscal_year, fiscal_period, filed,"
-               " primary_document, sha256, embed_model) VALUES (%s, '0000000001', 'ZZZ', 'Z', '10-K', 2025, 'FY',"
-               " '2025-01-01', 'z.htm', %s, %s)", (EXTRA, "d" * 64, config.EMBED_MODEL))
-    db.execute("INSERT INTO chunks (chunk_id, accession, ticker, cik, form, fiscal_year, fiscal_period, start_char,"
-               " end_char, start_word, end_word, words, text, embedding) VALUES ('z1', %s, 'ZZZ', '0000000001',"
-               " '10-K', 2025, 'FY', 0, 5, 0, 1, 1, 'zebra', %s)", (EXTRA, fake_embed(["z"])[0]))
-
-
-def remove_extra_filing(db):
-    db.execute("DELETE FROM filings WHERE accession = %s", (EXTRA,))

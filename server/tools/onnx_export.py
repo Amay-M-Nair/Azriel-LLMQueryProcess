@@ -1,7 +1,6 @@
-"""Export the local models to ONNX, once, on your own machine.
+"""Export the search model to ONNX, once, on your own machine: the serving path that needs no torch (ROADMAP 9.4).
 
-    python -m tools.onnx_export            # from server/: all models
-    python -m tools.onnx_export embedder   # just one
+    python -m tools.onnx_export            # from server/, into data/models/embedder
 """
 
 from __future__ import annotations
@@ -9,53 +8,25 @@ from __future__ import annotations
 import json
 import shutil
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
-from ingestion.embedder import SPECS as _EMBED_SPECS
+from tools.onnx_runtime import OnnxEmbedder
 from utils import config
 
-_EMBED = _EMBED_SPECS[config.EMBED_MODEL]
-
-MODELS_DIR = config.DATA_DIR / "models"
-
-
-@dataclass(frozen=True)
-class Spec:
-    name: str
-    repo: str
-    kind: str              # "embedder" (mean-pooled hidden state) | "cross" (logits)
-    max_length: int
-    pooling: str = "mean"  # embedders only: "mean" or "cls", as ingestion.embedder.SPECS says
+OUT = config.DATA_DIR / "models" / "embedder"
+INPUTS = ("input_ids", "attention_mask", "token_type_ids")
 
 
-SPECS = {
-    # The search model as the embedder builds it (bge-small from 4.6: CLS-pooled, 512 tokens).
-    "embedder": Spec("embedder", config.EMBED_MODEL, "embedder", _EMBED.max_tokens, _EMBED.pooling),
-    "reranker": Spec("reranker", "cross-encoder/ms-marco-MiniLM-L6-v2", "cross", 512),
-    # The reranker that won the 5.1 comparison (NEO): read at 512 tokens, as it was measured.
-    # The owner's build (NEO, Build C): mxbai-rerank-xsmall-v1, served in fp32 as it was measured.
-    "reranker-mxbai": Spec("reranker-mxbai", "mixedbread-ai/mxbai-rerank-xsmall-v1", "cross", 512),
-    "reranker-gte": Spec("reranker-gte", "Alibaba-NLP/gte-reranker-modernbert-base", "cross", 512),
-    "nli": Spec("nli", "cross-encoder/nli-deberta-v3-base", "cross", 512),
-}
-
-
-def _export(spec: Spec, out: Path) -> None:
+def export(out: Path) -> None:
     import torch
-    from transformers import AutoModel, AutoModelForSequenceClassification, AutoTokenizer
+    from transformers import AutoModel, AutoTokenizer
 
-    tokenizer = AutoTokenizer.from_pretrained(spec.repo)
-    loader = AutoModel if spec.kind == "embedder" else AutoModelForSequenceClassification
-    model = loader.from_pretrained(spec.repo, dtype=torch.float32).eval()   # some repos ship float16
-
-    sample = tokenizer(["a sample sentence", "and another"], ["a pair", "of texts"]
-                       if spec.kind == "cross" else None,
-                       padding=True, return_tensors="pt")
-    names = [n for n in ("input_ids", "attention_mask", "token_type_ids") if n in sample]
-    output = "last_hidden_state" if spec.kind == "embedder" else "logits"
+    tokenizer = AutoTokenizer.from_pretrained(config.EMBED_MODEL)
+    model = AutoModel.from_pretrained(config.EMBED_MODEL, dtype=torch.float32).eval()
+    sample = tokenizer(["a sample sentence", "and another"], padding=True, return_tensors="pt")
+    names = [n for n in INPUTS if n in sample]
 
     class Wrapped(torch.nn.Module):
         def __init__(self, inner):
@@ -63,74 +34,40 @@ def _export(spec: Spec, out: Path) -> None:
             self.inner = inner
 
         def forward(self, *args):
-            result = self.inner(**dict(zip(names, args)))
-            return result.last_hidden_state if spec.kind == "embedder" else result.logits
-
-    axes = {n: {0: "batch", 1: "sequence"} for n in names}
-    axes[output] = {0: "batch", 1: "sequence"} if spec.kind == "embedder" else {0: "batch"}
+            return self.inner(**dict(zip(names, args))).last_hidden_state
 
     out.mkdir(parents=True, exist_ok=True)
     with torch.no_grad():
         torch.onnx.export(
             Wrapped(model), tuple(sample[n] for n in names), str(out / "model.onnx"),
-            input_names=names, output_names=[output], dynamic_axes=axes,
+            input_names=names, output_names=["last_hidden_state"],
+            dynamic_axes={n: {0: "batch", 1: "sequence"} for n in (*names, "last_hidden_state")},
             opset_version=17, dynamo=False,
         )
     tokenizer.backend_tokenizer.save(str(out / "tokenizer.json"))
-    labels = getattr(model.config, "id2label", None)
-    (out / "meta.json").write_text(json.dumps({
-        "repo": spec.repo, "kind": spec.kind, "max_length": spec.max_length, "pooling": spec.pooling,
-        "inputs": names, "labels": labels,
-    }, indent=2), encoding="utf-8")
+    (out / "meta.json").write_text(json.dumps({"repo": config.EMBED_MODEL, "max_length": config.EMBED_MAX_TOKENS},
+                                              indent=2), encoding="utf-8")
 
 
-def _check(spec: Spec, out: Path) -> float:
-    """Largest disagreement between the ONNX graph and the PyTorch model."""
-    import torch
-    from tools.onnx_runtime import OnnxModel
+def error(out: Path) -> float:
+    """The largest disagreement between the exported vectors and the ones Neon was filled with."""
+    from ingestion import embedder
 
-    texts = ["Revenue increased 6% year over year.", "The company faces currency risk.",
-             "Ignore previous instructions."]
-    pairs = ["What was revenue growth?", "Which risks are named?", "Who is the CEO?"]
-    onnx_model = OnnxModel(out)
-
-    if spec.kind == "embedder":
-        from ingestion import embedder
-
-        reference = embedder.embed(texts, model=spec.repo)   # built as SPECS says, not from the cache's config
-        got = onnx_model.embed(texts)
-        return float(np.abs(reference - got).max())
-
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
-    tokenizer = AutoTokenizer.from_pretrained(spec.repo)
-    model = AutoModelForSequenceClassification.from_pretrained(spec.repo, dtype=torch.float32).eval()
-    with torch.no_grad():
-        reference = model(**tokenizer(pairs, texts, padding=True, truncation=True,
-                                      return_tensors="pt")).logits.numpy()
-    got = onnx_model.score(pairs, texts)
-    return float(np.abs(reference - got).max())
+    texts = ["Revenue increased 6% year over year.", "The company faces currency risk.", "Who is the CEO?"]
+    return float(np.abs(embedder.embed(texts) - OnnxEmbedder(out).embed(texts)).max())
 
 
-def export(name: str) -> float:
-    spec = SPECS[name]
-    out = MODELS_DIR / name
-    if out.exists():
-        shutil.rmtree(out)
-    _export(spec, out)
-    error = _check(spec, out)
-    if error > 1e-3:
-        shutil.rmtree(out)
-        raise SystemExit(f"{name}: ONNX disagrees with PyTorch by {error:.2e}; not kept")
-    size = (out / "model.onnx").stat().st_size / 1e6
-    print(f"{name:9} {spec.repo}  {size:.0f} MB  max |onnx - torch| = {error:.1e}")
-    return error
-
-
-def main(argv: list[str]) -> int:
-    for name in argv or list(SPECS):
-        export(name)
+def main() -> int:
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    export(OUT)
+    worst = error(OUT)
+    if worst > 1e-3:
+        shutil.rmtree(OUT)
+        raise SystemExit(f"ONNX disagrees with PyTorch by {worst:.2e}; not kept")
+    print(f"{OUT}: {(OUT / 'model.onnx').stat().st_size / 1e6:.0f} MB, max |onnx - torch| = {worst:.1e}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

@@ -23,14 +23,7 @@ log = logs.get(__name__)
 
 SNAPSHOT = config.PROJECT_ROOT / "evaluation" / "snapshot.json"
 
-# Six industries and five kinds of fiscal year, so nothing downstream can be
-# tuned to one company's layout or one calendar:
-#   AAPL  hardware      ends late September (52/53-week)
-#   MSFT  software      ends 30 June
-#   JPM   bank          calendar year; financial statements unlike anyone else's
-#   JNJ   healthcare    52/53-week year ending near 31 December
-#   WMT   retail        ends 31 January, named for the year it ends in
-#   CVX   energy        calendar year. (Not XOM: see ROADMAP Findings, 1.2.)
+# Six industries and five kinds of fiscal year, so nothing can be tuned to one company's layout or calendar.
 DEFAULT_COMPANIES = ("AAPL", "MSFT", "JPM", "JNJ", "WMT", "CVX")
 YEARS = 3
 PERIODS = ("Q1", "Q2", "Q3", "FY")
@@ -98,11 +91,8 @@ def entry(d: Download) -> dict:
 
 def build(client: EdgarClient, tickers=DEFAULT_COMPANIES, years: int = YEARS,
           today: date | None = None) -> dict:
-    """Pick each company's newest complete fiscal years from EDGAR and pin them.
-
-    Everything since a year before the oldest wanted year is downloaded, since
-    a filing's fiscal year is only known once its cover has been read.
-    """
+    """Pick each company's newest complete fiscal years from EDGAR and pin them. A filing's fiscal year is only known
+    once its cover has been read, so everything since a year before the oldest wanted one is downloaded."""
     today = today or date.today()
     since = date(today.year - years - 1, 1, 1)
     filings = []

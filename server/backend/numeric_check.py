@@ -1,34 +1,18 @@
-"""Is every figure a claim states printed in the excerpts it cites? (ROADMAP 7.3)
+"""Is every figure a claim states printed in the excerpts it cites? (ROADMAP 7.3) No model is called.
 
-A deterministic check: no model is called. Each figure a claim states is looked for
-among the figures its cited excerpts print, and it counts as found only when the
-printed figure is the same figure in every way the filing says:
+A figure counts as found only when the printed one is the same in every way the filing says:
+- **value and scale**, to the coarser rounding: "$478.8 billion" is a cell "478,834" under "(in millions)";
+- **unit**: a percentage, dollars and a count of shares never match each other;
+- **period**: a claim about three months does not match a nine-month column;
+- **direction**: "decreased 2.4%" does not match a change printed as an increase;
+- **company**, and **row**: a table figure counts only under a row label the claim names.
 
-- **value and scale:** "$478.8 billion", "$478,834 million" and a cell "478,834" under
-  "(in millions)" are one figure, to the coarser rounding (`utils.numbers`);
-- **unit:** a percentage only matches a percentage, a dollar amount does not match a
-  cell whose column counts shares ("Aggregate number of shares to be sold", NEO R4);
-- **period:** a claim about the three months does not match a nine-month column. A
-  column's period comes from the stored table's header rows (4.2, `db.tables`), or the
-  words around a figure in prose, or an XBRL fact's dates;
-- **direction:** "decreased 2.4%" does not match a change the filing prints as an
-  increase (a change column's sign, a "rose" before the figure, a worked difference);
-- **company:** a figure printed only in another company's filing is not this one's;
-- **row:** a table figure counts only under a row label the claim names (sharing a
-  word, or an acronym of words it spells out: "LCR" for "liquidity coverage ratio").
+Arithmetic on printed figures is supported too: the calculator's result, the change between two neighbouring cells of a
+row, or the difference of two other figures the claim states. When a figure is not found, the check says what was:
+another unit, period, direction, company, row or excerpt, or nothing.
 
-A figure is also supported when it is arithmetic on figures the excerpts print: the
-calculator's result (6.1) whose inputs the cited excerpts hold, the difference or
-change between two neighbouring cells of one row in the same period, or the
-difference or change between two other figures the claim itself states.
-
-When a figure is not in the cited excerpts the check says what it found instead: the
-same figure in another unit, period, direction, company or row, in an excerpt the
-claim does not cite (a wrong citation), or nowhere.
-
-Not checked: whether a column's *year* is the claim's year (a company's fiscal year is
-not the calendar year, and a header's years alone would raise false alarms), and the
-words of a claim that has no figure. The claim checker (7.2) reads those.
+Not checked: whether a column's year is the claim's (fiscal years are not calendar years), and claims with no figure.
+The claim checker (7.2) reads those.
 """
 
 from __future__ import annotations
@@ -102,9 +86,8 @@ class ClaimFigure:
 
 
 def direction_before(text: str, at: int) -> int | None:
-    """+1 or -1 when the words just before position `at` say a figure rose or fell ("increased $5.8 billion",
-    "down 2%"); None when they say neither, or when a "to" or "from" in between makes it a level ("rose 3% to
-    $10 billion": $10 billion is where it rose to, not by how much)."""
+    """+1 or -1 when the words just before position `at` say a figure rose or fell; None when they say neither, or when
+    a "to" or "from" in between makes it a level ("rose 3% to $10 billion")."""
     window = text[max(0, at - 60):at]
     cut = max(window.rfind(". "), window.rfind(";"), window.rfind(":"))
     window = window[cut + 1:]
@@ -116,11 +99,8 @@ def direction_before(text: str, at: int) -> int | None:
 
 
 def read_figures(text: str) -> list[ClaimFigure]:
-    """Every figure `text` states, each with the unit, scale and direction written beside it.
-
-    Durations ("53 weeks", "52- or 53-week") are not figures, nor are the years, days and form names that
-    `utils.numbers` leaves out.
-    """
+    """Every figure `text` states, with the unit, scale and direction written beside it. Durations ("53 weeks"), years,
+    days and form names are not figures."""
     out = []
     for value, places, written, at in numbers.numbers_in(text):
         if not numbers.is_figure(text, written, places, at):
@@ -216,10 +196,9 @@ def label_period(label: str) -> str | None:
 def column_labels(table: StoredTable, j: int, cells: int) -> list[str]:
     """The header text over value column `j` of a row of `cells` values, top row first.
 
-    A header row lines up with the values when it has one entry per value, or one more for the label column.
-    A shorter row spans equal groups of columns: after a label cell, unless its first entry itself names a
-    period ("Three Months Ended | Nine Months Ended" has no label cell). A single entry after a label cell may
-    span only some columns (JPMorgan's "Nine months ended" over the last two of seven), so it is not used.
+    A header row lines up with the values when it has one entry per value, or one more for the label column. A shorter
+    row spans equal groups of columns, after a label cell unless its first entry itself names a period. A single entry
+    after a label cell may span only some columns, so it is not used.
     """
     out = []
     for row in table.header[:4]:
@@ -237,8 +216,8 @@ def column_labels(table: StoredTable, j: int, cells: int) -> list[str]:
 
 
 def column_period(labels: list[str], form: str) -> str | None:
-    """The column's period from its labels, the lowest (most specific) first: "3Q25" under "Nine months ended"
-    is the quarter. A 10-K's year columns are full years."""
+    """The column's period from its labels, the lowest (most specific) first: "3Q25" under "Nine months ended" is the
+    quarter. A 10-K's year columns are full years."""
     for label in reversed(labels):
         if found := label_period(label):
             return found
@@ -248,8 +227,8 @@ def column_period(labels: list[str], form: str) -> str | None:
 
 
 def cell_unit(cell: str, header: str, label: str, dollars: bool = False) -> str | None:
-    """What a cell counts: its own "$" or "%", else its column header, else its row label. A row or table in
-    dollars ("(Dollars in Millions)" over "Sales to customers") counts no customers."""
+    """What a cell counts: its own "$" or "%", else its column header, else its row label. A row or table in dollars
+    counts no customers."""
     if "%" in cell:
         return "percent"
     if "$" in cell:
@@ -276,11 +255,8 @@ _FACT_CHANGE = re.compile(r"\s*(an increase|a decrease) of\b")          # `backe
 
 
 def fact_printed(n: int, text: str) -> list[Printed]:
-    """An XBRL fact excerpt (`backend.facts.FactHit.text`): its one value, for the period its dates give.
-
-    Only the fact's own "Period:" is read for the period: the line naming the filing ("... 10-Q for fiscal 2026
-    Q3") says which filing it is from, not what the figure covers.
-    """
+    """An XBRL fact excerpt (`backend.facts.FactHit.text`): its one value, for the period its own "Period:" gives. The
+    line naming the filing says only which filing it is from."""
     value_part = text.rsplit("Value:", 1)[-1]
     figures = read_figures(value_part)
     if not figures:
@@ -294,11 +270,8 @@ def fact_printed(n: int, text: str) -> list[Printed]:
 
 
 def prose_printed(n: int, text: str, skip_table_lines: bool) -> list[Printed]:
-    """The figures an excerpt prints in its own words, each with the sentence it is in and the one before.
-
-    A line of cells joined by " | " is a table row: it is skipped when the stored table already gave the
-    excerpt's rows, and otherwise read here with no scale (the table's heading said it, not the line).
-    """
+    """The figures an excerpt prints in its own words, each with its sentence and the one before. A line of cells joined
+    by " | " is skipped when the stored table already gave the excerpt's rows, and otherwise read with no scale."""
     if text.startswith("XBRL fact"):
         return fact_printed(n, text)
     out = []
@@ -391,8 +364,8 @@ class Excerpt:
 # --- Matching ------------------------------------------------------------------------------------------------
 
 def agrees(fig: ClaimFigure, p: Printed) -> bool:
-    """The same number, to the coarser rounding, in the scale both are known in (or, if the printed one's is
-    unknown, in any of the usual scales)."""
+    """The same number, to the coarser rounding, in the scale both are known in, or in any usual scale when the printed
+    one's is unknown."""
     if fig.unit == "percent":
         return p.unit == "percent" and abs(fig.value - abs(p.value)) <= max(fig.tolerance, 0.5 * 10 ** -p.places) + 1e-9
     if p.unit == "percent":
@@ -418,8 +391,7 @@ _STOP = {"total", "and", "the", "for", "per", "from", "net", "with", "its", "tha
 
 
 def words_of(text: str) -> set[str]:
-    """Content words on their first six letters ("revenues" meets "revenue", "repurchased" meets "Repurchase"),
-    without footnote marks like "(a)"."""
+    """Content words on their first six letters ("revenues" meets "revenue"), without footnote marks like "(a)"."""
     return {w[:6] for w in re.findall(r"[a-z]{3,}", re.sub(r"\([a-z0-9]\)", " ", text.lower())) if w not in _STOP}
 
 
@@ -473,9 +445,8 @@ def calculator_results(worked: list[str] | tuple[str, ...]) -> list[Printed]:
 
 
 def derived(rows: list[list[Printed]], claim: str) -> list[Printed]:
-    """The difference, and the change in percent, between neighbouring cells of one period in a row the claim
-    names. Tables put the newer period first, so the left cell is taken as the newer one; the change over
-    the left cell's value is also kept, for a table that does it the other way."""
+    """The difference, and the change in percent, between neighbouring cells of one period in a row the claim names.
+    Tables put the newer period first; the change over the left cell's value is kept too, for one that does not."""
     out = []
     for row in rows:
         if not row or not names_row(claim, row[0].label):
@@ -497,8 +468,8 @@ def derived(rows: list[list[Printed]], claim: str) -> list[Printed]:
 
 
 def own_arithmetic(fig: ClaimFigure, others: list[ClaimFigure]) -> bool:
-    """`fig` is the difference of two other figures the claim states, or the change from one to the other:
-    "grew $3.5 billion, from $50.3 billion to $53.8 billion"."""
+    """`fig` is the difference of two other figures the claim states, or the change from one to the other: "grew $3.5
+    billion, from $50.3 billion to $53.8 billion"."""
     for i, a in enumerate(others):
         for b in others[i + 1:]:
             if "percent" in (a.unit, b.unit) or a.unit != b.unit:

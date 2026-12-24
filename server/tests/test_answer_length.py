@@ -1,32 +1,10 @@
-"""Answer length is a prompt setting, not a token cap.
-
-The models allow 65536 output tokens and the app caps at 8192, so length has
-never been limited by what is permitted - it is limited by what is asked for.
-These check that the asking actually changes, and that the grounding rules
-survive every setting.
-"""
+"""Answer length is a prompt setting, and the grounding rules survive every setting."""
 
 import pytest
 
 from backend import rag
-from backend.providers.base import Provider
+from tests.fakes import FakeProvider, answer_reply
 from utils import prompts
-
-
-class Recorder(Provider):
-    """Captures the system prompt it was handed."""
-
-    name = "recorder"
-
-    def __init__(self):
-        self.system = None
-
-    def stream(self, system, prompt):
-        self.system = system
-        yield '{"claims": [{"text": "answer", "citations": []}], "declined": false, "decline_reason": null}'
-
-    def check_ready(self):
-        return None
 
 
 @pytest.mark.parametrize("length", list(prompts.LENGTHS))
@@ -67,13 +45,11 @@ def test_an_unknown_length_falls_back_rather_than_raising():
 
 def test_length_reaches_the_provider():
     for length in prompts.LENGTHS:
-        recorder = Recorder()
-        rag.answer("q", [], provider=recorder, length=length)
-        assert recorder.system.startswith(prompts.rag_system(length))
-
-        recorder = Recorder()
-        rag.direct_answer("q", [], provider=recorder, length=length)
-        assert recorder.system.startswith(prompts.direct_system(length))
+        provider = FakeProvider(answer_reply("answer"), answer_reply("answer"))
+        rag.answer("q", [], provider=provider, length=length)
+        rag.direct_answer("q", [], provider=provider, length=length)
+        assert provider.prompts[0][0].startswith(prompts.rag_system(length))
+        assert provider.prompts[1][0].startswith(prompts.direct_system(length))
 
 
 def test_the_default_is_unchanged_from_before():

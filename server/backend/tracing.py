@@ -1,20 +1,13 @@
-"""One question as an MLflow trace: a span per stage (ROADMAP 8.3).
+"""One question as an MLflow trace, a span per stage (ROADMAP 8.3).
 
-    mlflow ui --backend-store-uri sqlite:///data/mlflow/mlflow.db      # from the repository root, to read them
+    mlflow ui --backend-store-uri sqlite:///data/mlflow/mlflow.db      # from the repository root
 
-The spans are built from a finished question's record (`QueryTrace.record`), not while it is answered, so:
-- MLflow can neither slow an answer down nor break one;
-- an answer the evaluation cached becomes a trace with no model call (`evaluation/tracking.py`).
+The spans are built from a finished question's record (`QueryTrace.record`), so MLflow can neither slow an answer down
+nor break one. In the API it is off unless `TRACING=1`: a trace holds the visitor's question and answer.
 
-`stages` is the reading of a record and knows nothing about MLflow; `export` writes it. In the API it is off
-unless `TRACING=1` (`config.TRACING`): a trace holds the visitor's question and answer.
-
-A stage's span holds what it was given, what it decided and why, and its model calls (model, host, tokens, cost).
-It is an error when the stage raised, and also when its call failed and the pipeline carried on with a fallback:
-that answer looks normal, and only its trace says otherwise.
-
-What a guard did (8.2) is a `guard:` span inside the stage it acted on, and the trace's `guards` tag names the guards
-that acted, so `tags.guards != 'none'` lists those questions.
+A stage is an error when it raised, and also when its call failed and the pipeline carried on with a fallback: that
+answer looks normal, and only its trace says otherwise. What a guard did is a `guard:` span inside the stage it acted
+on, and the trace's `guards` tag names the guards that acted.
 """
 
 from __future__ import annotations
@@ -62,8 +55,7 @@ class Stage:
 # --- Reading a record -------------------------------------------------------------------
 
 def _passages(contexts: list[dict], facts: bool) -> list[dict]:
-    """The XBRL facts, or the passages, in the shape MLflow's page shows as documents, numbered as the answer cites
-    them (the sorter mixes the two)."""
+    """The XBRL facts, or the passages, in the shape MLflow shows as documents, numbered as the answer cites them."""
     return [{"page_content": c["text"], "id": c["chunk_id"],
              "metadata": {"n": n, "accession": c["accession"], "score": c["score"], "kind": c.get("kind"),
                           "start_char": c["start_char"], "end_char": c["end_char"]}}
@@ -76,7 +68,7 @@ GUARDED_STAGE = {guards.PASSAGES: "retrieve", guards.OUTPUT: "answer", "prompt":
 
 def guarded(record: dict) -> dict[str, list[str]]:
     """What each guard did to this question: {guard: [what, ...]}. "prompt" is the answer prompt's rule on private
-    details: the model declines by it itself, so no guard's code runs."""
+    details, by which the model declines itself."""
     out: dict[str, list[str]] = {}
     for done in record.get("guarded") or []:
         out.setdefault(done["guard"], []).append(done["what"])
@@ -87,7 +79,7 @@ def guarded(record: dict) -> dict[str, list[str]]:
 
 def refused_by_guard(record: dict) -> tuple[str, str] | None:
     """(stage, why) when a question was declined and a guard is where to look, or None. Passages held back count even
-    when the model then declined by itself: what they said was not there to answer from."""
+    when the model then declined by itself."""
     did = guarded(record) if record.get("declined") else {}
     for guard in (guards.OUTPUT, "prompt", guards.PASSAGES):
         # a decline the output guard only reworded was the model's own
@@ -124,9 +116,7 @@ def _describe(name: str, r: dict) -> dict:
     if name == "facets":
         return _stage({"question": searched}, {"facets": r["facets"], "filter": r["filter"]}, r["facets_reason"],
                       attributes={"reason": r["facets_reason"], "filter_reason": r["filter_reason"]})
-    if name == "expand":
-        return _stage({"question": searched}, {"queries": r.get("search_queries")}, r.get("expansion_reason"))
-    if name == "hyde":          # records from before 8.3 do not say why there is no passage
+    if name == "hyde":
         return _stage({"question": searched}, {"passage": r.get("hypothetical")}, r.get("hypothetical_reason"))
     if name == "decompose":
         why = split.get("reason")
@@ -134,8 +124,7 @@ def _describe(name: str, r: dict) -> dict:
                       error=why if why and "planning call failed" in why else None)
     if name == "retrieve":
         passages = _passages(contexts, facts=False)
-        return _stage({"query": searched, "filter": r["filter"], "more_queries": r.get("search_queries"),
-                       "hyde_passage": r.get("hypothetical")}, passages,
+        return _stage({"query": searched, "filter": r["filter"], "hyde_passage": r.get("hypothetical")}, passages,
                       attributes={"passages": len(passages)}, steps=_split_steps(split) if r["route"] == "decompose" else [])
     if name == "facts":
         found = _passages(contexts, facts=True)
@@ -179,8 +168,8 @@ def _calls(record: dict, stage: str) -> dict:
 
 
 def _begins(record: dict) -> dict[str, int]:
-    """When each stage began, in epoch nanoseconds. A record from before 8.3 only says how long each took, so
-    its stages are laid end to end, finishing when it was answered: the lengths are measured, the gaps lost."""
+    """When each stage began, in epoch nanoseconds. An older record only says how long each took, so its stages are laid
+    end to end."""
     timings, starts = record.get("timings") or {}, record.get("starts") or {}
     if starts:
         return {name: starts[name] for name in timings}
@@ -211,12 +200,8 @@ def stages(record: dict) -> list[Stage]:
 
 
 def suspect(record: dict) -> tuple[str, str] | None:
-    """Where to look first when an answer is bad, as (stage, why), or None when nothing in the record says.
-
-    This is without a reference answer, so it only knows what the pipeline knew: a stage that failed, a refusal
-    a guard caused, a question declined before the answer, or an answer its own verdict objects to. The evaluation, which has the golden
-    spans, says more (`evaluation.tracking.failing_stage`).
-    """
+    """Where to look first when an answer is bad, as (stage, why), or None. Without a reference answer it knows only
+    what the pipeline knew; the evaluation says more (`evaluation.tracking.failing_stage`)."""
     ran = stages(record)
     raised = record.get("errors") or {}
     for s in sorted(ran, key=lambda s: s.name not in raised):      # one that raised, before one that fell back
@@ -279,11 +264,8 @@ def _write(stage: Stage, parent, default_ns: int) -> None:
 
 def export(record: dict, experiment_name: str = QUESTIONS, tags: dict[str, str] | None = None,
            failing: tuple[str, str] | None = None, attributes: dict | None = None, run_id: str | None = None) -> str:
-    """Write one question's trace and return its id.
-
-    `failing` is the stage a bad answer comes from and why; without one, `suspect` is asked. It is on the trace
-    as the tags `failing_stage` and `failing_why`, so the traces list can be filtered by it, and on that stage's span.
-    """
+    """Write one question's trace and return its id. `failing` is the stage a bad answer comes from and why (`suspect`,
+    without one): on the trace as the tags `failing_stage` and `failing_why`, and on that stage's span."""
     ran = stages(record)
     failing = failing or suspect(record)
     if failing:
@@ -314,8 +296,8 @@ _one_at_a_time = threading.Lock()
 
 
 def log_question(trace, response: str | None) -> threading.Thread | None:
-    """The app's hook, after a question is finished: its trace, written in the background. None when tracing is
-    off. A failure to write is logged and goes no further."""
+    """The app's hook, after a question is finished: its trace, written in the background. A failure to write goes no
+    further."""
     if not config.TRACING or trace is None:
         return None
 

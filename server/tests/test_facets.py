@@ -1,9 +1,4 @@
-"""Question facets: the companies, periods and figure a question asks about.
-
-Built after 3.3 at the owner's request (NEO), for 4.3's metadata filters. Read
-on the retrieval route, recorded, and scored against the golden `about`;
-nothing is filtered on them yet.
-"""
+"""Question facets: the companies, periods and figure a question asks about, read before the search."""
 
 import json
 
@@ -12,32 +7,14 @@ from pydantic import ValidationError
 
 from backend import facets
 from backend.llm import ProviderError
-from backend.providers.base import Provider
 from backend.query_processor import answer_now, process
 from evaluation import answers, golden
+from ingestion.chunker import Chunk
 from schemas import QueryFacets
+from tests.fakes import FakeProvider, FilingStore, answer_reply, facets_reply
 from utils import config, prompts
 
-APPLE_FY2026 = json.dumps({"periods": [{"ticker": "AAPL", "fiscal_year": 2026, "fiscal_period": "FY"}],
-                           "metric": "net income"})
-
-
-class Queue(Provider):
-    """Replies in turn, and keeps (system, prompt) for each call."""
-
-    name = "fake"
-
-    def __init__(self, *replies, raises=None):
-        self.replies, self.raises, self.prompts = list(replies), raises, []
-
-    def stream(self, system, prompt):
-        self.prompts.append((system, prompt))
-        if self.raises:
-            raise self.raises
-        yield self.replies.pop(0)
-
-    def check_ready(self):
-        return None
+APPLE_FY2026 = facets_reply(("AAPL", 2026, "FY"), metric="net income")
 
 
 # --- The schema -------------------------------------------------------------------
@@ -71,7 +48,7 @@ def test_nulls_and_an_empty_metric_are_allowed():
 # --- Reading them -----------------------------------------------------------------
 
 def test_the_model_reads_them_from_the_question():
-    provider = Queue(APPLE_FY2026)
+    provider = FakeProvider(APPLE_FY2026)
     read = facets.extract("What was Apple's net income for fiscal 2026?", provider)
     assert read.result.keys() == {("AAPL", 2026, "FY")} and read.result.metric == "net income"
     assert read.cost_a_call
@@ -86,14 +63,14 @@ def test_the_prompt_says_never_to_guess_a_year():
 
 
 def test_an_invalid_reply_is_asked_again_then_left_unknown():
-    provider = Queue('{"periods": "AAPL"}', '{"companies": ["AAPL"]}')
+    provider = FakeProvider('{"periods": "AAPL"}', '{"companies": ["AAPL"]}')
     read = facets.extract("What was Apple's net income for fiscal 2026?", provider)
     assert read.result is None and read.reason == "the facets did not validate"
     assert len(provider.prompts) == 2 and not read.cost_a_call, "counted as invalid replies, not again here"
 
 
 def test_a_failed_call_never_sinks_the_question():
-    read = facets.extract("Apple's net income?", Queue(raises=ProviderError("rate limited")))
+    read = facets.extract("Apple's net income?", FakeProvider(raises=ProviderError("rate limited")))
     assert read.result is None and read.reason == "facets call failed"
 
 
@@ -103,28 +80,10 @@ def test_no_provider_means_no_facets():
 
 # --- In the pipeline ----------------------------------------------------------------
 
-class Store:
-    """One excerpt, found for any question."""
-
-    sources = ["AAPL 10-K FY2026"]
-    total_words = 10
-
-    def __len__(self):
-        return 1
-
-    def search(self, query_vector, k, query=None, min_similarity=None):
-        from ingestion.chunker import Chunk
-        return [(Chunk("Net income | 132,175", "AAPL 10-K FY2026", 1, "c0", 0, 20), 0.9)]
-
-
-ANSWER = json.dumps({"claims": [{"text": "Net income was $132,175 million.", "citations": [1]}],
-                     "declined": False, "decline_reason": None})
-
-
-def test_the_retrieval_route_reads_and_records_them(monkeypatch):
-    monkeypatch.setattr("backend.query_processor.retrieve", lambda store, q, k, filters=None: store.search(None, k))
-    provider = Queue(APPLE_FY2026, ANSWER)
-    plan = process("What was Apple's net income for fiscal 2026?", store=Store(), provider=provider)
+def test_the_retrieval_route_reads_and_records_them(plain_search):
+    provider = FakeProvider(APPLE_FY2026, answer_reply("Net income was $132,175 million.", 1))
+    store = FilingStore((Chunk("Net income | 132,175", "AAPL 10-K FY2026", 1, "c0"), 0.9))
+    plan = process("What was Apple's net income for fiscal 2026?", store=store, provider=provider)
     answer_now(plan)
     assert plan.trace.facets.result.keys() == {("AAPL", 2026, "FY")}
     assert plan.trace.api_calls == 2 and "facets" in plan.trace.timings
@@ -132,8 +91,7 @@ def test_the_retrieval_route_reads_and_records_them(monkeypatch):
 
 
 def test_a_direct_answer_reads_none():
-    provider = Queue('{"claims": [{"text": "A transformer is a neural network.", "citations": []}], '
-                     '"declined": false, "decline_reason": null}')
+    provider = FakeProvider(answer_reply("A transformer is a neural network."))
     plan = process("explain transformers", store=None, provider=provider)
     answer_now(plan)
     assert plan.trace.facets is None and plan.trace.api_calls == 1

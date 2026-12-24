@@ -1,36 +1,17 @@
-"""SEC EDGAR: ticker -> CIK -> filings -> the 10-K and 10-Q documents themselves.
+"""SEC EDGAR: ticker -> CIK -> filings -> the 10-K and 10-Q documents, in data/filings/{ticker}/{fiscal_year}/{period}/.
 
-    ticker   AAPL
-      |      company_tickers.json (cached, refreshed weekly)
-    CIK      0000320193
-      |      data.sec.gov/submissions/CIK0000320193.json
-    filings  every 10-K and 10-Q, newest first; amendments listed and left out
-      |      www.sec.gov/Archives/edgar/data/320193/{accession}/{primary document}
-    files    data/filings/AAPL/2025/FY/aapl-20250927.htm  + filing.json
+A filing is placed by the fiscal year and period it declares on its own cover (inline-XBRL `dei` tags): dates alone
+cannot say, since each company names its years its own way. One with no cover tags falls back to dates, and says so
+(`period_source`).
 
-Every filing is filed under the fiscal year and period the filing itself
-declares on its cover (the inline-XBRL `dei:DocumentFiscalYearFocus` and
-`dei:DocumentFiscalPeriodFocus` tags). Dates alone cannot say: Apple's fiscal
-2025 ended in September 2025, Target's fiscal 2025 ends in early 2026, and
-Walmart calls the year ending January 2026 fiscal 2026. Only a filing with no
-cover tags (older than inline XBRL) falls back to working it out from the
-report date and the company's fiscal year end, and says so in its
-`period_source`.
-
-The SEC's rules for automated clients are kept here rather than discovered:
-
-  - every request names who is making it (SEC_USER_AGENT, a name and a
-    contact email). Without one the SEC answers 403.
-  - at most 10 requests per second. A client that goes faster is locked out
-    with a 403, not slowed down, so a 403 is never retried: retrying a
-    lockout only extends it.
-  - 429, 5xx and dropped connections are retried with backoff, honouring
-    Retry-After when the SEC sends one.
+The SEC's rules for automated clients:
+- every request names who is making it (SEC_USER_AGENT, a name and a contact email), or it answers 403;
+- at most 10 requests a second. A faster client is locked out with a 403, so a 403 is never retried;
+- 429, 5xx and dropped connections are retried with backoff.
 
     python -m ingestion.edgar AAPL                       # list recent 10-K / 10-Q
     python -m ingestion.edgar AAPL --since 2023-01-01    # further back
-    python -m ingestion.edgar AAPL --latest              # only what is not cached yet
-    python -m ingestion.edgar AAPL --latest --download   # ... and fetch it
+    python -m ingestion.edgar AAPL --latest --download   # fetch what is not cached yet
 """
 
 from __future__ import annotations
@@ -66,8 +47,7 @@ PERIODS = {"10-K": ("FY",), "10-Q": ("Q1", "Q2", "Q3")}
 
 RETRYABLE = {429, 500, 502, 503, 504}
 
-# A name and an email, which is what the SEC asks for: "Sample Company Name
-# AdminContact@<sample company domain>.com".
+# A name and an email, which is what the SEC asks for.
 USER_AGENT_SHAPE = re.compile(r"\S.*\s\S+@\S+\.\S+|\S+@\S+\.\S+\s.*\S")
 
 # An inline-XBRL fact on the cover page, e.g.
@@ -146,16 +126,8 @@ def user_agent() -> str:
 
 
 class Throttle:
-    """Spaces requests so there are never more than `per_second` in a second.
-
-    Shared by every request a client makes, from any thread. Even spacing
-    rather than bursts: the SEC counts requests per second, and a burst of
-    ten followed by a pause is ten in a much shorter window.
-
-    The spacing is 5% wider than 1/per_second. Exactly 1/per_second puts the
-    eleventh request at the one-second mark, where float rounding or the
-    SEC's clock can count it inside the same second.
-    """
+    """Spaces requests so there are never more than `per_second` in a second, from any thread. 5% wider than that, or
+    the eleventh request can be counted inside the same second."""
 
     MARGIN = 1.05
 
@@ -196,10 +168,8 @@ def _on(year: int, mmdd: str) -> date:
 def period_from_dates(form: str, report_date: str, fiscal_year_end: str) -> tuple[int, str]:
     """Fiscal year and period worked out from dates, for filings with no cover tags.
 
-    The fiscal year is named for the calendar year it ends in, except a year
-    ending in the first week of January: that is a 52/53-week year that ran a
-    few days over, and is named for the year before. Some retailers name their
-    years differently again, which is why this is only the fallback.
+    The year is named for the calendar year it ends in, except one ending in the first week of January: a 52/53-week
+    year that ran a few days over. Some retailers name theirs differently again, which is why this is only the fallback.
     """
     if not re.fullmatch(r"\d{4}", fiscal_year_end or ""):
         raise EdgarError(f"no fiscal year end on record to place a {form} dated {report_date}")
@@ -332,12 +302,8 @@ class EdgarClient:
     # -- Listing -------------------------------------------------------------
 
     def list_filings(self, ticker: str, forms=FORMS, since: date | None = None) -> list[Filing]:
-        """Every 10-K / 10-Q for `ticker`, newest first.
-
-        Without `since`, only EDGAR's `recent` block is read: at least the last
-        year of filings, which is where anything new appears. With it, older
-        pages are read too, but only those that reach back past `since`.
-        """
+        """Every 10-K / 10-Q for `ticker`, newest first. Without `since`, only EDGAR's `recent` block is read; with it,
+        the older pages that reach back past it too."""
         ticker = normalise_ticker(ticker)
         cik = self.cik(ticker)
         record = self.get_json(SUBMISSIONS_URL.format(cik=cik))

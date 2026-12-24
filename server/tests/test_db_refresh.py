@@ -1,11 +1,5 @@
-"""The filing refresh (ROADMAP 2.7).
-
-Done when: a recorded-response test with one new filing inserts exactly that
-filing, and a second run inserts nothing. EDGAR is the recorded stand-in from
-the 1.1 tests (tests/fixtures/edgar: Northwind Instruments, NWND, fictional);
-the database is a throwaway schema on the Neon test branch; the embedder is a
-stand-in, so no model loads.
-"""
+"""The filing refresh (ROADMAP 2.7): one new filing in a recorded EDGAR listing is inserted, and a second run inserts
+nothing."""
 
 import json
 

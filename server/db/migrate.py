@@ -48,8 +48,7 @@ class Migration:
 
 
 def discover(directory: Path = MIGRATIONS_DIR) -> list[Migration]:
-    """Every migration file, in order. A stray .sql file or a reused number is
-    an error, not something to guess about."""
+    """Every migration file, in order. A stray .sql file, a gap or a reused number is an error."""
     found: dict[int, Migration] = {}
     for path in sorted(directory.glob("*.sql")):
         match = FILE_NAME.match(path.name)
@@ -90,9 +89,7 @@ def check_history(migrations: list[Migration], done: dict[int, tuple[str, str]])
 def migrate(conn: psycopg.Connection, directory: Path = MIGRATIONS_DIR) -> list[str]:
     """Apply whatever is pending. Returns the labels applied, in order."""
     migrations = discover(directory)
-    # Each `conn.transaction()` below must be a real transaction, committed on
-    # its own, not a savepoint inside one the caller left open. So close any
-    # open one and switch to autocommit, where transaction() means BEGIN/COMMIT.
+    # In autocommit each `conn.transaction()` is a real one, not a savepoint inside one the caller left open.
     if not conn.autocommit:
         conn.commit()
         conn.autocommit = True
@@ -102,7 +99,7 @@ def migrate(conn: psycopg.Connection, directory: Path = MIGRATIONS_DIR) -> list[
     newly = []
     for migration in migrations:
         with conn.transaction():
-            # Re-read under the lock each time: another runner may have got here first.
+            # Under the lock: another runner may have got here first.
             conn.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK_ID,))
             done = applied(conn)
             check_history(migrations, done)

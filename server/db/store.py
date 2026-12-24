@@ -1,21 +1,7 @@
-"""Search over the chunks in Postgres (ROADMAP 2.2).
+"""Hybrid search over the chunks in Postgres: by meaning (pgvector) and by keywords (lakebase_text), blended.
 
-The keyword half of hybrid search is a `KeywordIndex` (db/keyword.py), BM25
-over the same chunks, kept in memory and loaded from Postgres at startup, or
-lakebase_text inside Postgres (NEO D4). The two signals are fused one of two
-ways (`config.HYBRID_FUSION`):
-- "blend", the FAISS store's weighted blend, line for line;
-  `tests/test_db_store.py` runs both stores over the same chunks and checks
-  they return the same thing.
-- "rrf", reciprocal rank fusion (ROADMAP 4.5): each chunk scores
-  1/(K + its rank by meaning) + 1/(K + its rank by keywords), so only the
-  order of each list counts, never the size of its scores.
-
-Two kinds of filter:
-- `scope`, fixed for the store's lifetime, limits everything it reports. The
-  evaluation scopes to the pinned snapshot's filings, so filings the refresh
-  job (2.7) adds to the live index never move a score.
-- `filters`, per search, narrows further (4.3 fills them from the question).
+A store's `scope` limits everything it reports (the evaluation scopes to the pinned snapshot); `filters` narrow one
+search further.
 """
 
 from __future__ import annotations
@@ -29,7 +15,7 @@ import psycopg
 
 from ingestion.chunker import Chunk
 from utils import config
-from db.keyword import KeywordIndex  # re-exported: db.store.KeywordIndex
+from db.keyword import LakebaseKeyword
 
 # What a Chunk is rebuilt from, in order.
 CHUNK_COLUMNS = ("id, chunk_id, accession, ticker, form, fiscal_year, fiscal_period, page,"
@@ -38,9 +24,7 @@ CHUNK_COLUMNS = ("id, chunk_id, accession, ticker, form, fiscal_year, fiscal_per
 
 @dataclass(frozen=True)
 class Filters:
-    """Each field, when not empty, keeps only chunks whose value is one of
-    those listed; the fields combine with AND.
-    """
+    """Each field, when not empty, keeps only chunks whose value is one of those listed; the fields combine with AND."""
 
     tickers: tuple[str, ...] = ()
     forms: tuple[str, ...] = ()
@@ -67,8 +51,7 @@ class Filters:
         return cls(accessions=tuple(f["accession"] for f in snapshot["filings"]))
 
     def clauses(self) -> tuple[list[str], list]:
-        """SQL conditions and their parameters. `= ANY(list)` never matches a
-        NULL, so a section filter leaves out chunks with no section yet."""
+        """SQL conditions and their parameters. `= ANY(list)` never matches a NULL."""
         sql, params = [], []
         for name, column in self.COLUMNS.items():
             values = getattr(self, name)
@@ -93,20 +76,14 @@ def where(*filters: Filters | None) -> tuple[str, list]:
 
 class PgVectorStore:
     def __init__(self, conn: psycopg.Connection, scope: Filters | None = None,
-                 keyword: KeywordIndex | None = None, kinds: Sequence[str] | None = None,
-                 fusion: str | None = None):
-        """`conn` must have pgvector's types registered (`db.connection.connect`
-        does that). Without `keyword`, search ranks by meaning alone.
-        """
+                 keyword: LakebaseKeyword | None = None):
+        """`conn` must have pgvector's types registered. Without `keyword`, search ranks by meaning alone."""
         self.conn = conn
         scope = scope or Filters()
         if not scope.kinds:
-            scope = replace(scope, kinds=tuple(config.SEARCH_KINDS if kinds is None else kinds))
+            scope = replace(scope, kinds=config.SEARCH_KINDS)
         self.scope = scope
         self.keyword = keyword
-        if fusion is not None and fusion not in FUSIONS:
-            raise ValueError(f"fusion must be one of {sorted(FUSIONS)}, not {fusion!r}")
-        self.fusion = fusion
         self._counts: dict[Filters, int] = {}
         self._filings: list[tuple] | None = None
         self._period_ends: dict[str, date] | None = None
@@ -114,8 +91,7 @@ class PgVectorStore:
     # --- What the pipeline reads -------------------------------------------
 
     def count(self, filters: Filters | None = None) -> int:
-        """Chunks in scope that pass `filters`. Cached per filter: the store
-        reads an index that ingest writes, and is rebuilt after an ingest."""
+        """Chunks in scope that pass `filters`, counted once each: a store is rebuilt after an ingest."""
         key = filters or Filters()
         if key not in self._counts:
             clause, params = where(self.scope, key)
@@ -127,8 +103,7 @@ class PgVectorStore:
 
     @property
     def sources(self) -> list[str]:
-        """Each filing in scope, named as in citations ("AAPL 10-K FY2026"),
-        in the order it was ingested."""
+        """Each filing in scope, named as in citations ("AAPL 10-K FY2026"), in the order it was ingested."""
         from ingestion.filings import source_name
 
         clause, params = where(self.scope)
@@ -140,8 +115,7 @@ class PgVectorStore:
                 for t, f, y, p in rows]
 
     def filings(self) -> list[tuple[str, str, str, int, str]]:
-        """(accession, ticker, form, fiscal_year, fiscal_period) of each filing
-        in scope, for 4.3's filters. Read once per store."""
+        """(accession, ticker, form, fiscal_year, fiscal_period) of each filing in scope. Read once per store."""
         if self._filings is None:
             clause, params = where(self.scope)
             self._filings = [tuple(r) for r in self.conn.execute(
@@ -150,8 +124,7 @@ class PgVectorStore:
         return self._filings
 
     def period_ends(self) -> dict[str, date]:
-        """The date each filing's period ends, by accession: what a date in a question is matched to
-        (`backend.filters.dated`). Read once per store."""
+        """The date each filing's period ends, by accession. Read once per store."""
         if self._period_ends is None:
             self._period_ends = {a: end for a, end in self.conn.execute(
                 "SELECT accession, period_end FROM filings WHERE period_end IS NOT NULL").fetchall()}
@@ -159,17 +132,10 @@ class PgVectorStore:
 
     @property
     def narrowed(self) -> bool:
-        """Whether the scope picks companies, forms, years, periods or sections:
-        a reader's choice (the UI's filter), which 4.3's filters leave alone.
-        A scope of accessions alone (the evaluation's snapshot) is not one."""
+        """Whether the scope is a reader's choice (the UI's filter), which the question's own filter leaves alone. A
+        scope of accessions alone (the evaluation's snapshot) is not one."""
         s = self.scope
         return bool(s.tickers or s.forms or s.fiscal_years or s.fiscal_periods or s.sections)
-
-    @property
-    def total_words(self) -> int:
-        clause, params = where(self.scope)
-        return int(self.conn.execute(f"SELECT coalesce(sum(words), 0) FROM chunks{clause}", params)
-                   .fetchone()[0])
 
     # --- Searching -----------------------------------------------------------
 
@@ -195,8 +161,7 @@ class PgVectorStore:
 
         lexical = None
         if hybrid:
-            fuse = FUSIONS[self.fusion or config.HYBRID_FUSION]
-            cosine, ids, lexical, _ranking = fuse(cosine, ids, self.keyword.scores(query, ids))
+            cosine, ids, lexical = blend(cosine, ids, self.keyword.scores(query, ids))
 
         if min_similarity is not None:
             related = cosine >= min_similarity
@@ -228,8 +193,7 @@ class PgVectorStore:
 
 
 def pool_size(k: int, total: int, hybrid: bool) -> int:
-    """How many candidates a search ranks, sized exactly as the FAISS store
-    sizes them: every chunk below the limit, which makes the blend exact."""
+    """How many candidates a search ranks: every chunk below the limit, which makes the blend exact."""
     if hybrid and total <= config.HYBRID_EXACT_LIMIT:
         return total
     if hybrid:
@@ -242,62 +206,30 @@ class WrongEmbedModel(RuntimeError):
 
 
 def check_embed_model(conn: psycopg.Connection) -> None:
-    """Refuse a database whose vectors are not all from config.EMBED_MODEL (4.6).
-
-    Vectors from two models live in different spaces: a search across them
-    runs, returns k chunks and ranks nonsense, with no error anywhere.
-    """
+    """Refuse a database whose vectors are not all from config.EMBED_MODEL: a search across two models runs, and ranks
+    nonsense."""
     others = conn.execute("SELECT embed_model, count(*) FROM filings WHERE embed_model <> %s GROUP BY 1",
                           (config.EMBED_MODEL,)).fetchall()
     if others:
         found = ", ".join(f"{n} filings from {m}" for m, n in others)
-        raise WrongEmbedModel(f"questions are embedded with {config.EMBED_MODEL}, but the database holds {found}:"
-                              " run  python -m db.ingest --reembed  (from server/)")
+        raise WrongEmbedModel(f"questions are embedded with {config.EMBED_MODEL}, but the database holds {found}")
 
 
 def blend(cosine: np.ndarray, ids: np.ndarray, raw: np.ndarray):
-    """The FAISS store's hybrid blend, unchanged: both signals on a 0-1 scale,
-    weighted, and the pool re-ordered by the result.
-
-    Returns (cosine, ids, lexical, ranking) in the new order. With no keyword
-    match at all, the pool keeps its order by meaning and lexical and ranking
-    are None.
-    """
+    """Both signals on a 0-1 scale, weighted, and the pool re-ordered by the result: (cosine, ids, lexical).
+    With no keyword match at all it keeps its order by meaning, and lexical is None."""
     if raw.max() <= 0:
-        return cosine, ids, None, None
+        return cosine, ids, None
     lexical = raw / raw.max()
     spread = cosine.max() - cosine.min()
     dense = (cosine - cosine.min()) / spread if spread else cosine * 0
     ranking = (1 - config.KEYWORD_WEIGHT) * dense + config.KEYWORD_WEIGHT * lexical
     order = np.argsort(-ranking)
-    return cosine[order], ids[order], lexical[order], ranking[order]
-
-
-def rrf(cosine: np.ndarray, ids: np.ndarray, raw: np.ndarray):
-    """Reciprocal rank fusion (Cormack, Clarke and Buettcher, 2009) over the
-    same pool `blend` re-orders (ROADMAP 4.5).
-
-    Returns what `blend` returns, so the similarity floor and its keyword
-    rescue (`lexical`, the keyword score over the pool's best) work unchanged.
-    """
-    if raw.max() <= 0:
-        return cosine, ids, None, None
-    n = len(ids)
-    place = np.arange(n)
-    by_keyword = np.lexsort((place, -raw))
-    keyword_rank = np.empty(n, dtype=np.int64)
-    keyword_rank[by_keyword] = place + 1
-    k = config.RRF_K
-    fused = 1.0 / (k + place + 1) + np.where(raw > 0, 1.0 / (k + keyword_rank), 0.0)
-    order = np.lexsort((place, -fused))
-    return cosine[order], ids[order], (raw / raw.max())[order], fused[order]
-
-
-FUSIONS = {"blend": blend, "rrf": rrf}
+    return cosine[order], ids[order], lexical[order]
 
 
 def to_chunk(row) -> Chunk:
-    """A row of CHUNK_COLUMNS as the Chunk the FAISS store would hold."""
+    """A row of CHUNK_COLUMNS as a Chunk."""
     from ingestion.filings import source_name
 
     (_id, chunk_id, accession, ticker, form, year, period, page,

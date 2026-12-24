@@ -1,15 +1,8 @@
-"""The FastAPI app (ROADMAP 2.5).
+"""The FastAPI app (ROADMAP 2.5): `uvicorn api.app:app --port 8000`, from server/ (hosts set the port through $PORT).
 
-    uvicorn api.app:app --port 8000        # from server/ (hosts set the port through $PORT)
-
-Endpoints:
-- `POST /ask`     a question, answered as a stream of NDJSON events (api/events.py)
-- `GET /filings`  what is stored: company, form, fiscal year and period, filing date
-- `GET /health`   is the process up (never touches Neon, so it never wakes it);
-                  `?deep=1` checks the database too
-
-Guards: CORS for the allowed origins only, a per-visitor rate limit, and caps
-on the request's size, the question's length and the history's.
+- `POST /ask`: a question, answered as a stream of NDJSON events (api/events.py)
+- `GET /filings`: what is stored
+- `GET /health`: is the process up, without waking Neon; `?deep=1` checks the database too
 """
 
 from __future__ import annotations

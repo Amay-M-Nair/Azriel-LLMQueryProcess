@@ -1,14 +1,4 @@
-"""The pinned snapshot's filings as text (ROADMAP 1.3).
-
-What 1.3 built, minus the FAISS index it filled: the snapshot is now stored in
-Neon by `python -m db.ingest --snapshot` (2.4), through the same loader and
-chunker, and the FAISS store was retired after the parity check (2.6; NEO, P5).
-
-Kept here because everything that reads a pinned filing goes through it:
-- `source_name`: how a filing is named in the index and in citations;
-- `load_filing_text`: a pinned filing's visible text (the minimal HTML loader),
-  refusing a file whose hash is not the pinned one.
-"""
+"""How a filing is named, and a pinned filing's text."""
 
 from __future__ import annotations
 

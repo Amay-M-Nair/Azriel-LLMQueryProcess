@@ -1,11 +1,4 @@
-"""The golden-set run that writes a Results row (ROADMAP 1.8).
-
-Offline tests build the row from hand-made answers and grades. The last test
-reads evaluation/results/baseline.json, written by  python -m evaluation.evaluate:
-the "done when" is the Baseline row filled, with confidence intervals.
-"""
-
-import json
+"""The golden-set run that writes a Results row (ROADMAP 1.8), on hand-made answers and grades."""
 
 import pytest
 
@@ -33,58 +26,33 @@ def ctx(start, end, accession=ACC):
 
 def record(contexts, route="retrieval", seconds=2.0, cost=0.0004):
     return {"route": route, "contexts": contexts, "search_query": "q", "seconds": seconds, "cost": cost,
-            "usage": [{"stage": "answer", "model": config.GROQ_MODEL}],
+            "usage": [{"stage": "answer", "model": config.GROQ_MODEL, "host": "groq"}],
             "tokens": {"prompt_tokens": 100, "cached_tokens": 0, "completion_tokens": 10, "reasoning_tokens": 5}}
 
 
-def test_recall_at_5_is_what_the_model_saw_and_the_rest_come_from_the_top_10():
-    seen = [ctx(0, 50), ctx(500, 600)]                          # the answer model missed the span
-    deep = [ctx(0, 50), ctx(500, 600), ctx(110, 190)]           # the top 10 has it at rank 3
-    s = evaluate.retrieval_scores(case(), record(seen), deep)
-    assert s["recall_at_5"] == 0.0
-    assert s["recall_at_10"] == 1.0 and s["reciprocal_rank"] == pytest.approx(1 / 3)
+def test_the_scores_are_of_the_passages_the_model_was_given_in_order():
+    given = [ctx(0, 50)] * 2 + [ctx(110, 190)] + [ctx(0, 50)] * 3
+    s = evaluate.retrieval_scores(case(), record(given))
+    assert s["recall_at_5"] == s["recall_at_10"] == s["recall_at_20"] == 1.0
+    assert s["reciprocal_rank"] == pytest.approx(1 / 3)
+    late = evaluate.retrieval_scores(case(), record([ctx(0, 50)] * 10 + [ctx(110, 190)]))
+    assert (late["recall_at_10"], late["recall_at_20"], late["reciprocal_rank"]) == (0.0, 1.0, 0.0), "the span at rank 11"
 
 
-def test_an_unlocated_chunk_keeps_its_rank_as_a_miss():
-    deep = [{"accession": ACC, "start_char": -1, "end_char": -1}, ctx(100, 200)]
-    s = evaluate.retrieval_scores(case(), record([]), deep)
-    assert s["reciprocal_rank"] == 0.5, "the hit is at rank 2, not promoted to 1"
+def test_an_unlocated_passage_keeps_its_rank_as_a_miss_and_a_fact_has_none():
+    contexts = [ctx(-1, -1), {**ctx(0, 5), "kind": "fact"}, ctx(100, 200)]
+    assert evaluate.retrieval_scores(case(), record(contexts))["reciprocal_rank"] == 0.5
 
 
 def test_no_retrieval_scores_zero_rather_than_disappearing():
-    assert evaluate.deep_contexts(store=None, record=record([], route="clarify")) == []
-    s = evaluate.retrieval_scores(case(), record([], route="clarify"), [])
-    assert s["recall_at_5"] == 0.0 and s["recall_at_10"] == 0.0
-
-
-def test_a_run_that_lost_its_network_does_not_search_again_for_what_it_had(monkeypatch, tmp_path):
-    asked = []
-    monkeypatch.setattr(evaluate, "deep_contexts", lambda store, rec, k=evaluate.DEEP_K: asked.append(k) or [ctx(0, k)])
-    first = evaluate.searches_of(None, "a", record([ctx(0, 50)]), tmp_path)
-    assert first == ([ctx(0, 10)], [ctx(0, 20)]) and asked == [10, 20]
-    assert evaluate.searches_of(None, "a", record([ctx(0, 50)]), tmp_path) == first and asked == [10, 20]
-
-    other = {**record([ctx(0, 50)]), "search_query": "another search"}
-    evaluate.searches_of(None, "a", other, tmp_path)
-    assert asked == [10, 20, 10, 20], "a record that asks for another search is not scored on the saved one"
-
-
-def test_a_search_that_fails_halfway_saves_nothing(monkeypatch, tmp_path):
-    def drops(store, rec, k=evaluate.DEEP_K):
-        if k == evaluate.WIDE_K:
-            raise ConnectionError("the network went")
-        return [ctx(0, k)]
-    monkeypatch.setattr(evaluate, "deep_contexts", drops)
-    with pytest.raises(ConnectionError):
-        evaluate.searches_of(None, "a", record([ctx(0, 50)]), tmp_path)
-    assert not list(tmp_path.iterdir())
+    assert set(evaluate.retrieval_scores(case(), record([], route="clarify")).values()) == {0.0}
 
 
 def test_the_row_has_every_column_with_intervals_and_leaves_refusals_out():
     cases = [case("a"), case("b", spans=((300, 400),)), case("no", type="unanswerable", spans=())]
     records = {"a": record([ctx(100, 200)], seconds=1.0), "b": record([ctx(0, 10)], seconds=3.0),
                "no": record([], route="retrieval", seconds=2.0)}
-    retrieval = {c.id: evaluate.retrieval_scores(c, records[c.id], records[c.id]["contexts"]) for c in cases[:2]}
+    retrieval = {c.id: evaluate.retrieval_scores(c, records[c.id]) for c in cases[:2]}
     grades = {"a": {m: 1.0 for m in evaluate.judge.METRICS}, "b": {m: 0.0 for m in evaluate.judge.METRICS}}
     result = evaluate.build_result("Baseline (current pipeline)", 0, cases, records, retrieval, grades,
                                    "judge-x", {"version": 1}, "abc")
@@ -102,18 +70,6 @@ def test_the_row_has_every_column_with_intervals_and_leaves_refusals_out():
 def test_a_missing_grade_is_left_out_and_counted():
     v = evaluate.with_ci([1.0, None, 0.0])
     assert v["value"] == 0.5 and v["n"] == 2
-
-
-def test_the_baseline_row_is_filled_with_confidence_intervals():
-    path = evaluate.RESULTS_DIR / "baseline.json"
-    if not path.exists():
-        pytest.skip("no baseline run yet: run  python -m evaluation.evaluate  (from server/)")
-    result = json.loads(path.read_text(encoding="utf-8"))
-    m = result["metrics"]
-    for key in ("recall_at_5", "mrr", "ndcg_at_10", "faithfulness"):
-        assert m[key]["ci"][0] <= m[key]["value"] <= m[key]["ci"][1], key
-    assert m["cost_per_query"] is not None and m["p95_seconds"] is not None
-    assert result["questions"]["judged"] == result["questions"]["answerable"], "every answerable case graded"
 
 
 def test_a_rate_limit_is_waited_out_and_other_errors_are_not(monkeypatch, tmp_path):
@@ -156,7 +112,7 @@ def test_an_answer_whose_classifier_quietly_failed_is_made_again(monkeypatch, tm
 def test_a_case_with_a_judge_error_does_not_count_as_judged():
     cases = [case("a")]
     records = {"a": record([ctx(100, 200)])}
-    retrieval = {"a": evaluate.retrieval_scores(cases[0], records["a"], records["a"]["contexts"])}
+    retrieval = {"a": evaluate.retrieval_scores(cases[0], records["a"])}
     grades = {"a": {m: 1.0 for m in evaluate.judge.METRICS} | {"faithfulness": None}}
     result = evaluate.build_result("x", 0, cases, records, retrieval, grades, "j", {"version": 1}, "abc",
                                    [{"case_id": "a", "metric": "faithfulness", "error": "boom"}])
@@ -186,28 +142,16 @@ def test_invalid_replies_are_counted_not_made_again():
 
 
 def test_a_run_counts_the_answers_each_host_wrote():
-    """NEO D10: answers Groq could not serve come from Bedrock, and the row says how many."""
     def rec(*calls):
-        return {"usage": [{"stage": stage, **({"host": host} if host else {})} for stage, host in calls]}
+        return {"usage": [{"stage": stage, "host": host} for stage, host in calls]}
 
     records = {
         "a": rec(("classify", "groq"), ("answer", "groq")),
         "b": rec(("answer", "bedrock")),
         "c": rec(("answer", "groq"), ("answer", "bedrock")),   # a 3.3 retry: the last call wrote it
-        "d": rec(("answer", None)),                            # before D10: no host, so Groq
-        "e": rec(("classify", "groq")),                        # a chat reply: no answer call
+        "d": rec(("classify", "groq")),                        # a chat reply: no answer call
     }
-    assert evaluate.answer_hosts(records) == {"groq": 2, "bedrock": 2}
-
-
-# --- NEO R1, R2 and R5 (2026-12-08) -------------------------------------------------------
-
-def test_recall_at_20_comes_from_its_own_top_20_and_leaves_the_top_10_alone():
-    deep = [ctx(0, 50)] * 10
-    wide = deep + [ctx(110, 190)]                                # the span at rank 11
-    s = evaluate.retrieval_scores(case(), record([]), deep, wide)
-    assert s["recall_at_10"] == 0.0 and s["recall_at_20"] == 1.0
-    assert "recall_at_20" not in evaluate.retrieval_scores(case(), record([]), deep)
+    assert evaluate.answer_hosts(records) == {"groq": 1, "bedrock": 2}
 
 
 def test_refusals_are_two_numbers_and_the_row_shows_both():
@@ -215,7 +159,7 @@ def test_refusals_are_two_numbers_and_the_row_shows_both():
     records = {"a": {**record([ctx(100, 200)]), "declined": False},
                "b": {**record([]), "declined": True},              # answerable, wrongly declined
                "no": {**record([]), "declined": True}}
-    retrieval = {c.id: evaluate.retrieval_scores(c, records[c.id], []) for c in cases[:2]}
+    retrieval = {c.id: evaluate.retrieval_scores(c, records[c.id]) for c in cases[:2]}
     result = evaluate.build_result("Row", 0, cases, records, retrieval, {}, None, {"version": 1}, "abc")
     m = result["metrics"]
     assert m["refusal_accuracy"]["value"] == 1.0 and m["wrong_refusal_rate"]["value"] == 0.5

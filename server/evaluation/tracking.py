@@ -1,20 +1,12 @@
 """The ablation runs in MLflow, and each answer's trace with the stage that failed it (ROADMAP 8.3).
 
     python -m evaluation.tracking log                                  # every results file not logged yet
-    python -m evaluation.tracking log --run phase7_rewrite --traces    # one run, with a trace per answer
-    python -m evaluation.tracking explain --run phase7_rewrite         # its bad answers and their stages
-    python -m evaluation.tracking explain --run phase7_rewrite --case jnj-stelara-decline-fy2025
+    python -m evaluation.tracking log --run NAME --traces              # one run, with a trace per answer
+    python -m evaluation.tracking explain --run NAME [--case ID]       # its bad answers and their stages
     mlflow ui --backend-store-uri sqlite:///data/mlflow/mlflow.db      # the same in a browser, from the repo root
 
-- A **run** is one Results row: its settings as parameters, its metrics (each with its interval as `x.low` and
-  `x.high`), and the results file itself as an artifact. `evaluation.evaluate` and the retrieval-only scripts log
-  theirs when they finish (`publish`). A results file is logged once; a changed one becomes a new run beside the old.
-- An **attack run** (8.1, 8.2) is a run too, in an experiment of its own (`tracing.ATTACKS`): how many attacks
-  succeeded, by kind, and how many right answers were still given.
-- A **trace** is one answer of a run (`backend.tracing`), built from the cached answer, so logging costs no model
-  call. The golden set says which answers are bad, and the failure taxonomy (5.5) says why; `STAGE_OF` turns that
-  cause into the stage it belongs to.
-- **`explain` reads MLflow, not the cache**: what it prints is what the trace holds.
+A run is one Results row, logged once; a changed results file becomes a new run beside the old. Attack runs are in an
+experiment of their own. Traces are built from the saved answers, so logging costs no model call.
 """
 
 from __future__ import annotations
@@ -28,7 +20,7 @@ from datetime import datetime, timezone
 
 from backend import tracing
 from evaluation import failures, golden, metrics
-from evaluation.evaluate import RESULTS_DIR, _located, chunk_ranges, span_ranges
+from evaluation.evaluate import RESULTS_DIR, located, span_ranges
 from utils import config, logs
 
 log = logs.get(__name__)
@@ -46,18 +38,15 @@ LINK_AT_ONCE = 100       # MLflow's limit on one call
 
 def missing_evidence(case: golden.GoldenCase, record: dict) -> list[str]:
     """The golden passages (their quotes) that nothing the answer model was given covers."""
-    given = _located(chunk_ranges(record.get("contexts") or []))
+    given = located(record.get("contexts") or [])
     return [span.quote for span, wanted in zip(case.spans, span_ranges(case))
             if not any(metrics.covers(chunk, wanted) for chunk in given)]
 
 
 def failing_stage(case: golden.GoldenCase, record: dict, scores: dict,
                   indexed: dict[str, list[metrics.Range]]) -> dict | None:
-    """The stage a bad answer comes from, or None for an answer that is not bad.
-
-    {"stage", "cause", "why", "missing_evidence"}. A question declined before the answer was written failed in
-    the last stage that ran, whatever the cause would say of the answer.
-    """
+    """The stage a bad answer comes from, or None: {"stage", "cause", "why", "missing_evidence"}. A question declined
+    before the answer was written failed in the last stage that ran."""
     rows = failures.taxonomy([case], {case.id: record}, {case.id: scores}, indexed)
     if not rows:
         return None
@@ -153,8 +142,8 @@ def log_run(name: str) -> tuple[str, bool]:
 
 
 def log_traces(name: str, run_id: str) -> int:
-    """A trace for each of the run's answers, bad ones carrying their failing stage. Returns how many were written:
-    0 when the run already has them."""
+    """A trace for each of the run's answers, bad ones carrying their failing stage. Returns how many were written: 0
+    when the run already has them."""
     client = tracing.mlflow().MlflowClient()
     if client.get_run(run_id).data.tags.get("traces"):
         return 0
@@ -204,8 +193,8 @@ def publish(*names: str, traces: bool = False) -> None:
 
 
 def log_quietly(*names: str, traces: bool = False) -> None:
-    """These runs in MLflow (every one not there yet, when none is named). The results files are the record, so
-    MLflow failing is said, not raised."""
+    """These runs in MLflow, or every one not there yet. The results files are the record, so MLflow failing is said,
+    not raised."""
     try:
         for name in names or results_files():
             run_id, _new = log_run(name)

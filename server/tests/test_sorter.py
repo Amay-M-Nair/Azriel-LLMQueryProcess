@@ -1,26 +1,25 @@
-"""The wide pool and its sorter (NEO, "A wide pool and a sorter"): which passages the answer is given, in what order.
-
-It takes the place of the cross-encoder's ordering (5.1), so its checks count toward that item.
-"""
+"""The wide pool and its sorter (NEO, "A wide pool and a sorter"): which passages the answer is given, in what order."""
 
 from __future__ import annotations
 
 import json
+from datetime import date
 
-import numpy as np
 import pytest
 
-from backend import decompose, sorter, tracing
+from backend import decompose, facts, query_processor, sorter, tracing
+from backend.filters import FacetFilter
 from backend.llm import ProviderError
-from backend.providers.base import Provider
 from backend.query_processor import answer_now, process
+from db.store import Filters
 from evaluation import evaluate
 from ingestion import pipeline
 from ingestion.chunker import Chunk
-from schemas import SortedExcerpts
+from schemas import Decomposition, SortedExcerpts
+from tests.fakes import NO_FACETS, FakeProvider, answer_reply
 from utils import config, prompts
 
-pytestmark = pytest.mark.roadmap("5.1")
+pytestmark = [pytest.mark.roadmap("5.1"), pytest.mark.sorter_on]
 
 
 def hit(n: int, kind: str = "text", text: str = "") -> tuple[Chunk, float]:
@@ -34,24 +33,6 @@ def groups(states=(), completes=(), maybe=()) -> str:
 
 def ids(hits) -> list[str]:
     return [chunk.chunk_id for chunk, _score in hits]
-
-
-class Queue(Provider):
-    """Replies in turn, and keeps (system, prompt) for each call."""
-
-    name = "fake"
-
-    def __init__(self, *replies, raises=None):
-        self.replies, self.raises, self.prompts = list(replies), raises, []
-
-    def stream(self, system, prompt):
-        self.prompts.append((system, prompt))
-        if self.raises:
-            raise self.raises
-        yield self.replies.pop(0)
-
-    def check_ready(self):
-        return None
 
 
 # --- The order ------------------------------------------------------------------------------
@@ -84,7 +65,7 @@ def test_with_nothing_chosen_it_is_the_search_order_cut_to_k():
 # --- The call -------------------------------------------------------------------------------
 
 def test_the_sorter_reads_the_whole_pool_beside_the_question_and_its_parts():
-    provider = Queue(groups(states=[2]))
+    provider = FakeProvider(groups(states=[2]))
     given, sorting = sorter.sort("What was revenue?", [hit(1), hit(2)], 20, provider, ["the year", "nine months"])
     system, prompt = provider.prompts[0]
     assert ids(given) == ["c2", "c1"] and sorting.cost_a_call and sorting.read == 2
@@ -96,9 +77,9 @@ def test_the_sorter_reads_the_whole_pool_beside_the_question_and_its_parts():
 
 @pytest.mark.parametrize("provider, reason", [
     (None, "no provider to sort with"),
-    (Queue(raises=ProviderError("down")), "the sorting call failed"),
-    (Queue(raises=RuntimeError("a bug")), "the sorting call failed"),
-    (Queue("not json", "still not json"), "the sorting did not validate"),
+    (FakeProvider(raises=ProviderError("down")), "the sorting call failed"),
+    (FakeProvider(raises=RuntimeError("a bug")), "the sorting call failed"),
+    (FakeProvider("not json", "still not json"), "the sorting did not validate"),
 ])
 def test_when_it_cannot_sort_the_passages_stay_as_searched(provider, reason):
     given, sorting = sorter.sort("q", [hit(n) for n in range(1, 5)], 3, provider)
@@ -107,7 +88,7 @@ def test_when_it_cannot_sort_the_passages_stay_as_searched(provider, reason):
 
 
 def test_one_passage_is_not_worth_a_call():
-    provider = Queue()
+    provider = FakeProvider()
     given, sorting = sorter.sort("q", [hit(1)], 20, provider)
     assert ids(given) == ["c1"] and not provider.prompts and not sorting.cost_a_call
 
@@ -117,8 +98,7 @@ def test_one_passage_is_not_worth_a_call():
 class Store:
     """The question's search finds 1 to 5, the hypothetical passage's 3, 4, 5, 8, 9."""
 
-    narrowed = False
-    sources, total_words = ["AAPL"], 100
+    narrowed, sources = False, ["AAPL"]
 
     def __init__(self):
         self.asked = []
@@ -131,33 +111,13 @@ class Store:
         return [hit(n) for n in ((1, 2, 3, 4, 5) if len(self.asked) % 2 else (3, 4, 5, 8, 9))][:k]
 
 
-@pytest.fixture
-def plain_search(monkeypatch):
-    monkeypatch.setattr("ingestion.embedder.embed", lambda batch: np.ones((len(batch), 3), dtype="float32"))
-
-
-def test_the_pool_takes_turns_through_the_searches_and_reranks_nothing(plain_search, monkeypatch):
-    monkeypatch.setattr(config, "RERANKER", "reranker-mxbai")
-    monkeypatch.setattr("vectorstore.reranker.rerank", lambda *a, **k: pytest.fail("the sorter orders the pool"))
+def test_the_pool_takes_turns_through_the_searches(plain_search):
     store = Store()
-    assert ids(pipeline.pool(store, "revenue?", 6, passage="Revenue was $X.")) == ["c1", "c3", "c2", "c4", "c5", "c8"]
+    assert ids(pipeline.retrieve(store, "revenue?", 6, passage="Revenue was $X.")) == ["c1", "c3", "c2", "c4", "c5", "c8"]
     assert store.asked == [("revenue?", 6), ("revenue?", 6)], "each search wide, the question's words for both"
 
 
-@pytest.mark.sorter_on
-def test_the_steps_of_a_split_share_one_pool_without_the_reranker(plain_search, monkeypatch):
-    monkeypatch.setattr(config, "RERANKER", "reranker-mxbai")
-    monkeypatch.setattr("vectorstore.reranker.rerank", lambda *a, **k: pytest.fail("the sorter orders the pool"))
-    lists, merged = decompose.search(Store(), [("the year", None), ("nine months", None)], 6)
-    assert ids(merged) == ["c1", "c3", "c2", "c4", "c5", "c8"] and [len(hits) for hits in lists] == [5, 5]
-
-
-@pytest.mark.sorter_on
 def test_the_question_itself_is_searched_beside_its_parts(plain_search):
-    from backend.filters import FacetFilter
-    from db.store import Filters
-    from schemas import Decomposition
-
     class Recorder(Store):
         def search(self, query_vector, k, query=None, min_similarity=None, filters=None):
             self.asked.append((query, filters.accessions if filters else None))
@@ -173,14 +133,11 @@ def test_the_question_itself_is_searched_beside_its_parts(plain_search):
 
 # --- The pipeline ---------------------------------------------------------------------------
 
-FACETS = json.dumps({"periods": [], "metric": "revenue"})
-ANSWER = json.dumps({"claims": [{"text": "Revenue was $5 million.", "citations": [1]}], "declined": False,
-                     "decline_reason": None})
+ANSWER = answer_reply("Revenue was $5 million.", 1)
 
 
-@pytest.mark.sorter_on
 def test_the_answer_is_given_the_sorted_passages(plain_search):
-    provider = Queue(FACETS, groups(states=[4], completes=[2]), ANSWER)
+    provider = FakeProvider(NO_FACETS, groups(states=[4], completes=[2]), ANSWER)
     plan = process("What was Apple's revenue?", store=Store(), provider=provider)
     answer_now(plan)
     trace = plan.trace
@@ -193,12 +150,8 @@ def test_the_answer_is_given_the_sorted_passages(plain_search):
     assert record["sorting"]["groups"]["states"] == [4] and record["sorting"]["read"] == 5
 
 
-@pytest.mark.sorter_on
 @pytest.mark.facts_on
 def test_the_sorter_chooses_from_more_facts_than_the_answer_is_given(plain_search, monkeypatch):
-    from backend import facts, query_processor
-    from datetime import date
-
     def found(conn, accessions, question, durations, k):
         asked.append(k)
         return [facts.FactHit(n, "a", "us-gaap:Revenues", f"Revenue {question} {n}", None, date(2025, 12, 31), None, "USD", n * 1e6,
@@ -206,31 +159,21 @@ def test_the_sorter_chooses_from_more_facts_than_the_answer_is_given(plain_searc
 
     asked, numbers = [], [range(1, 41)]
     monkeypatch.setattr(facts, "search", found)
-    monkeypatch.setattr(query_processor.filters, "filters_for", lambda *a: query_processor.FacetFilter(
-        query_processor.filters.Filters(accessions=("a",)), "one filing"))
+    monkeypatch.setattr(query_processor.filters, "filters_for", lambda *a: FacetFilter(Filters(accessions=("a",)), "one filing"))
     store = Store()
     store.conn = object()
-    provider = Queue(FACETS, groups(states=[45]), ANSWER)              # five passages, so the fortieth fact
+    provider = FakeProvider(NO_FACETS, groups(states=[45]), ANSWER)              # five passages, so the fortieth fact
     trace = process("What was Apple's revenue?", store=store, provider=provider).trace
     kept = [c.chunk_id for c, _ in trace.retrieved if c.kind == "fact"]
     assert asked == [config.FACT_POOL] and kept == ["fact:40", *(f"fact:{n}" for n in range(1, config.FACT_K))]
     assert len(trace.fact_hits) == config.FACT_K, "the trace names the facts the answer was given"
 
 
-@pytest.mark.sorter_on
 def test_a_failed_sorting_still_answers(plain_search):
-    provider = Queue(FACETS, "not json", "not json", ANSWER)
+    provider = FakeProvider(NO_FACETS, "not json", "not json", ANSWER)
     plan = process("What was Apple's revenue?", store=Store(), provider=provider)
     assert "Revenue was $5 million." in answer_now(plan)
     assert ids(plan.trace.retrieved) == ["c1", "c2", "c3", "c4", "c5"]
-
-
-def test_off_the_reranked_search_is_as_it_was(plain_search, monkeypatch):
-    monkeypatch.setattr(config, "RERANKER", None)
-    provider = Queue(FACETS, ANSWER)
-    plan = process("What was Apple's revenue?", store=Store(), provider=provider)
-    answer_now(plan)
-    assert plan.trace.sorting is None and plan.trace.record("...")["sorting"] is None and "sort" not in plan.trace.timings
 
 
 # --- What is recorded and scored ------------------------------------------------------------
@@ -249,12 +192,9 @@ def test_a_sorted_answer_is_scored_on_the_passages_it_was_given():
     context = [{"chunk_id": c.chunk_id, "accession": c.accession, "start_char": c.start_char, "end_char": c.end_char,
                 "text": c.text, "score": s, "kind": c.kind} for c, s in (hit(1, "fact"), *(hit(n) for n in range(2, 30)))]
     record = {"route": "retrieval", "contexts": context, "sorting": {"read": 60}}
-    deep, wide = evaluate.searches_of(None, "case", record, None)
-    assert [c["start_char"] for c in deep] == [n * 10 for n in range(2, 12)], "no search, and no fact among them"
-    assert len(wide) == 20
+    assert [c["start_char"] for c in evaluate.passages_of(record)] == [n * 10 for n in range(2, 30)], "no fact among them"
 
 
-@pytest.mark.sorter_on
 def test_the_build_sorts_a_wide_pool():
     assert config.TOP_K < config.SORT_POOL <= 60
     assert config.GROQ_STAGES["sort"] == (config.GROQ_MODEL, "low") and config.GROQ_STAGE_TEMPERATURES["sort"] == 0.0

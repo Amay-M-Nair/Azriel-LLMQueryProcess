@@ -1,88 +1,36 @@
-# Exact pins, checked against PyPI on 2026-11-24 (ROADMAP.md, "Versions checked").
-# Each pin is the newest release in the major version the code was written
-# against. A newer major is taken in the phase that touches that code, where
-# its tests can prove it, never as a drive-by bump.
+# Exact pins (ROADMAP.md, "Versions checked"). A newer major is taken on purpose, with the tests that prove it.
 
-# Local review pages only: the golden-set review (1.4) and the 7.5 labels; never deployed
-streamlit==1.67.0
+# --- The service -------------------------------------------------------------
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+python-dotenv==1.2.4
+groq==1.7.0
+openai==3.69.1            # the same models on AWS Bedrock; the evaluation's judge too
+psycopg[binary]==3.3.9    # the binary extra ships libpq
+psycopg-pool==3.3.3
+pgvector==0.5.1
 
-# Document loading: filings are HTML, read with the standard library's
-# html.parser (ingestion/document_loader.py). The PDF, Word and OCR readers of
-# the old app went in 4.1, with pypdf, python-docx, pymupdf and rapidocr.
-# Tables (ROADMAP 4.2, ingestion/tables.py) are read from the HTML's own rows
-# and cells with BeautifulSoup over lxml's parser. Checked newest 2026-12-03.
-beautifulsoup4==4.15.0
-lxml==6.2.1
-
-# Embeddings, reranker, NLI - run locally and cost nothing
-#
-# torch comes in via sentence-transformers, and on Linux the wheel PyPI hands
-# out bundles the CUDA runtime: about 2.5 GB of NVIDIA libraries for a machine
-# that has no GPU. Ask the CPU index instead. `==2.15.0` also matches the
-# `2.15.0+cpu` build it serves. On Windows PyPI's wheel is already CPU-only.
+# The search model. On Linux PyPI's torch bundles 2.5 GB of NVIDIA libraries: ask the CPU index instead.
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch==2.15.0
-
 sentence-transformers==6.3.0
 numpy==2.4.6
-
-# ONNX: the production path for the embedder and reranker on Render, where
-# PyTorch does not fit in memory (ROADMAP 0.7). Models are exported once, on
-# your machine, with torch.onnx.export (server/tools/onnx_export.py), and
-# served with onnxruntime + tokenizers alone - no torch, no transformers.
-# Not optimum: every optimum-onnx release needs transformers<4.56, and
-# sentence-transformers 6 needs transformers 5 (checked 2026-11-24).
+# The same model without torch, for 9.4 (server/tools/onnx_export.py).
 onnxruntime==1.32.0
 tokenizers==0.23.2
 
-# LangChain, for the one piece where it is a straight win: the text splitter.
-# The standalone packages, not langchain-community. (The embedding wrapper,
-# langchain-huggingface, went after 4.6: the embedder builds its models itself.)
+# --- Filings: fetch, read, split ----------------------------------------------
+httpx==0.28.1
+beautifulsoup4==4.15.0
+lxml==6.2.1
 langchain-core==1.8.4
 langchain-text-splitters==1.2.0
 
-python-dotenv==1.2.4
-
-# --- Answer providers ------------------------------------------------------
-groq==1.7.0               # groq      - the answerer (gpt-oss-120b / 20b)
-# ollama needs no package: it is reached over plain HTTP on localhost
-
-# --- SEC EDGAR -------------------------------------------------------------
-# Filings are fetched over plain HTTP (ingestion/edgar.py, Phase 1).
-httpx==0.28.1
-
-# --- Evaluation --------------------------------------------------------------
-pydantic==2.14.4         # the golden-set schema (evaluation/golden.py); fastapi needs it too
-# RAGAS grades answers with DeepSeek on AWS Bedrock (evaluation/judge.py),
-# through Bedrock's OpenAI-compatible endpoint, hence the openai SDK. The same
-# SDK reaches gpt-oss-120b on Bedrock when Groq is rate limited (NEO D10),
-# imported only once that fallback is called. instructor
-# is pinned because pip otherwise backtracks to 1.3, which predates openai 2.
-# ragas imports langchain-community, which the pipeline itself avoids: it is
-# only ever loaded by the evaluation.
+# --- Evaluation and development, never deployed -------------------------------
 ragas==0.4.4
-instructor==1.18.0
-openai==3.69.1
-
-# --- Database (Phase 2) ----------------------------------------------------
-# Neon Postgres + pgvector (server/db/). The binary extra ships libpq, so no
-# Postgres install is needed on Windows or on Render.
-psycopg[binary]==3.3.9
-pgvector==0.5.1           # numpy <-> vector(384) adapters for psycopg
-psycopg-pool==3.3.3       # the API's connection pool (2.5)
-
-# --- Service (Phase 2) -----------------------------------------------------
-fastapi==0.165.0
-uvicorn==0.55.0           # newest; taken in 2.5, which serves the API with it
-
-# --- Tracing (ROADMAP 8.3) --------------------------------------------------
-# The ablation runs and a trace of each answer, in a local SQLite store under
-# data/mlflow. Imported only when something is logged: the API needs it only
-# with TRACING=1. Checked newest 2026-12-22.
-mlflow==3.19.0
-
-# --- Development -----------------------------------------------------------
+instructor==1.18.0        # pinned because pip otherwise backtracks to 1.3, which predates openai 2
+mlflow==3.19.0            # the API needs it only with TRACING=1
+onnx==1.23.2              # the ONNX export only
 pytest==9.2.0
-psutil==7.2.2             # memory measurement (ROADMAP 0.7)
-onnx==1.23.2              # export and int8 quantization only (tools/onnx_export.py); never on Render
-ruff==0.17.6              # lint: pyflakes + syntax errors (pyproject.toml). No auto-formatter, on purpose
+ruff==0.17.6

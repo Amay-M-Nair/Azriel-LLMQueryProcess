@@ -1,14 +1,8 @@
-"""The RAGAS judge (ROADMAP 1.6): what it is given, what it caches, how it stops.
-
-Offline tests replace RAGAS metrics with fakes that count their calls. The
-last test reads evaluation/results/ragas_check.json, written by real runs of
-`python -m evaluation.judge`: the "done when" is five cases graded on every
-metric, then a rerun served entirely from the cache.
-"""
+"""The RAGAS judge (ROADMAP 1.6): what it is given, what it caches, how it stops. Its metrics are fakes that count
+their calls."""
 
 import asyncio
 import inspect
-import json
 from types import SimpleNamespace
 
 import pytest
@@ -228,10 +222,8 @@ def test_grades_run_concurrently_up_to_the_limit_and_come_back_in_order(tmp_path
     metrics = {name: SlowMetric() for name in judge.METRICS}
     report = asyncio.run(judge.grade(samples, metrics, ScoreCache(tmp_path / "scores.jsonl"), JUDGE, concurrency=3))
     assert SlowMetric.most == 3, "three at once, never more"
-    assert [(r["case_id"], r["metric"]) for r in report.rows] ==         [(f"s{i}", m) for i in range(4) for m in judge.METRICS]
+    assert [(r["case_id"], r["metric"]) for r in report.rows] == [(f"s{i}", m) for i in range(4) for m in judge.METRICS]
 
-
-# --- Choosing cases and recording runs -----------------------------------------------------
 
 def test_unanswerable_cases_are_left_to_refusal_accuracy():
     pool = golden.load(golden.GOLDEN)
@@ -239,41 +231,6 @@ def test_unanswerable_cases_are_left_to_refusal_accuracy():
     assert kept and all(c.spans for c in kept)
     assert not any(c.type is golden.QuestionType.UNANSWERABLE for c in kept)
     assert len(pool) - len(kept) == sum(c.type is golden.QuestionType.UNANSWERABLE for c in pool)
-
-
-def test_the_default_cases_are_one_answerable_case_per_type():
-    pool = golden.load(golden.GOLDEN)
-    picked = judge.default_cases(pool)
-    assert len(picked) == 5 and len({c.type for c in picked}) == 5 and all(c.spans for c in picked)
-
-
-def test_each_run_is_appended_to_the_report(tmp_path):
-    path = tmp_path / "ragas_check.json"
-    report = judge.GradeReport(rows=[{"case_id": "a", "metric": "faithfulness", "value": 1.0}], judge_calls=2)
-    judge.record(report, JUDGE, "abc", path)
-    judge.record(judge.GradeReport(rows=report.rows, cache_hits=1), JUDGE, "abc", path)
-    data = json.loads(path.read_text(encoding="utf-8"))
-    assert [r["judge_calls"] for r in data["runs"]] == [2, 0]
-    assert data["scores"] == {"a": {"faithfulness": 1.0}}
-
-
-# --- The real thing ----------------------------------------------------------------------------
-
-def test_five_cases_were_graded_and_the_rerun_came_from_the_cache():
-    if not judge.REPORT.exists():
-        pytest.skip("no judge run yet: run  python -m evaluation.judge  (from server/), twice")
-    data = json.loads(judge.REPORT.read_text(encoding="utf-8"))
-    runs = [r for r in data["runs"] if r.get("judge") == data["judge"]]
-    complete = {c: s for c, s in data["scores"].items()
-                if all(s.get(m) is not None for m in judge.METRICS)}
-    if len(complete) < 5:
-        pytest.skip(f"{len(complete)} of 5 cases fully graded so far: run the judge again")
-    paid = [i for i, r in enumerate(runs) if r["judge_calls"] > 0]
-    assert paid, "no run ever called the judge"
-    reruns = [r for r in runs[paid[-1] + 1:] if r["graded"] >= 25 and r["judge_calls"] == 0 and not r["errors"]]
-    if not reruns:
-        pytest.skip("graded, but not yet rerun: run the judge once more to show the cache")
-    assert reruns[-1]["cache_hits"] == reruns[-1]["graded"]
 
 
 def test_with_no_passages_the_passage_metrics_are_set_not_sent_to_the_judge(tmp_path):

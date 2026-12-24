@@ -1,18 +1,9 @@
-"""Conversation memory: what the model sees, and what it must not cite.
-
-Rewriting fixes the search; it does nothing for the answer. "Where does that
-figure come from?" can retrieve exactly the right excerpts and still read as
-a non-sequitur, because the model writing the reply never saw what it was
-being asked about.
-
-Passing the conversation in creates the opposite hazard: a model given
-sources and a transcript in one prompt will cite the transcript. So these
-check both that history arrives and that it is kept apart from the evidence.
+"""Conversation memory: the answer model sees the conversation, kept apart from the evidence it may cite.
 """
 
 
 from backend import rag
-from backend.providers.base import Provider
+from tests.fakes import FakeProvider, answer_reply
 from utils import config, prompts
 
 HISTORY = [
@@ -23,25 +14,14 @@ HISTORY = [
 ]
 
 
-class Recorder(Provider):
-    name = "recorder"
-
-    def __init__(self):
-        self.system = None
-        self.prompt = None
-
-    def stream(self, system, prompt):
-        self.system, self.prompt = system, prompt
-        yield '{"claims": [{"text": "answer", "citations": []}], "declined": false, "decline_reason": null}'
-
-    def check_ready(self):
-        return None
+def recorder():
+    return FakeProvider(answer_reply("answer"))
 
 
 def test_the_retrieval_path_receives_the_conversation():
-    recorder = Recorder()
-    rag.answer("Where does that figure come from?", [], provider=recorder, history=HISTORY)
-    assert "25 days a year" in recorder.prompt, "the answer had no idea what was asked"
+    provider = recorder()
+    rag.answer("Where does that figure come from?", [], provider=provider, history=HISTORY)
+    assert "25 days a year" in provider.prompts[0][1], "the answer had no idea what was asked"
 
 
 def test_the_conversation_is_kept_out_of_the_excerpts():
@@ -94,13 +74,13 @@ def test_a_long_answer_is_trimmed_in_the_recap():
 
 
 def test_the_direct_path_still_gets_history_too():
-    recorder = Recorder()
-    rag.direct_answer("and why is that?", HISTORY, provider=recorder)
-    assert "25 days a year" in recorder.prompt
+    provider = recorder()
+    rag.direct_answer("and why is that?", HISTORY, provider=provider)
+    assert "25 days a year" in provider.prompts[0][1]
 
 
 def test_history_does_not_leak_into_the_system_prompt():
     """The contract is fixed text; the conversation belongs in the user turn."""
-    recorder = Recorder()
-    rag.answer("q", [], provider=recorder, history=HISTORY)
-    assert "25 days a year" not in recorder.system
+    provider = recorder()
+    rag.answer("q", [], provider=provider, history=HISTORY)
+    assert "25 days a year" not in provider.prompts[0][0]

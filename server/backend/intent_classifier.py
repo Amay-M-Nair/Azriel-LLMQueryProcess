@@ -1,22 +1,14 @@
 """Work out what kind of question this is.
 
-Built for SEC filings (NEO, the SEC classifier, 2026-11-29). The classifier it
-replaced was the old document-chat app's: written for uploaded files, blind to
-the conversation, and run at temperature 1.0, it sent complete filing
-questions and most follow-ups to "clarify" and routed differently from one run
-to the next (2.6). Now:
-- a follow-up in a conversation, or a question that names a tracked company,
-  is a filing question by rule, at no cost;
-- the model sees the earlier questions, and runs at temperature 0;
-- with filings indexed, the model's "unknown" still searches: finding nothing
-  is recoverable, and a question that was never searched always scores 0.
+A follow-up in a conversation, or a question naming a tracked company, is a filing question by rule, at no cost. With
+filings indexed, the model's "unknown" still searches: finding nothing is recoverable, never searching is not.
 """
 
 import re
 from dataclasses import dataclass
 
 from backend import calculator
-from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady
+from backend.llm import InvalidReply, Provider
 from schemas import IntentResult
 from utils import config, logs, prompts
 
@@ -28,7 +20,6 @@ DOCUMENT_QUERY = "document_query"
 SUMMARIZATION = "summarization"
 UNKNOWN = "unknown"
 
-INTENTS = (GENERAL, CALCULATION, DOCUMENT_QUERY, SUMMARIZATION, UNKNOWN)
 NEEDS_RETRIEVAL = {DOCUMENT_QUERY, SUMMARIZATION}
 
 SUMMARY_PATTERN = re.compile(
@@ -42,12 +33,7 @@ SUMMARY_PATTERN = re.compile(
 
 @dataclass
 class Intent:
-    """What the query is, and how that was decided.
-
-    `method` and `reason` are not decoration - they are what makes a wrong
-    route debuggable, and the evaluation harness reports accuracy split by
-    method to show whether the heuristics are pulling their weight.
-    """
+    """What the query is, and how that was decided, which is what makes a wrong route debuggable."""
 
     name: str
     requires_retrieval: bool
@@ -66,11 +52,7 @@ def _intent(name: str, method: str, reason: str, requires_retrieval=None) -> Int
 
 
 def names_a_company(query: str, sources: list[str] | None) -> str | None:
-    """The tracked company the question names, by ticker or by name, if any.
-
-    Only companies with filings indexed count: naming one that is not would
-    send a question to search filings that are not there.
-    """
+    """The tracked company the question names, by ticker or by name, if any filing of it is indexed."""
     indexed = {s.split()[0] for s in sources or [] if s.split()}
     for ticker, names in config.COMPANY_NAMES.items():
         if ticker not in indexed:
@@ -99,15 +81,12 @@ def classify_by_rule(query: str, has_index: bool, sources: list[str] | None = No
         return _intent(SUMMARIZATION, "heuristic", "asks for a summary")
 
     if not has_index:
-        # Retrieval is impossible, so the only question worth asking is
-        # whether the model can answer unaided - and it may as well try.
         return _intent(GENERAL, "heuristic", "no documents are indexed")
 
     from backend.query_rewriter import needs_rewriting
 
     if needs_rewriting(query, history or []):
-        # Every turn of this system is about the filings, so a question that
-        # leans on the one before is too. The rewriter makes it standalone.
+        # Every turn is about the filings, so a question that leans on the one before is too.
         return _intent(DOCUMENT_QUERY, "heuristic", "a follow-up in the conversation")
 
     company = names_a_company(query, sources)
@@ -135,26 +114,15 @@ def classify(
     system, user = prompts.intent_prompt(query, sources or [], history)
     try:
         reply = provider.for_stage("classify").complete_validated(system, user, IntentResult)
-    except InvalidReply as exc:
-        # Asked twice and still not an IntentResult. Not "call failed": the
-        # model answered, and the evaluation counts it rather than retrying.
+    except InvalidReply as exc:            # not "call failed": the model answered, so it is not asked again
         return _fallback(has_index, f"classifier reply did not validate: {exc}")
-    except (ProviderNotReady, ProviderError) as exc:
-        # Redacted here, not only when logged: this reason is also shown in
-        # the debug panel, and a client that puts the key in the request URL
-        # puts it in the error it raises.
-        return _fallback(has_index, f"classifier call failed: {logs.redact(exc)}")
-    except Exception as exc:  # never let this sink the question
+    except Exception as exc:               # redacted: the reason is shown in the trace panel, not only logged
         return _fallback(has_index, f"classifier call failed: {logs.redact(exc)}")
 
     name, retrieval = reply.intent, reply.requires_retrieval
     if name == UNKNOWN and has_index:
-        # The rules already caught the empty query, so this has words in it.
-        # Searching and finding nothing is recoverable (the answer says the
-        # filings do not say); refusing to search never is.
         return _intent(DOCUMENT_QUERY, "llm", "the model could not place it; searched anyway")
     if retrieval and not has_index:
-        # The model cannot know what is indexed better than we do.
         return _intent(name, "llm", "model chose retrieval, but nothing is indexed",
                        requires_retrieval=False)
 

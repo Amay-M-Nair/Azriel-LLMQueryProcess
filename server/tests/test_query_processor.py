@@ -2,93 +2,17 @@
 
 import json
 
-import numpy as np
 import pytest
 
-from backend import router
-from backend.query_processor import answer_now, process
+from backend import refusal, router
+from backend.query_processor import UNREADABLE, answer_now, process
 from backend.query_rewriter import needs_rewriting, rewrite
-from backend.providers.base import Provider
-from backend.query_processor import UNREADABLE
+from tests.fakes import INTENT, NO_FACETS, FakeProvider, answer_reply
 from utils import config
-from ingestion.chunker import Chunk
-
-INTENT = '{"intent":"document_query","requires_retrieval":true}'
-FACETS = '{"periods":[],"metric":null}'  # the facets step (NEO, after 3.3)
-
-
-def answer_reply(text, *citations):
-    """A structured answer of one claim, as a model in strict mode would send it."""
-    return json.dumps({"claims": [{"text": text, "citations": list(citations)}],
-                       "declined": False, "decline_reason": None})
 
 
 def rewrite_reply(question):
     return json.dumps({"question": question})
-
-
-class FakeProvider(Provider):
-    """Returns queued replies in order, and records what it was asked."""
-
-    name = "fake"
-
-    def __init__(self, *replies, raises=None):
-        self.replies = list(replies)
-        self.raises = raises
-        self.prompts = []
-
-    def stream(self, system, prompt):
-        self.prompts.append((system, prompt))
-        if self.raises:
-            raise self.raises
-        yield self.replies.pop(0) if self.replies else ""
-
-    def check_ready(self):
-        return None
-
-    @property
-    def calls(self):
-        return len(self.prompts)
-
-
-class TinyStore:
-    """Two chunks in memory, with the pipeline's store interface
-    (`backend.query_processor.Store`), ranked by inner product."""
-
-    def __init__(self, chunks, vectors):
-        self.chunks, self.vectors = chunks, vectors
-
-    def __len__(self):
-        return len(self.chunks)
-
-    @property
-    def sources(self):
-        return list(dict.fromkeys(c.source for c in self.chunks))
-
-    @property
-    def total_words(self):
-        return sum(len(c.text.split()) for c in self.chunks)
-
-    def search(self, query_vector, k, query=None, min_similarity=None):
-        scores = self.vectors @ np.asarray(query_vector, dtype="float32")
-        order = np.argsort(-scores, kind="stable")[:k]
-        return [(self.chunks[i], float(scores[i])) for i in order
-                if min_similarity is None or scores[i] >= min_similarity]
-
-
-@pytest.fixture
-def store():
-    """A tiny store - two chunks, real vectors."""
-    chunks = [
-        Chunk("Refunds are available within 30 days of purchase.",
-              "refunds.pdf", 1, "refunds_page1_chunk0", 0, 8),
-        Chunk("Employees accrue 25 days of paid annual leave each year.",
-              "leave.pdf", 1, "leave_page1_chunk0", 0, 9),
-    ]
-    # Real embeddings: retrieval always searches now (the whole-index shortcut
-    # went in 4.5), so the refund question must clear the similarity floor.
-    from ingestion import embedder
-    return TinyStore(chunks, embedder.embed([c.text for c in chunks]))
 
 
 # --- Routing, end to end ---------------------------------------------------
@@ -120,7 +44,7 @@ def test_direct_answer_prompt_forbids_citations():
 
 
 def test_document_question_retrieves_and_cites(store):
-    provider = FakeProvider(INTENT, FACETS, answer_reply("Refunds are available within 30 days.", 1))
+    provider = FakeProvider(INTENT, NO_FACETS, answer_reply("Refunds are available within 30 days.", 1))
     plan = process("what is the refund window?", store=store, provider=provider)
     assert plan.trace.route.name == router.RETRIEVAL
     assert plan.sources, "should have retrieved something"
@@ -159,7 +83,7 @@ def test_trace_records_how_it_decided(store):
 
 
 def test_api_calls_are_counted(store):
-    provider = FakeProvider(INTENT, FACETS, answer_reply("x", 1))
+    provider = FakeProvider(INTENT, NO_FACETS, answer_reply("x", 1))
     plan = process("what is the refund window?", store=store, provider=provider)
     answer_now(plan)
     # One to classify, one to read the facets, one to answer.
@@ -167,7 +91,7 @@ def test_api_calls_are_counted(store):
 
 
 def test_heuristic_route_counts_one_call_only(store):
-    provider = FakeProvider(FACETS, "A summary.")
+    provider = FakeProvider(NO_FACETS, "A summary.")
     plan = process("summarize this document", store=store, provider=provider)
     assert plan.trace.intent.method == "heuristic"
     assert plan.trace.api_calls == 2, "no classification call should have been spent (facets and the answer only)"
@@ -177,10 +101,8 @@ def test_heuristic_route_counts_one_call_only(store):
 
 def test_empty_retrieval_of_a_filing_question_declines_without_an_answer_call(store, monkeypatch):
     """5.4: the filing does not say; it is not answered from the model's memory."""
-    from backend import refusal
-
     monkeypatch.setattr("backend.query_processor.retrieve", lambda *a, **k: [])
-    provider = FakeProvider('{"intent":"document_query","requires_retrieval":true}', FACETS)
+    provider = FakeProvider('{"intent":"document_query","requires_retrieval":true}', NO_FACETS)
     plan = process("what is the airspeed velocity of an unladen swallow?", store=store, provider=provider)
     assert plan.trace.route.name == router.RETRIEVAL
     assert plan.trace.answer.declined and answer_now(plan) == refusal.NOTHING_FOUND
@@ -189,7 +111,7 @@ def test_empty_retrieval_of_a_filing_question_declines_without_an_answer_call(st
 
 def test_empty_retrieval_of_a_greeting_is_still_answered_directly(store, monkeypatch):
     monkeypatch.setattr("backend.query_processor.retrieve", lambda *a, **k: [])
-    provider = FakeProvider('{"intent":"unknown","requires_retrieval":false}', FACETS, answer_reply("Hello."))
+    provider = FakeProvider('{"intent":"unknown","requires_retrieval":false}', NO_FACETS, answer_reply("Hello."))
     plan = process("hello there", store=store, provider=provider)
     if plan.trace.route.downgraded_from:
         assert plan.trace.route.name == router.DIRECT
@@ -259,22 +181,15 @@ def test_standalone_question_never_costs_a_call():
 
 # --- What a question cost (ROADMAP 1.7) --------------------------------------
 
-class BilledFake(FakeProvider):
-    """Reports usage for every call, the way Groq does on its last chunk."""
-
-    def __init__(self, *replies, model=config.GROQ_CHEAP_MODEL):
-        super().__init__(*replies)
-        self.model = model
-
-    def stream(self, system, prompt):
-        yield from super().stream(system, prompt)
-        self._report_usage({"model": self.model, "prompt_tokens": 1000, "cached_tokens": 200,
-                            "completion_tokens": 500, "reasoning_tokens": 300})
+def billed(*replies, model=config.GROQ_CHEAP_MODEL):
+    """A provider that reports usage for every call."""
+    return FakeProvider(*replies, usage={"model": model, "prompt_tokens": 1000, "cached_tokens": 200,
+                                         "completion_tokens": 500, "reasoning_tokens": 300})
 
 
 @pytest.mark.roadmap("1.7")
 def test_every_call_is_recorded_with_its_tokens_and_cost(store):
-    provider = BilledFake(INTENT, FACETS, answer_reply("x", 1))
+    provider = billed(INTENT, NO_FACETS, answer_reply("x", 1))
     plan = process("what is the refund window?", store=store, provider=provider)
     answer_now(plan)
     trace = plan.trace
@@ -287,7 +202,7 @@ def test_every_call_is_recorded_with_its_tokens_and_cost(store):
 
 @pytest.mark.roadmap("1.7")
 def test_the_streamed_answer_counts_toward_latency(store):
-    plan = process("explain transformers", store=None, provider=BilledFake(answer_reply("Transformers are...")))
+    plan = process("explain transformers", store=None, provider=billed(answer_reply("Transformers are...")))
     assert "answer" not in plan.trace.timings, "nothing has been generated yet"
     answer_now(plan)
     assert "answer" in plan.trace.timings
@@ -296,7 +211,7 @@ def test_the_streamed_answer_counts_toward_latency(store):
 
 @pytest.mark.roadmap("1.7")
 def test_cost_is_unknown_not_zero_when_a_model_has_no_price(store):
-    plan = process("explain transformers", store=None, provider=BilledFake(answer_reply("x"), model="some/unpriced-model"))
+    plan = process("explain transformers", store=None, provider=billed(answer_reply("x"), model="some/unpriced-model"))
     answer_now(plan)
     assert plan.trace.cost is None
 
@@ -310,7 +225,7 @@ def test_cost_is_unknown_when_a_call_reported_no_usage(store):
 
 @pytest.mark.roadmap("1.7")
 def test_metering_never_touches_the_shared_provider(store):
-    provider = BilledFake(answer_reply("x"), answer_reply("x"))
+    provider = billed(answer_reply("x"), answer_reply("x"))
     first = process("explain transformers", store=None, provider=provider)
     second = process("explain transformers", store=None, provider=provider)
     answer_now(first)
@@ -324,7 +239,7 @@ def test_metering_never_touches_the_shared_provider(store):
 @pytest.mark.roadmap("3.3")
 def test_the_answer_is_kept_as_data_and_sent_as_its_text(store):
     plan = process("what is the refund window?", store=store,
-                   provider=FakeProvider(INTENT, FACETS, answer_reply("Refunds are available within 30 days.", 1)))
+                   provider=FakeProvider(INTENT, NO_FACETS, answer_reply("Refunds are available within 30 days.", 1)))
     assert plan.trace.answer is None, "nothing is generated until the stream runs"
     pieces = list(plan.stream())
     assert "".join(pieces) == plan.trace.answer.text()
@@ -334,7 +249,7 @@ def test_the_answer_is_kept_as_data_and_sent_as_its_text(store):
 @pytest.mark.roadmap("3.3")
 def test_an_invalid_answer_is_asked_for_again_and_counted(store):
     uncited = answer_reply("Refunds are available within 30 days.")
-    provider = FakeProvider(INTENT, FACETS, uncited, answer_reply("Refunds are available within 30 days.", 1))
+    provider = FakeProvider(INTENT, NO_FACETS, uncited, answer_reply("Refunds are available within 30 days.", 1))
     plan = process("what is the refund window?", store=store, provider=provider)
     assert answer_now(plan) == "Refunds are available within 30 days. [1]"
     assert len(plan.trace.invalid) == 1
@@ -346,7 +261,7 @@ def test_an_invalid_answer_is_asked_for_again_and_counted(store):
 
 @pytest.mark.roadmap("3.3")
 def test_an_answer_that_never_validates_is_said_plainly(store):
-    provider = FakeProvider(INTENT, FACETS, "Refunds within 30 days [1].", "Refunds within 30 days [1].")
+    provider = FakeProvider(INTENT, NO_FACETS, "Refunds within 30 days [1].", "Refunds within 30 days [1].")
     plan = process("what is the refund window?", store=store, provider=provider)
     assert answer_now(plan) == UNREADABLE
     assert plan.trace.answer is None
@@ -369,7 +284,7 @@ def test_a_decline_is_an_answer(store):
     declined = json.dumps({"claims": [], "declined": True,
                            "decline_reason": "The excerpts do not give a refund window for gift cards."})
     plan = process("what is the refund window for gift cards?", store=store,
-                   provider=FakeProvider(INTENT, FACETS, declined))
+                   provider=FakeProvider(INTENT, NO_FACETS, declined))
     assert answer_now(plan) == "The filing does not say a refund window for gift cards."  # 5.4's wording
     assert plan.trace.answer.declined
 

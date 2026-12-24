@@ -1,18 +1,8 @@
 """Reading figures out of text, and deciding when two are the same figure (NEO R9).
 
-One reader for every place that counts figures: the golden set's `check`, the
-evaluation's figure recall (`evaluation.figures`) and the numeric verifier
-(`backend.numeric_check`, ROADMAP 7.3).
-
-- A **number** is digits, with thousands separators and decimals as printed:
-  "478,834", "4.4", "0.78".
-- A **figure** is a number that is not a year ("2026"), a day of the month
-  ("September 26", "Dec 28") or part of a form's name ("10-K").
-- Two figures are **the same** when they agree to the coarser of their roundings,
-  allowing one to be written in another unit (391,035 million is 391.0 billion).
-  A one-digit whole number is never rescaled: "5%" is not "$5,123 million".
-  Signs are ignored here: "(210)" and "a decrease of 210" are one figure, and
-  whether a figure rose or fell is the verifier's question, not this one.
+A **figure** is a number that is not a year, a day of the month or part of a form's name ("10-K"). Two are **the same**
+when they agree to the coarser of their roundings, allowing one to be written in another unit (391,035 million is 391.0
+billion). A one-digit whole number is never rescaled, and signs are ignored.
 """
 
 from __future__ import annotations

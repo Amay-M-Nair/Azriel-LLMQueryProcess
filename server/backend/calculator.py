@@ -1,12 +1,7 @@
 """Arithmetic, worked out here rather than by the model.
 
-Language models are unreliable at arithmetic and every call costs quota, so a
-question that is only a sum is answered locally. The evaluation harness gets
-a question with a knowable right answer out of it, too.
-
-`eval()` is not used anywhere in this file. The expression is parsed to a
-syntax tree and walked with an explicit whitelist of node types, so there is
-no path from a typed question to attribute access, a name lookup, or a call.
+No `eval()`: an expression is parsed to a syntax tree and walked with a whitelist of node types, so a typed question
+never reaches a name, an attribute or a call.
 """
 
 import ast
@@ -14,8 +9,7 @@ import operator
 import re
 from decimal import Decimal
 
-# Only these survive the walk. Anything else - a name, a call, a subscript,
-# an attribute - raises, which is what keeps this safe rather than clever.
+# Only these survive the walk. Anything else raises.
 BINARY_OPERATORS = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
@@ -34,8 +28,7 @@ UNARY_OPERATORS = {
 MAX_EXPONENT = 1000
 
 PHRASES = [
-    # "25% of 800" is the one worth handling: it is the commonest calculation
-    # people ask in words, and it has no operator at all.
+    # "25% of 800": the commonest one asked in words, with no operator at all.
     (re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|percent(?:age)?)\s+of\b"), r"(\1/100)*"),
     (re.compile(r"\bplus\b|\badd(?:ed to)?\b"), "+"),
     (re.compile(r"\bminus\b|\bless\b|\bsubtract(?:ed from)?\b"), "-"),
@@ -62,12 +55,8 @@ class NotArithmetic(ValueError):
 
 
 def to_expression(text: str) -> str:
-    """Turn a question into a bare arithmetic expression, or raise.
-
-    Raising rather than guessing matters: this decides whether a question is
-    routed away from the language model entirely, so a false positive means a
-    real question gets answered with a number.
-    """
+    """A question as a bare arithmetic expression, or NotArithmetic. It raises rather than guesses: a false positive
+    would answer a real question with a number."""
     working = NOISE.sub("", (text or "").strip())
     working = working.rstrip("?.! ").strip()
     working = working.replace("×", "*").replace("÷", "/").replace("−", "-")
@@ -87,16 +76,11 @@ def to_expression(text: str) -> str:
     if not re.search(r"\d", working):
         raise NotArithmetic("no numbers to work with")
     if not re.search(r"[+\-*/%]", working):
-        # A lone number is not a calculation; it is probably a fragment of
-        # something the model should handle.
         raise NotArithmetic("no operator")
     if re.search(r"\d\s+\d", working):
-        # Two numbers with nothing between them - "room 12 30" rather than a
-        # sum. Refusing beats inventing an operator.
+        # "room 12 30"
         raise NotArithmetic("two numbers with no operator between them")
 
-    # Safe now that nothing but digits, operators and brackets remain, and
-    # it is the form shown back to the user.
     return re.sub(r"\s+", "", working)
 
 
@@ -121,8 +105,7 @@ def _evaluate(node):
             raise NotArithmetic(f"unsupported operator: {type(node.op).__name__}")
         left, right = _evaluate(node.left), _evaluate(node.right)
 
-        # Without this, 9**9**9 hangs the app computing a number nobody asked
-        # for and nobody can read.
+        # Without this, 9**9**9 hangs the app.
         if isinstance(node.op, ast.Pow) and abs(right) > MAX_EXPONENT:
             raise NotArithmetic("exponent too large")
         if isinstance(node.op, (ast.Div, ast.FloorDiv, ast.Mod)) and right == 0:
@@ -142,11 +125,7 @@ def looks_arithmetic(text: str) -> bool:
 
 
 def calculate(text: str) -> tuple[str, float]:
-    """Work out the answer. Returns (expression, result), or raises.
-
-    The expression comes back too, so the UI can show what was actually
-    computed - the reading of the question matters as much as the number.
-    """
+    """(expression, result), or raises. The expression comes back so the reader can see what was computed."""
     expression = to_expression(text)
     try:
         tree = ast.parse(expression, mode="eval")
@@ -165,7 +144,6 @@ def format_result(value: float) -> str:
         value = int(value)
     if isinstance(value, int):
         return f"{value:,}"
-    # Enough places to be useful, without a trail of floating-point noise.
     return f"{round(value, 10):,}".rstrip("0").rstrip(".")
 
 
@@ -176,11 +154,7 @@ def answer(text: str) -> str:
 
 
 # --- Figures from filings (ROADMAP 6.1) ----------------------------------------
-#
-# The split route (`backend.decompose`) reads one figure per sub-question from
-# the filings and works out what the question asked for here, never in the
-# model: 5.5's critical Chevron answer was 12,299 - 9,529 worked out as 2,799.
-# No parsing of text happens below; the inputs are numbers already read.
+# The split route (`backend.decompose`) works out what a question asks for here, never in the model.
 
 #: How a filing scales its figures ("in millions").
 SCALES = {"units": 1, "thousands": 1_000, "millions": 1_000_000, "billions": 1_000_000_000}
@@ -203,24 +177,18 @@ def _plain(value: float, scale: str) -> float:
 
 
 def _step(value: float, scale: str, places: int | None) -> float:
-    """The place a figure is given to: 9.5 billions is given to 100,000,000, 9,529 millions to 1,000,000.
-
-    `places` is how many decimals the filing prints: "$94.0 billion" is read as the number 94, which
-    alone would look like a figure given to the billion.
-    """
+    """The place a figure is given to: 9.5 billions to 100,000,000, 9,529 millions to 1,000,000. `places` is how many
+    decimals the filing prints ("$94.0 billion" is read as the number 94)."""
     shown = -Decimal(repr(float(value))).normalize().as_tuple().exponent
     return SCALES[scale] * 10.0 ** -max(shown, places or 0, 0)
 
 
 def work_out(operation: str, a: tuple[float, str, str], b: tuple[float, str, str],
              places: tuple[int | None, int | None] = (None, None)) -> tuple[float, str, str]:
-    """Work out `operation` from two figures, each (value, unit, scale) as the filing prints it.
+    """`operation` on two figures, each (value, unit, scale) as the filing prints it: (result, unit, scale), in the
+    first figure's unit and scale, or a percentage. `places` is the decimals each is printed with, where known.
 
-    Returns (result, unit, scale). A q4 or a difference stays in the first
-    figure's unit and is given in the first figure's scale; a growth rate or a
-    share is a percentage. Raises CannotWorkOut when the units differ, the
-    divisor is zero, or the figures are too rounded to show the change.
-    `places` is the decimals each is printed with, where known.
+    Raises CannotWorkOut when the units differ, the divisor is zero, or the figures are too rounded to show the change.
     """
     if operation not in OPERATIONS:
         raise CannotWorkOut(f"unknown operation {operation!r}")
@@ -233,8 +201,7 @@ def work_out(operation: str, a: tuple[float, str, str], b: tuple[float, str, str
     change = pa - pb
     # Without the printed decimals, two figures in one scale are left as they are: 4.9 may be 4.90.
     if sa != sb or (sa != "units" and None not in places):
-        # "$9.5 billion" beside "$12,299 million": the result is only good to 100 million, so it is
-        # not written as 2,799 million (the right figure was 2,770).
+        # "$9.5 billion" beside "$12,299 million": the result is only good to 100 million.
         step = max(_step(va, sa, places[0]), _step(vb, sb, places[1]))
         rounded = round(change / step) * step
         if change and not rounded and operation != "share":

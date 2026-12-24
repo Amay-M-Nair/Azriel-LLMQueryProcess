@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 from collections import Counter
 from contextlib import contextmanager
-from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
@@ -16,8 +16,7 @@ import numpy as np
 from backend import filters, guards, sorter
 from backend.llm import get_provider
 from backend.query_processor import answer_now, process
-from db.keyword import KeywordIndex, LakebaseKeyword
-from db.keyword import fingerprint as keyword_fingerprint
+from db.keyword import LakebaseKeyword
 from db.store import Filters, PgVectorStore, check_embed_model, where
 from evaluation import golden
 from evaluation import snapshot as snap
@@ -25,99 +24,48 @@ import schemas
 from utils import config, prompts
 
 
-# Bumped when what an answer record holds, or how it is produced, changes. 7: the split route (6.1)
-# records its plan, each step's search, the figures read and what the calculator worked out.
-RECORD_VERSION = 7
-
-
-def fusion_settings() -> dict:
-    """How hybrid search fuses its two halves (4.5), for the fingerprint.
-
-    The blend is described as every answer set before 4.5 described it, with
-    the retired full-context limit (it never fired on the snapshot), so those
-    fingerprints, and their cached answers, stay valid.
-    """
-    if config.HYBRID_FUSION == "blend":
-        return {"full_context_words": 4000}
-    return {"fusion": {"method": config.HYBRID_FUSION, "k": config.RRF_K}}
-
-
-#: Bumped when how facts are worded or picked changes (`backend.facts`). What the facts table holds is in the
-#: fingerprint itself (`facts_state`), so facts read again from the filings never reuse older answers.
+#: Bumped when what an answer record holds, or how it is produced, changes.
+RECORD_VERSION = 8
+#: Bumped when how facts are worded or picked changes (`backend.facts`).
 FACTS_VERSION = "3"
 
 
-def facts_state(conn) -> dict:
-    """How many facts are stored, and the highest id: both change when facts are added or read again."""
-    count, top = conn.execute("SELECT count(*), coalesce(max(id), 0) FROM facts").fetchone()
-    return {"count": count, "max_id": top}
+def digest(module) -> str:
+    """A module's code and strings, whatever its comments say."""
+    code = ast.dump(ast.parse(Path(module.__file__).read_text(encoding="utf-8")))
+    return hashlib.sha256(code.encode("utf-8")).hexdigest()[:12]
 
 
 def settings_of(store: PgVectorStore, snapshot: dict | None = None) -> dict:
-    """Everything that decides what an answer will be: what `fingerprint` hashes, and an MLflow run's parameters (8.3).
-
-    The index is described by the chunks the store searches (count, highest
-    id, total words, scope) and its keyword engine, so the FAISS-era answers
-    (whose fingerprint held the FAISS manifest) are never mixed with these.
-    """
+    """Everything that decides what an answer will be: what `fingerprint` hashes, and an MLflow run's parameters."""
     snapshot = snapshot or snap.load()
-    chunks = keyword_fingerprint(store.conn, store.scope)
-    if store.scope.kinds == ("text",):
-        # Before 4.2 every chunk was text, so a text-only scope is the search
-        # every earlier answer set ran: described as before, its answers stay valid.
-        clause, params = where(replace(store.scope, kinds=()))
-        chunks["scope"] = [clause, [list(p) for p in params]]
-    settings = {
+    clause, params = where(store.scope)
+    count, top, words = store.conn.execute(
+        f"SELECT count(*), coalesce(max(id), 0), coalesce(sum(words), 0) FROM chunks{clause}", params).fetchone()
+    facts, top_fact = store.conn.execute("SELECT count(*), coalesce(max(id), 0) FROM facts").fetchone()
+    return {
         "record": RECORD_VERSION,
         "snapshot": snapshot["version"],
-        "index": {"store": "postgres", "keyword": keyword_engine(store),
-                  **{k: chunks[k] for k in ("scope", "count", "max_id", "words")}},
-        "provider": config.PROVIDER,
+        "index": {"chunks": count, "max_id": top, "words": int(words), "embed_model": config.EMBED_MODEL,
+                  "min_similarity": config.MIN_SIMILARITY, "keyword_weight": config.KEYWORD_WEIGHT},
         "stages": config.GROQ_STAGES,
-        "temperature": config.GROQ_TEMPERATURE,
         "stage_temperatures": config.GROQ_STAGE_TEMPERATURES,
-        "prompts": hashlib.sha256(Path(prompts.__file__).read_text(encoding="utf-8").encode("utf-8")).hexdigest()[:12],
-        # The schemas are sent to the model with every structured call (3.2).
-        "schemas": hashlib.sha256(Path(schemas.__file__).read_text(encoding="utf-8").encode("utf-8")).hexdigest()[:12],
+        "prompts": digest(prompts),
+        "schemas": digest(schemas),           # sent to the model with every structured call
         "structured_retries": config.STRUCTURED_RETRIES,
         "company_names": config.COMPANY_NAMES,
         "top_k": config.TOP_K,
-        "facet_filters": config.FACET_FILTERS,
-        "min_similarity": config.MIN_SIMILARITY,
-        "keyword_weight": config.KEYWORD_WEIGHT,
-        **fusion_settings(),
+        "sorter": {"version": sorter.VERSION, "pool": config.SORT_POOL,
+                   "facts": [config.FACT_POOL, config.FACT_STEP_POOL]},
+        "hyde": config.HYDE,
+        "decompose": config.DECOMPOSE and config.DECOMPOSE_MAX_STEPS,
+        "facts": config.FACTS and {"version": FACTS_VERSION, "k": config.FACT_K, "step_k": config.FACT_STEP_K,
+                                   "candidates": config.FACT_CANDIDATES, "stored": facts, "max_id": top_fact},
+        "decline_outside_index": config.DECLINE_OUTSIDE_INDEX,
+        "periods": filters.VERSION,
+        "guards": {"version": guards.VERSION, "on": sorted(config.GUARDS)},
+        "hosts": [config.ANSWER_HOST, config.CHEAP_HOST],
     }
-    # Optional settings are added only when on, so answer sets from before each one keep their fingerprints.
-    if config.EMBED_MODEL != config.MINILM:
-        settings["embed_model"] = config.EMBED_MODEL
-    if config.SORT_POOL:
-        settings["sorter"] = {"version": sorter.VERSION, "pool": config.SORT_POOL,
-                              "facts": [config.FACT_POOL, config.FACT_STEP_POOL]}
-    elif config.RERANKER:
-        settings["reranker"] = {"model": config.RERANKER, "candidates": config.RERANK_CANDIDATES,
-                                "header": config.RERANK_HEADER}
-    if config.MULTI_QUERY:
-        settings["multi_query"] = config.MULTI_QUERY_COUNT
-    if config.HYDE:
-        settings["hyde"] = True
-    if (config.MULTI_QUERY or config.HYDE) and config.EXPANSION_POOL != "rrf":
-        settings["expansion_pool"] = config.EXPANSION_POOL
-    if config.DECOMPOSE:
-        settings["decompose"] = {"max_steps": config.DECOMPOSE_MAX_STEPS, "summaries": config.DECOMPOSE_SUMMARIES}
-    if config.FACTS:
-        settings["facts"] = {"version": FACTS_VERSION, "k": config.FACT_K, "step_k": config.FACT_STEP_K,
-                             "candidates": config.FACT_CANDIDATES, "stored": facts_state(store.conn)}
-    if config.DECLINE_OUTSIDE_INDEX:
-        settings["decline_outside_index"] = True
-    if config.DATED_PERIODS:
-        settings["dated_periods"] = filters.VERSION
-    if config.GUARDS:
-        settings["guards"] = {"version": guards.VERSION, "on": sorted(config.GUARDS)}
-    if config.CHEAP_HOST:
-        settings["cheap_host"] = config.CHEAP_HOST
-    if config.ANSWER_HOST:
-        settings["answer_host"] = config.ANSWER_HOST
-    return settings
 
 
 def fingerprint(store: PgVectorStore, snapshot: dict | None = None) -> str:
@@ -151,41 +99,23 @@ def answer(case: golden.GoldenCase, store: PgVectorStore, cache_dir: Path, provi
     return record
 
 
-KEYWORD_ENGINES = ("bm25", "lakebase")
-
-
-def keyword_engine(store: PgVectorStore) -> str:
-    return "lakebase" if isinstance(store.keyword, LakebaseKeyword) else "bm25"
-
-
 @contextmanager
-def open_store(snapshot: dict | None = None, keyword: str | None = None) -> Iterator[PgVectorStore]:
-    """The live index in Neon (DATABASE_URL), scoped to the pinned snapshot's
-    filings, so filings the refresh job (2.7) adds never move a score.
-
-    `keyword` picks the keyword half of hybrid search: our CompactBM25 (from
-    the disk cache when the chunks are unchanged), or lakebase_text (NEO, 2.6).
-    """
+def open_store(snapshot: dict | None = None) -> Iterator[PgVectorStore]:
+    """The live index in Neon, scoped to the pinned snapshot's filings, so a refresh never moves a score."""
     from db import connection
 
     snapshot = snapshot or snap.load()
-    keyword = keyword or config.KEYWORD_ENGINE
-    if keyword not in KEYWORD_ENGINES:
-        raise ValueError(f"keyword engine is one of {KEYWORD_ENGINES}, not {keyword!r}")
     with connection.connect() as conn:
         conn.autocommit = True
         check_embed_model(conn)
-        scope = Filters.snapshot(snapshot)
-        engine = (LakebaseKeyword.for_snapshot(conn, snapshot) if keyword == "lakebase"
-                  else KeywordIndex.cached(conn, scope)[0])
-        store = PgVectorStore(conn, scope=scope, keyword=engine)
+        store = PgVectorStore(conn, scope=Filters.snapshot(snapshot), keyword=LakebaseKeyword.for_snapshot(conn, snapshot))
         if len(store) == 0:
             raise LookupError("no snapshot chunks in Neon: run  python -m db.ingest --snapshot  (from server/)")
         yield store
 
 
 def after_summary(records: list[dict]) -> dict:
-    """The time spent after each answer was sent (the verdict, 7.4): p50 and p95, over the records that have it."""
+    """p50 and p95 of the time spent after each answer was sent (the verdict)."""
     after = np.array([r["after_seconds"] for r in records if r.get("after_seconds")], dtype=float)
     if not len(after):
         return {"p50": None, "p95": None, "n": 0}
@@ -193,12 +123,8 @@ def after_summary(records: list[dict]) -> dict:
 
 
 def summarize(records: list[dict]) -> dict:
-    """What a set of answers cost and how long they took: the 1.7 columns of every eval result.
-
-    `cost_per_query` is None when any answer's cost is unknown (an unpriced
-    model, or a call that reported no usage): a mean over the rest would look
-    cheaper than the run was.
-    """
+    """What a set of answers cost and how long they took. `cost_per_query` is None when any answer's cost is unknown: a
+    mean over the rest would look cheaper than the run was."""
     if not records:
         raise ValueError("no answers to summarize")
     seconds = np.array([r["seconds"] for r in records], dtype=float)
@@ -221,7 +147,7 @@ def summarize(records: list[dict]) -> dict:
 
 
 def structured_summary(records: list[dict]) -> dict:
-    """How often a reply did not fit its schema: 3.3's *done when* is a rate of about 0."""
+    """How often a reply did not fit its schema."""
     invalid = [event for r in records for event in r.get("invalid", [])]
     valid = sum(1 for r in records for u in r.get("usage", []) if u.get("stage") in STRUCTURED_STAGES)
     by_stage = Counter(event.get("stage", "?") for event in invalid)
@@ -236,15 +162,12 @@ def structured_summary(records: list[dict]) -> dict:
     }
 
 
-#: The stages whose replies are structured since 3.3 (facets since NEO, after 3.3; the split
-#: route's plan and figures since 6.1).
 STRUCTURED_STAGES = ("classify", "rewrite", "facets", "answer", "decompose", "figures", "sort")
 
 
 def expand(keys: set[tuple]) -> set[tuple]:
-    """The periods a filter must cover. No filing reports a fourth quarter on
-    its own, so a Q4 question needs that year's 10-K and its Q3 10-Q (ROADMAP
-    4.3), and the golden `about` lists all three."""
+    """The periods a filter must cover: a Q4 question needs that year's 10-K and its Q3 10-Q too, as the golden `about`
+    lists."""
     out = set(keys)
     for ticker, year, period in keys:
         if period == "Q4":
@@ -258,15 +181,9 @@ def _fits(asked: tuple, gold: tuple) -> bool:
 
 
 def facets_summary(cases: list[golden.GoldenCase], records: dict[str, dict]) -> dict:
-    """How well the facets read match what each golden question is about.
-
-    - `company`: the same set of companies.
-    - `exact`: the same companies, years and periods (Q4 expanded as 4.3 will).
-    - `consistent`: nothing read contradicts the golden periods, and each of
-      them is named, a null fitting anything. A filter built from these
-      would not exclude the filings the answer needs.
-    Over the cases whose facets were read (the retrieval route).
-    """
+    """How well the facets read match what each golden question is about: `company` (the same companies), `exact` (the
+    same years and periods too) and `consistent` (nothing read contradicts the golden periods, and each is named, a null
+    fitting anything)."""
     read = [(c, records[c.id]["facets"]) for c in cases if records.get(c.id, {}).get("facets") is not None]
     company = exact = consistent = 0
     misses = []

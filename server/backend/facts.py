@@ -1,21 +1,11 @@
-"""Exact figures for a question, from the filings' XBRL facts (NEO P6, built with 7.3).
+"""Exact figures for a question, from the filings' XBRL facts (NEO P6).
 
-Passages hold figures, but the answer model has to find the right row and column in
-them and tell dollars from shares. Every filing also tags each figure as an XBRL fact
-(`ingestion.facts`, stored in `facts`): its exact value, unit, period and segment. This
-picks the facts a question is likely to need from the filings its filter already chose
-(4.3, or each step's on the split route, 6.1), and adds them to the passages as
-excerpts the answer can cite. The numeric verifier (7.3) reads a fact like any excerpt,
-with its exact period. No model is called.
+Every filing tags each figure with its exact value, unit, period and segment (`ingestion.facts`). This picks the facts a
+question is likely to need from the filings its filter chose, and adds them to the passages as excerpts the answer can
+cite. No model is called.
 
-How a fact is picked:
-- the database's text search over its label, concept and segment words (one indexed
-  expression, `008_facts_search_index.sql`) gives `config.FACT_CANDIDATES` candidates;
-- each is scored by how much of the question its words cover (rare words count more,
-  a segment's name most), whether its label is made of the question's own words (so
-  "Net income" beats "Adjustment included in net income"), whether its period is the
-  one asked about, whether it is the filing's own period rather than a comparative, and
-  a segment's figure counts only when the question names the segment.
+The database's text search gives `config.FACT_CANDIDATES` candidates; `score` ranks them by how much of the question
+their words cover, their period and their segment.
 """
 
 from __future__ import annotations
@@ -57,14 +47,14 @@ def words(text: str) -> list[str]:
 
 
 def tokens(text: str, camel: bool = False) -> set[str]:
-    """Content words on their first six letters ("revenues" meets "revenue"). `camel` splits CamelCase first,
-    for a concept or a member; a label or a question is read as written, so "iPhone" stays one word."""
+    """Content words on their first six letters ("revenues" meets "revenue"). `camel` splits CamelCase first, for a
+    concept or a member; a label or a question is read as written, so "iPhone" stays one word."""
     return {w[:6] for w in words(_CAMEL.sub(" ", text) if camel else text)}
 
 
 def wants_durations(question: str, periods: list[str | None]) -> set[str]:
-    """The period lengths a question is about: "nine months" 9M, a quarter 3M, a year FY. A fourth quarter is
-    the year less the nine months, so it wants both. With no words to go on, a quarter is three months."""
+    """The period lengths a question is about: "nine months" 9M, a quarter 3M, a year FY. A fourth quarter is the year
+    less the nine months, so it wants both."""
     t = question.lower()
     found = set()
     if re.search(r"nine months|year[- ]to[- ]date|first nine", t):
@@ -92,8 +82,7 @@ def date_words(d: date) -> str:
 
 
 def show_value(value: float, unit: str, decimals: int | None) -> str:
-    """A fact's value as a filing prints it: 478834000000 tagged to millions is "$478,834 million"; a negative
-    one is "-$57 million"."""
+    """A fact's value as a filing prints it: 478834000000 tagged to millions is "$478,834 million"."""
     sign, size = ("-" if value < 0 else ""), abs(value)
     if unit == "USD":
         for places, word, step in ((-9, "billion", 1e9), (-6, "million", 1e6), (-3, "thousand", 1e3)):
@@ -212,8 +201,7 @@ LIMIT %s
 """
 
 
-#: Words every kind of line item shares. A member made of them ("AccumulatedOtherComprehensiveIncomeMember")
-#: is not named by a question that only asks for "net income".
+#: Words every kind of line item shares: a member made of them is not named by a question about "net income".
 GENERIC = {"net", "income", "total", "revenue", "revenues", "sales", "operating", "other", "expense", "expenses",
            "cash", "assets", "liabilities", "equity", "comprehensive", "accumulated", "loss", "losses", "gain",
            "gains", "interest", "tax", "taxes", "common", "stock", "member", "members"}
@@ -269,5 +257,4 @@ def search(conn, accessions: list[str] | tuple[str, ...], question: str, duratio
     idf = {w: math.log((len(hits) + 1) / (n + 1)) + 1 for w, n in df.items()}
     for h in hits:
         h.score = score(h, wanted, idf, durations)
-    # A candidate with no word in common by these rules still matched the database's stemmer: it stays, last.
     return sorted(hits, key=lambda h: (-h.score, -h.rank, h.id))[:k]

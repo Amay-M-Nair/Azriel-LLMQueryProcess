@@ -1,21 +1,12 @@
 """Search only the filings a question asks about (ROADMAP 4.3).
 
-- A period with a company, year and period is that filing: AAPL FY2026 is
-  Apple's fiscal 2026 10-K, MSFT Q3 2026 its Q3 10-Q.
-- **Q4 has no filing of its own**, so it is that fiscal year's 10-K and Q3 10-Q:
-  a flow figure is the year minus nine months (6.1 subtracts), a balance-sheet
-  figure is read from the 10-K.
-- **A year with no period is its 10-K** (`whole_years`), or every filing of the year while it has none, or when the
-  question names a part of it ("the first half of 2025").
-- A quarter with no year is the newest filing for that quarter.
-- **A company with no year or period is asked about as it is now** (`_now`): its newest 10-K and the 10-Qs since. Every
-  filing of it says the same thing in nearly the same words, and the copies crowded the passage out.
-- What the question's own words give is never lost: a question the model listed no period for keeps the company and the
-  years it names (`named`).
-- A comparison names several periods; their filings are searched together.
-- **A period given by its date is the filing whose own period ends then** (`dated`). A model asked which fiscal
-  quarter "the three months ended September 30, 2026" is has to know each company's calendar, and calls Microsoft's
-  its third. The filings say: each stores the date its period ends.
+- A period with a company, year and quarter is that filing. **Q4 has no filing of its own**: it is the year's 10-K and
+  Q3 10-Q (6.1 subtracts).
+- **A period given by its date is the filing whose own period ends then** (`dated`): the filings know each company's
+  calendar, the model does not.
+- **A year with no quarter is its 10-K** (`whole_years`). A quarter with no year is the newest one.
+- **No date at all is now** (`_now`): the newest 10-K and the 10-Qs since.
+- A question the model listed no period for keeps the company and years its own words name (`named`).
 """
 
 from __future__ import annotations
@@ -28,7 +19,6 @@ from backend import refusal
 from db.store import Filters
 from schemas import AskedPeriod, QueryFacets
 from utils import config
-
 
 #: Raised when the rules for periods change, so that saved answers are not taken for this code's.
 VERSION = 1
@@ -53,9 +43,7 @@ def _matches(filing: tuple, ticker, year, period) -> bool:
     return not period or f_period == period
 
 
-#: Years a stored filing can still speak to: a 10-K reports the two years
-#: before its own beside it (income statement, cash flows), and the newest
-#: filing's outlook speaks to the year after it ("2026 production outlook").
+#: A 10-K reports the two years before its own beside it, and the newest filing's outlook speaks to the year after.
 YEARS_BEFORE_HELD = 2
 YEARS_AFTER_HELD = 1
 
@@ -114,11 +102,11 @@ def dates_in(question: str) -> list[tuple[date, bool]]:
 
 
 def dated(question: str, facets: QueryFacets | None, store) -> QueryFacets | None:
-    """`facets`, with the periods the question gives by date read from the filings' own dates.
+    """`facets`, with the periods the question gives by date read from the filings' own dates, when the model's reading
+    disagrees with them.
 
-    Only when the model's reading disagrees with them. What it read from the rest of the question stays: another
-    company's periods, a year named beside the date, and a comparison ("than the year before"), moved along with
-    the period it was measured from.
+    What it read from the rest of the question stays: another company's periods, a year named beside the date, and a
+    comparison ("than the year before"), moved along with the period it was measured from.
     """
     if facets is None or not hasattr(store, "period_ends"):
         return facets
@@ -156,10 +144,8 @@ _PART_OF_A_YEAR = re.compile(r"\b(?:quarter|half|halves|months?|interim|q[1-4]\b
 
 
 def whole_years(question: str, facets: QueryFacets | None, store) -> QueryFacets | None:
-    """`facets`, with a year that names no quarter read as the whole year when the store holds its 10-K.
-
-    "In fiscal 2025" asks for the year's own figure. The year's 10-Qs print three and nine months of it under the
-    same name, and those were given for it (J&J's DARZALEX sales)."""
+    """`facets`, with a year that names no quarter read as the whole year when the store holds its 10-K. The year's
+    10-Qs print three and nine months of the same line, and those were given for it."""
     if facets is None or not hasattr(store, "filings") or _PART_OF_A_YEAR.search(question):
         return facets
     reported = {(ticker, year) for _accession, held, _form, year, period in store.filings() if period == "FY"
@@ -172,10 +158,8 @@ def whole_years(question: str, facets: QueryFacets | None, store) -> QueryFacets
 
 
 def named(question: str, facets: QueryFacets | None, store) -> QueryFacets | None:
-    """`facets`, with the companies and years the question's own words give when the model listed no period at all.
-
-    It does that for a product named without its company ("DARZALEX sales in fiscal 2025"): the year was lost with the
-    company, and every filing was searched. Only years a stored filing is of, so "since 1886" is no period."""
+    """`facets`, with the companies and years the question's own words give when the model listed no period at all, as
+    it does for a product named without its company. Only years a stored filing is of, so "since 1886" is no period."""
     if facets is None or facets.periods or not hasattr(store, "filings"):
         return facets
     held = {year for _accession, _ticker, _form, year, _period in store.filings()}
@@ -188,17 +172,13 @@ def named(question: str, facets: QueryFacets | None, store) -> QueryFacets | Non
 
 
 def settled(question: str, facets: QueryFacets | None, store) -> QueryFacets | None:
-    """The periods a question asks about, settled by its own words and by what the filings report, not by the model
-    alone."""
+    """The periods a question asks about, settled by its own words and by what the filings report."""
     return whole_years(question, dated(question, named(question, facets, store), store), store)
 
 
 def calendar(facets: QueryFacets | None, store) -> list[str]:
-    """When the fiscal periods a question is about ended, as the filings say, one line per company and year.
-
-    For the split route's planner, which writes dates into its sub-questions: it had about one in thirty wrong
-    ("the nine months ended June 30, 2026" for Microsoft), always for a company whose quarters end on dates of its
-    own. A year the question does not give is the newest one held, as the filter reads it."""
+    """When the fiscal periods a question is about ended, one line per company and year, for the split route's planner:
+    it had about one date in thirty wrong. A year the question does not give is the newest one held."""
     if facets is None or not hasattr(store, "period_ends"):
         return []
     ends, lines = store.period_ends(), []
@@ -239,7 +219,7 @@ def filters_for(facets: QueryFacets | None, store) -> FacetFilter:
         if p.fiscal_period and not p.fiscal_year and found:
             newest = max(f[3] for f in found)            # a quarter with no year: the newest
             found = [f for f in found if f[3] == newest]
-        if config.DATED_PERIODS and not (p.fiscal_period or p.fiscal_year):
+        if not (p.fiscal_period or p.fiscal_year):
             found = _now(found)
         chosen += [f[0] for f in found if f[0] not in chosen]
     if not chosen:

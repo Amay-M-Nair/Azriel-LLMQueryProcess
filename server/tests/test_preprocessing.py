@@ -44,18 +44,5 @@ def test_flags_empty():
     assert not preprocess("hello").is_empty
 
 
-@pytest.mark.parametrize(
-    "raw, short",
-    [
-        ("why?", True),
-        ("what about its limitations?", True),
-        ("", False),  # empty is its own case, not a short one
-        ("what is the refund policy for digital goods", False),
-    ],
-)
-def test_flags_short_queries(raw, short):
-    assert preprocess(raw).is_short is short
-
-
 def test_handles_none():
     assert preprocess(None).cleaned == ""

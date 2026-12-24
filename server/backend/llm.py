@@ -1,53 +1,31 @@
-"""Pick an answer provider by name.
+"""The answer provider, and how a pipeline stage asks it."""
 
-Adding a new one means writing a Provider subclass and adding a line to
-PROVIDERS below. Nothing else in the project needs to change.
-"""
+from typing import Callable
 
-from backend.providers.base import InvalidReply, Provider, ProviderError, ProviderNotReady
+from backend.providers.base import InvalidReply, Provider, ProviderError, ProviderNotReady, R
 from backend.providers.groq_provider import GroqProvider
-from backend.providers.ollama import OllamaProvider
-from utils import config
+from utils import logs
 
-PROVIDERS: dict[str, type[Provider]] = {
-    "groq": GroqProvider,
-    "ollama": OllamaProvider,
-}
+log = logs.get(__name__)
+
+__all__ = ["InvalidReply", "Provider", "ProviderError", "ProviderNotReady", "attempt", "get_provider"]
 
 
-def get_provider(name: str | None = None, api_key: str | None = None) -> Provider:
-    """Build a provider by name.
-
-    `api_key` overrides whatever the environment holds, which is what lets a
-    deployed copy ask each visitor for their own key instead of shipping one.
-    Providers that need no key ignore it.
-    """
-    name = (name or config.PROVIDER).lower()
-    if name not in PROVIDERS:
-        raise ValueError(
-            f"Unknown provider {name!r}. Available: {', '.join(PROVIDERS)}"
-        )
-
-    provider_class = PROVIDERS[name]
-    if api_key and provider_class.key_variable:
-        return provider_class(api_key=api_key)
-    return provider_class()
+def get_provider() -> Provider:
+    return GroqProvider()
 
 
-def model_for(name: str) -> str:
-    """The configured model name for a provider, for display purposes."""
-    return {
-        "groq": config.GROQ_MODEL,
-        "ollama": config.OLLAMA_MODEL,
-    }.get(name.lower(), "?")
+def attempt(ask: Callable[[], R], reply: str, call: str) -> tuple[R | None, str]:
+    """(what `ask` returns, ""), or (None, why): a stage that fails never takes the question down.
 
-
-__all__ = [
-    "InvalidReply",
-    "PROVIDERS",
-    "Provider",
-    "ProviderError",
-    "ProviderNotReady",
-    "get_provider",
-    "model_for",
-]
+    "Did not validate" is not "failed": the model answered, so the evaluation counts it and does not ask again."""
+    try:
+        return ask(), ""
+    except InvalidReply as exc:
+        log.info("%s did not validate: %s", reply, exc)
+        return None, f"{reply} did not validate"
+    except (ProviderNotReady, ProviderError) as exc:
+        log.info("%s failed: %s", call, logs.redact(exc))
+    except Exception:
+        log.warning("%s failed", call, exc_info=True)
+    return None, f"{call} failed"

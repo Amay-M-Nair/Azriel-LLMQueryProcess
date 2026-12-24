@@ -1,23 +1,10 @@
-"""Does the answer state the reference's figures? (NEO, R5; P4)
+"""Does the answer state the reference's figures? (NEO, R5)
 
-- The reference's figures are the numbers in the golden answer, less years,
-  days of the month and form names (10-K, 10-Q), the same rule `golden check`
-  uses for a reference's own figures.
-- A reference figure is found when the answer states it, allowing for
-  rounding to the coarser of the two and for a different unit (391,035 million
-  written as 391.0 billion, or 4.0 trillion). Signs are ignored: "(210)" and
-  "a decrease of 210" are the same figure.
-- The answer's figures are read from its claims, without citation markers. A
-  declined answer states no figures.
+Figures are read and compared by `utils.numbers`: rounding to the coarser and another unit are allowed, signs ignored.
 
-- `figure_recall`: per answerable case with figures, the share found.
-- `multi_hop_pass`: per cross-period case (the golden set's multi-hop type,
-  ROADMAP 6.1's "the multi-hop questions pass"), 1 when the answer states the
-  reference's headline figure, else 0. The headline is what the question
-  asks for: the result of the first step of the case's calculation ("Q4 =
-  full year - nine months = 478,834 - 364,357 = 114,477" gives 114,477), every cross-period case having one, or else the
-  reference's first figure. The figures it came from are what `figure_recall`
-  counts. This is the measure R5 gives 6.1's *done when*.
+- `figure_recall`: the share of the reference's figures the answer states.
+- `multi_hop_pass`: for a cross-period case, 1 when it states the headline figure, the result of the first step of the
+  case's calculation.
 """
 
 from __future__ import annotations
@@ -31,7 +18,6 @@ MULTI_HOP_TYPE = "cross_period"
 
 _CITATION = re.compile(r"\[\d+(?:\s*,\s*\d+)*\]")
 
-# The matcher is shared (NEO R9): `utils.numbers`. The names stay for the callers and tests that use them.
 Figure = numbers.Figure
 figures_in = numbers.figures_in
 _same = numbers.same

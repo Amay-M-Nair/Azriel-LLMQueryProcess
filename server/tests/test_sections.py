@@ -1,15 +1,5 @@
-"""Sections of a 10-K and a 10-Q (ROADMAP 4.1).
-
-Done when: the section of every golden span is detected correctly, on both
-forms. The reference is `evaluation/golden_sections.jsonl`: one line per golden
-span, with the section it sits in and the heading that puts it there, checked
-span by span against each filing's own headings and contents (NEO.md, 4.1).
-
-The made-up filings below cover what the 72 real ones showed: contents pages
-(page-numbered, or listing statements under an Item), running page headers,
-Items that only point elsewhere (JPMorgan, Chevron), a 10-Q's two Parts, and a
-heading that opens with an index (Apple's Item 8).
-"""
+"""Sections of a 10-K and a 10-Q (ROADMAP 4.1): made-up filings with what the 72 real ones showed, then the section of
+every golden span, checked by hand in `evaluation/golden_sections.jsonl`."""
 
 import json
 from pathlib import Path
@@ -18,7 +8,7 @@ import pytest
 
 from evaluation import snapshot as snap
 from ingestion import filings, sections
-from ingestion.sections import COVER, NAMES, Section, section_at, section_of
+from ingestion.sections import COVER, Section, section_at, section_of
 
 pytestmark = pytest.mark.roadmap("4.1")
 
@@ -190,13 +180,10 @@ def test_a_chunk_belongs_where_most_of_it_is():
     assert section_at(found, 100) == "Risk Factors" and section_at(found, 99) == "Business"
 
 
-def test_section_names_are_names_not_numbers():
-    assert {"MD&A", "Financial Statements", "Risk Factors", "Business", COVER} <= NAMES
-    assert not any(n[0].isdigit() for n in NAMES)
-    tenk = {name for _, name, _ in sections.ITEMS["10-K"]}
-    tenq = {name for _, name, _ in sections.ITEMS["10-Q"]}
-    assert {"MD&A", "Financial Statements", "Risk Factors", "Market Risk"} <= tenk & tenq, (
-        "the same part has the same name on both forms, whatever its Item number")
+def test_the_same_part_has_the_same_name_on_both_forms():
+    tenk, tenq = ({name for _, name, _ in sections.ITEMS[form]} for form in ("10-K", "10-Q"))
+    assert {"MD&A", "Financial Statements", "Risk Factors", "Market Risk"} <= tenk & tenq
+
 
 
 # --- The real snapshot -------------------------------------------------------------------

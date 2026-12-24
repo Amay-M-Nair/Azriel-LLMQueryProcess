@@ -129,19 +129,21 @@ Run these from `server/`, with `../.venv/Scripts/python.exe -m ...`:
 |---|---|
 | `ingestion.edgar AAPL` | List a company's recent 10-K and 10-Q filings |
 | `evaluation.snapshot` | Fetch the pinned filings and check every hash |
-| `db.ingest --snapshot` | Load the pinned snapshot into Neon (`--ticker X --latest` for one company's newest, `--facts [--replace]` for the XBRL facts, `--status` to report) |
-| `db.refresh` | Add every tracked company's new 10-K and 10-Q filings to the live index (`--dry-run` to list them) |
+| `db.ingest --snapshot` | Load the pinned snapshot into Neon (`--status` to report what is stored) |
+| `db.refresh` | Add every tracked company's new 10-K and 10-Q filings to the live index (`--dry-run` to list them, `--ticker X` for one company) |
 | `db.migrate` | Apply schema migrations to Neon (`--test` for the test branch, `--status` to list) |
-| `evaluation.evaluate` | Answer and grade the golden set, write a Results row (`--answer-host bedrock` to answer on Bedrock) |
+| `evaluation.evaluate --name N --out X --order 60` | Answer and grade the golden set, write a Results row (`--answer-host bedrock` to answer on Bedrock) |
 | `evaluation.tracking log` | Log every past run to MLflow; `--run X --traces` adds a trace per answer (no model calls; new runs log themselves) |
 | `evaluation.tracking explain --run X` | A run's bad answers and the stage each failed in; `--case Y` prints one answer's whole trace |
 | `evaluation.regression` | Check the last run against `thresholds.json` |
-| `evaluation.verification` | Phase 7's offline checks on a run's answers: `atomicity`, `facts`, `checker`, `numbers`, `verdict` (with planted errors) |
-| `evaluation.calibration report` | The judge's agreement with the hand labels (7.5) |
-| `evaluation.golden check` | Validate the golden set against the filings |
+| `evaluation.failures --run X` | A run's bad answers, each tagged with its cause |
+| `evaluation.verification --run X` | How many planted errors the verdict catches in a run's saved answers |
+| `evaluation.router_accuracy` | Route the 30 labelled questions and print the confusion matrix |
+| `evaluation.calibration` | The judge's agreement with the hand labels (7.5) |
+| `evaluation.golden` | Validate the golden set against the filings |
 | `evaluation.adversarial run --out X` | Phase 8's attacks (injection, personal data, instructions planted in filings) and how many succeed (`--set original\|reworded\|unseen`, `--guards none` for the build without guards); `report --out X` prints every reply, `score --out X` rescores saved replies with no calls |
-| `evaluation.judge --ping` | Check the RAGAS judge is reachable |
-| `evaluation.routing` | Route every golden question with the classifier alone, twice |
+| `evaluation.judge` | Check the RAGAS judge is reachable |
+| `tools.onnx_export` | Export the search model to ONNX, to serve it without PyTorch |
 | `pytest`, `ruff check .` (from the repository root) | The tests and lint. GitHub runs both, and the web tests and build, on every push (`.github/workflows/checks.yml`); the paid evaluation is never run there |
 | `uvicorn api.app:app` | Serve the API locally: `POST /ask` (streamed answers and the verdict), `GET /filings`, `GET /health` |
 
@@ -156,14 +158,6 @@ $env:MLFLOW_DISABLE_TELEMETRY="true"; .venv\Scripts\mlflow.exe ui --backend-stor
 To trace the questions the API answers too, set `TRACING=1` in `.env`. It is
 off by default, because a trace holds the question itself.
 
-Two local Streamlit pages, never deployed: the golden-set review
-(`evaluation/review_app.py`) and the 7.5 labelling page
-(`evaluation/label_app.py`):
-
-```bash
-../.venv/Scripts/streamlit.exe run evaluation/review_app.py
-```
-
 The web app is in `web/`; see [web/README.md](web/README.md) (needs Node.js).
 
 Tests run from the repository root: `.venv/Scripts/python.exe -m pytest`.
@@ -177,12 +171,11 @@ Everything Python is under `server/`:
 | Package | Job |
 |---|---|
 | `api/` | The FastAPI app: the streamed `/ask`, rate limits, shared services |
-| `backend/` | The question pipeline: classify, rewrite, facets and filters, route, split and calculate, HyDE, the passage sorter, answer, the XBRL fact search, the guards, the claim checker, the numeric verifier, the verdict and the MLflow trace; `providers/` holds Groq/Bedrock and Ollama |
+| `backend/` | The question pipeline: classify, rewrite, facets and filters, route, split and calculate, HyDE, the passage sorter, answer, the XBRL fact search, the guards, the claim checker, the numeric verifier, the verdict and the MLflow trace; `providers/` holds Groq and Bedrock |
 | `ingestion/` | EDGAR fetching, filing text and tables, XBRL facts, chunking, embedding, retrieval |
-| `vectorstore/` | BM25 keyword scoring and the cross-encoder reranker (used only with the sorter off) |
 | `db/` | Neon: connections, migrations, the pgvector store, keyword search, stored tables, ingest and the filing refresh |
-| `evaluation/` | Snapshot, golden set, metrics, RAGAS judge, the evaluation run, regression floors, Phase 7's checks, the judge calibration, MLflow runs and traces |
-| `tools/` | The ROADMAP.md generator, ONNX export and runtime, memory measurements |
+| `evaluation/` | Snapshot, golden set, metrics, RAGAS judge, the evaluation run, regression floors, attacks, planted errors, the judge calibration, MLflow runs and traces |
+| `tools/` | The ROADMAP.md generator, ONNX export and runtime |
 | `utils/` | Settings (`config.py`), logging with secret redaction, prompts, the shared number reader |
 | `tests/` | The test suite; `@pytest.mark.roadmap("x.y")` marks each subphase's "done when" check |
 

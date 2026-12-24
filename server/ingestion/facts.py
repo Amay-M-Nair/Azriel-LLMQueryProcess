@@ -1,30 +1,13 @@
-"""The XBRL facts of a 10-K or 10-Q (NEO P6, built with 7.3).
-
-Every filing in the snapshot is inline XBRL. Each figure is tagged where it is
-printed:
+"""The XBRL facts of a 10-K or 10-Q (NEO P6). Each figure of an inline-XBRL filing is tagged where it is printed:
 
     <ix:nonFraction name="us-gaap:Revenues" contextRef="c-4" unitRef="usd" scale="6"
-                    decimals="-6">478,834</ix:nonFraction>
+    decimals="-6">478,834</ix:nonFraction>
 
-and the filing's hidden header says what each context is (a period, and the
-segment the figure is for) and what each unit is. `ingestion.document_loader`
-drops that header and reads the text; this reads the facts.
+and the hidden header says what each context (a period, and the segment the figure is for) and each unit is. So a fact
+has what a passage does not: the exact period, the exact value in its unit, and the segment.
 
-What a fact gives that a passage does not: the exact period (start and end
-dates), the exact value in its unit (scaled by `scale`, signed by `sign`), and the
-segment it is about (`ProductOrServiceAxis=IPhoneMember`; a typed dimension, such as
-a date the figure is expected by, is kept the same way: `...StartDateAxis=2026-09-27`).
-So a figure for a segment, or for part of a total, is never mistaken for the
-company's whole figure.
-
-The HTML names a fact by its concept only. So each fact is also labelled with the
-row it is printed in ("Total net sales"): a fact printed both in a statement and in
-the prose keeps the table's copy. A fact printed only in prose is labelled with its
-concept read as words.
-
-What cannot be read is skipped and counted: a context or unit the header does not
-define, a value that is not a number (one written in words other than "no" or
-"none"), and a nil fact.
+The HTML names a fact by its concept only, so each is also labelled with the table row it is printed in. What cannot be
+read is skipped and counted.
 """
 
 from __future__ import annotations
@@ -116,7 +99,7 @@ def units(document: str) -> dict[str, str]:
 
 def number(shown: str, attributes: dict[str, str]) -> float | None:
     """The tagged figure in its own unit, or None when it cannot be read: "1,174" with scale 6 and sign "-" is
-    -1174000000; a dash is zero."""
+    -1174000000."""
     fmt = attributes.get("format", "").lower()
     cleaned = shown.strip()
     if "zerodash" in fmt or "fixed-zero" in fmt or cleaned.lower() in _ZERO:
@@ -141,8 +124,7 @@ def number(shown: str, attributes: dict[str, str]) -> float | None:
 
 
 def row_label(document: str, at: int) -> str:
-    """The label of the table row the fact at `at` is printed in: the first cell before it with words. A fact
-    in its row's first cell, or not in a table row at all, has none."""
+    """The label of the table row the fact at `at` is printed in: the first cell before it with words, or ""."""
     start = document.rfind("<tr", max(0, at - ROW_REACH), at)
     if start == -1 or document.rfind("</tr", start, at) != -1:
         return ""

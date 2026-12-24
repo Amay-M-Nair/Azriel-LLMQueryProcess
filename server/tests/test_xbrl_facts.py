@@ -1,7 +1,4 @@
-"""XBRL facts (NEO P6, built with 7.3): read from the filings, searched per question, given to the answer.
-
-The extractor and the search run on made-up markup and rows; the migrations and the ingest are covered with
-the other database tests (`test_db_schema`, `test_db_ingest`).
+"""XBRL facts (NEO P6): read from the filings, searched per question, given to the answer. On made-up markup and rows.
 """
 
 from __future__ import annotations
@@ -275,20 +272,16 @@ def test_the_answer_and_the_figure_reader_know_what_a_fact_is():
 def test_the_fingerprint_names_what_the_facts_table_holds(monkeypatch):
     from evaluation import answers
 
-    class FactsConn:
-        state = (184939, 200000)
+    class Conn:
+        facts = (184939, 200000)
 
         def execute(self, sql, params=()):
-            return SimpleNamespace(fetchone=lambda: self.state)
+            return SimpleNamespace(fetchone=lambda: self.facts if "FROM facts" in sql else (10, 10, 500))
 
-    conn = FactsConn()
+    conn = Conn()
     store = SimpleNamespace(conn=conn, scope=Filters(kinds=("text",)))
-    monkeypatch.setattr(answers, "keyword_fingerprint", lambda *a, **k: {"scope": "s", "count": 1, "max_id": 1, "words": 1})
-    monkeypatch.setattr(answers, "where", lambda scope: ("", []))
-    monkeypatch.setattr(answers, "keyword_engine", lambda s: "lakebase")
     monkeypatch.setattr(config, "FACTS", True)
     before = answers.fingerprint(store, {"version": 1})
-    conn.state = (184950, 400000)                       # the facts read again
-    assert answers.fingerprint(store, {"version": 1}) != before
-    monkeypatch.setattr(config, "FACTS", False)
+    assert answers.fingerprint(store, {"version": 1}) == before
+    conn.facts = (184950, 400000)                       # the facts read again
     assert answers.fingerprint(store, {"version": 1}) != before

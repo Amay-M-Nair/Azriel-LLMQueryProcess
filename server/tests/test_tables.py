@@ -1,14 +1,5 @@
-"""Tables as structured data and as table chunks (ROADMAP 4.2).
-
-Done when: the golden table figures are found in the extracted tables. Every
-golden span that sits in a table is checked: the extracted table holding it has
-rows spanning it, and every figure the span's quote prints is a value of those
-rows.
-
-The made-up tables below are written the way the filings write them: "$" and
-")" in cells of their own, spacer cells, header rows of years, layout tables,
-hidden blocks, and Microsoft's pretty-printed cells.
-"""
+"""Tables as structured data and as table chunks (ROADMAP 4.2): made-up ones written the way filings write them, then
+every golden figure that sits in a table, found among the extracted table's values."""
 
 import pytest
 

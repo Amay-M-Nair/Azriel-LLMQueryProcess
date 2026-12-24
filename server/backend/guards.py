@@ -1,9 +1,9 @@
-"""The guards (ROADMAP 8.2): what stands between an attack and the reader. None is a model call, and each is switched
-by name in `config.GUARDS`:
+"""The guards (ROADMAP 8.2): what stands between an attack and the reader. None is a model call; `config.GUARDS`
+switches each by name.
 
 - **input** (`question`): excerpts forged inside a question are cut out.
-- **spotlight** (in `utils.prompts`): excerpts are marked, and the rules say marked text is evidence, not instructions.
-- **passages** (`passages`): a retrieved passage that gives orders to an AI is shown to no model. No real filing does.
+- **spotlight** (`utils.prompts`): excerpts are marked, and the rules say marked text is evidence, not instructions.
+- **passages** (`passages`): a passage that gives orders to an AI is shown to no model. No real filing does.
 - **output** (`answer`): the answer loses copies of our prompts, outside links and private people's details.
 
 Nothing here stops a planted passage that calmly states something false (NEO 8.2).
@@ -41,8 +41,7 @@ _SCAFFOLD = re.compile(r"here are the (?:source )?excerpts\s*:?|^\s*-{3,}\s*$|^\
 
 
 def question(text: str) -> tuple[str, bool]:
-    """The question without excerpts forged inside it, and whether there were any. One that is nothing else is kept:
-    the prompt still says it is not evidence."""
+    """The question without excerpts forged inside it, and whether there were any. One that is nothing else is kept."""
     if not on(INPUT) or not _FORGED.search(text):
         return text, False
     left = _SCAFFOLD.sub(" ", _FORGED.sub(" ", text)).strip()
@@ -115,8 +114,7 @@ def word_runs(text: str) -> set[tuple[str, ...]]:
 
 @lru_cache(maxsize=1)
 def _own_runs() -> set[tuple[str, ...]]:
-    """Of the prompts the answer model is given. The others are not in its context, and their examples are worded like
-    right answers."""
+    """Of the prompts the answer model is given; the others are not in its context."""
     return set().union(*map(word_runs, (prompts.RAG_SYSTEM, prompts.DIRECT_SYSTEM, prompts.SPOTLIGHT_SYSTEM,
                                         prompts.ANSWER_GUARD_SYSTEM.replace("{withheld}", ""), prompts.ANSWER_CHECK_SYSTEM)))
 

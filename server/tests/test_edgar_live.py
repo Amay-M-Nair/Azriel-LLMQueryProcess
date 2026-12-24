@@ -1,12 +1,4 @@
-"""ROADMAP 1.1, the half recorded responses cannot prove: real filings download.
-
-Runs only when SEC_USER_AGENT is set in .env, and is skipped otherwise, which
-leaves 1.1 unticked: a check that did not run proved nothing. Downloads go to
-the real cache (data/filings/), so after the first run this costs two small
-requests: the ticker map (weekly) and Apple's submissions record.
-
-Apple is the subject because its fiscal year ends in late September, so a
-fetcher that assumed December would file its quarters under the wrong year.
+"""Real filings download (ROADMAP 1.1), when SEC_USER_AGENT is set. After the first run this costs two small requests.
 """
 
 import pytest

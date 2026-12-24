@@ -9,12 +9,9 @@ requires-python = ">=3.11"
 pythonpath = ["server"]
 testpaths = ["server/tests"]
 markers = [
-    "roadmap(subphase): this test is the 'done when' check for a ROADMAP.md subphase, e.g. roadmap('0.4')",
-    "hyde_on: keep config.HYDE as the build sets it (other tests run without HyDE's extra call)",
-    "verdict_on: keep config.VERDICT as the build sets it (other tests run without the verdict's checker call)",
-    "facts_on: keep config.FACTS as the build sets it (other tests have no facts table behind their stores)",
-    "sorter_on: keep config.SORT_POOL as the build sets it (other tests run without the sorter's call)",
-    "decompose_on: keep config.DECOMPOSE as the build sets it (other tests run without the split route's calls)",
+    "roadmap(subphase): this test is a 'done when' check for a ROADMAP.md subphase, e.g. roadmap('0.4')",
+    # Each keeps its stage as the build has it; other tests run without it (tests/conftest.py).
+    "hyde_on", "decompose_on", "verdict_on", "facts_on", "sorter_on",
 ]
 
 [tool.ruff]

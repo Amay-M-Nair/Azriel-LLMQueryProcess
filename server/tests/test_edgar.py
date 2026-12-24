@@ -1,12 +1,7 @@
 """The EDGAR fetcher (ROADMAP 1.1): what it asks for, what it keeps, how it fails.
 
-No network. `httpx.MockTransport` answers every request from tests/fixtures/edgar,
-which is shaped like EDGAR's responses and trimmed to the fields the fetcher
-reads. The company in it, Northwind Instruments (NWND), is fictional; its
-fiscal year ends in late September, so nothing here can pass by assuming a
-December year end.
-
-tests/test_edgar_live.py is the other half of 1.1: real filings, downloaded.
+No network: tests/fixtures/edgar answers every request, for a fictional company whose fiscal year ends in late
+September, so nothing passes by assuming December. test_edgar_live.py downloads real filings.
 """
 
 import json

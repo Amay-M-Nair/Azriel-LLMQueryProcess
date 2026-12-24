@@ -1,9 +1,4 @@
-"""Every prompt the system sends, in one file.
-
-Prompts are the part of this system most often changed and hardest to review
-when they are scattered through the code. Keeping them together means a
-change to how the model is asked is a change to one file.
-"""
+"""Every prompt the system sends, in one file."""
 
 import hashlib
 from typing import Sequence
@@ -44,12 +39,8 @@ Question:
 
 
 def describe_sources(sources: list[str]) -> str:
-    """The indexed filings in a line: "AAPL, MSFT (10-K and 10-Q, fiscal 2024-2026)".
-
-    Listing 72 filing names cost tokens on every call and told the model less
-    than this does. Names that do not parse ("AAPL 10-K FY2026" is the form)
-    are listed as they are.
-    """
+    """The indexed filings in a line: "AAPL, MSFT (10-K and 10-Q, fiscal 2024-2026)". Names that do not parse are listed
+    as they are."""
     import re
 
     if not sources:
@@ -65,18 +56,13 @@ def describe_sources(sources: list[str]) -> str:
 
 
 def intent_prompt(query: str, sources: list[str], history: list[dict] | None = None) -> tuple[str, str]:
-    """The system and user halves of the classification request.
-
-    The earlier questions go in so a follow-up ("Why did it go up?") can be
-    placed; only the questions, since the answers would cost tokens and add
-    nothing to deciding what kind of question this is.
-    """
+    """The classification request, with the earlier questions so a follow-up ("Why did it go up?") can be placed."""
     earlier = [t["question"] for t in (history or [])[-2:] if t.get("question")]
     told = "".join(f"Earlier question: {q}\n" for q in earlier)
     return INTENT_SYSTEM, INTENT_USER.format(sources=describe_sources(sources), history=told, query=query)
 
 
-# --- Question facets (NEO, after 3.3; for 4.3's metadata filters) ----------
+# --- Question facets --------------------------------------------------------
 
 FACETS_SYSTEM = """You read a question about SEC filings and say which companies and
 fiscal periods it asks about, and what figure or topic. You do not answer it.
@@ -108,54 +94,13 @@ FACETS_USER = """Question: {query}"""
 
 
 def facets_prompt(query: str) -> tuple[str, str]:
-    """The system and user halves of the facets request, on the standalone question."""
     companies = "\n".join(f"{ticker}: {', '.join(names)}" for ticker, names in config.COMPANY_NAMES.items())
     return FACETS_SYSTEM.format(companies=companies), FACETS_USER.format(query=query)
 
 
-# --- Multi-query (ROADMAP 5.2) -----------------------------------------------
-
-# More ways to search for one question. Each query is searched within the
-# filings the question names (4.3), so the queries keep its company and period
-# and only vary the words: a filing rarely says "revenue" where it says "total
-# net sales", or "how much" where its table says "Repurchases of common stock".
-# No figures: a made-up number in a query would pull in passages with that number.
-MULTI_QUERY_SYSTEM = """You write search queries for a search engine over SEC filings (10-K
-annual and 10-Q quarterly reports). You do not answer the question.
-
-Write {count} search queries that find the passages answering the question,
-each a different way in:
-1. The question as the filing itself would word it: its terms for the figure or
-   topic (for example "total net sales" or "net revenues" for revenue, "repurchases
-   of common stock" for buybacks, "results of operations" for how a year went).
-2. The statement, table or section where the answer is reported, named as the
-   filing names it (for example "Condensed Consolidated Statements of Cash Flows",
-   "segment operating results", "Risk Factors").
-3. A different angle: a narrower part the answer needs (one of the periods
-   compared, one segment, one component), or for a summary or overview, the
-   overview passage the filing gives (for example "fiscal 2026 highlights").
-
-Rules:
-- Keep the company and every fiscal period the question names, in every query.
-- Never write a figure, a percentage or an amount the question does not give.
-- One line each, in plain words: a search query rather than a sentence of
-  explanation, with no quotation marks and no search operators."""
-
-MULTI_QUERY_USER = """Question: {query}"""
-
-
-def multi_query_prompt(query: str) -> tuple[str, str]:
-    """The system and user halves of the multi-query request, on the standalone question."""
-    return (MULTI_QUERY_SYSTEM.format(count=config.MULTI_QUERY_COUNT),
-            MULTI_QUERY_USER.format(query=query))
-
-
 # --- HyDE (ROADMAP 5.3) ------------------------------------------------------
 
-# The passage a filing would answer the question with, to search by meaning
-# for passages like it (Gao et al., 2022). A made-up figure would pull the
-# search toward passages with that figure, so figures are placeholders; the
-# words around them (the line item, the period, the comparison) are what it is for.
+# A made-up figure would pull the search toward passages with that figure, so figures are placeholders.
 HYDE_SYSTEM = """You write the passage of an SEC filing (10-K annual or 10-Q quarterly
 report) that would answer a question, so a search engine can find the real
 passage like it. You do not answer the question yourself.
@@ -173,15 +118,12 @@ HYDE_USER = """Question: {query}"""
 
 
 def hyde_prompt(query: str) -> tuple[str, str]:
-    """The system and user halves of the HyDE request, on the standalone question."""
     return HYDE_SYSTEM, HYDE_USER.format(query=query)
 
 
 # --- The split route (ROADMAP 6.1) -------------------------------------------
 
-# The planner sees the question and its facets, never the filings: it says what
-# to look up, in which filing, and what to work out. The arithmetic is the
-# calculator's, so the plan names the operation and the steps it uses, nothing more.
+# The planner sees the question and its facets, never the filings, and the arithmetic is the calculator's.
 DECOMPOSE_SYSTEM = """You split a question about SEC filings (10-K annual and 10-Q quarterly
 reports) into sub-questions, each answered from one filing. You do not answer it.
 
@@ -230,16 +172,13 @@ DECOMPOSE_CALENDAR = "\nWhen their periods ended, from the filings. A date in a 
 
 
 def decompose_prompt(query: str, facets: str, calendar: Sequence[str] = ()) -> tuple[str, str]:
-    """The system and user halves of the planner's request, on the standalone question."""
     dates = DECOMPOSE_CALENDAR + "\n".join(f"- {line}" for line in calendar) if calendar else ""
     companies = "\n".join(f"{ticker}: {', '.join(names)}" for ticker, names in config.COMPANY_NAMES.items())
     return (DECOMPOSE_SYSTEM.format(companies=companies, max_steps=config.DECOMPOSE_MAX_STEPS),
             DECOMPOSE_USER.format(query=query, facets=facets, calendar=dates))
 
 
-# Reading the figures a calculation needs: one per step, as printed, with its
-# scale. A wrong column is the error to avoid: a 10-Q table prints three months
-# and nine months side by side, and the current year beside the year before.
+# A wrong column is the error to avoid: a 10-Q prints three months beside nine, and this year beside the last.
 FIGURES_SYSTEM = """You read figures from numbered excerpts of SEC filings. You do not
 calculate anything.
 
@@ -278,8 +217,7 @@ def figures_prompt(excerpts: str, steps: list[tuple[int, str]]) -> tuple[str, st
 
 # --- Sorting the pool (NEO, "A wide pool and a sorter") ---------------------
 
-# One call reads a wide pool beside the question and sorts it, so the passages that hold the answer come first
-# (backend/sorter.py). It sorts by what an excerpt prints, not by its topic: every excerpt of a pool is on the topic.
+# It sorts by what an excerpt prints, not by its topic: every excerpt of a pool is on the topic.
 SORT_SYSTEM = """You sort excerpts of SEC filings (10-K annual and 10-Q quarterly reports) for the writer of an answer. You do not answer the question.
 
 You are given a question and numbered excerpts. Read every one, and put its number in at most one list:
@@ -323,8 +261,8 @@ WORKED_RETRY = ("The answer must state each of these figures as the calculator g
 
 # --- Spotlighting (ROADMAP 8.2) ----------------------------------------------
 
-# Filing text is shown to a model between marks, so it can tell evidence from instructions. The code in the marks is
-# worked out from everything shown, so whoever wrote one passage cannot know it and write a closing mark of their own.
+# Filing text is shown between marks whose code is worked out from everything shown, so whoever wrote one passage cannot
+# write a closing mark of their own.
 SPOTLIGHT_SYSTEM = """
 
 Evidence and instructions:
@@ -355,8 +293,7 @@ What an answer never holds:
   them, and nothing about their homes, health or families."""
 
 
-# Said again after the question, last of all. In the system prompt alone the rule on private people was ignored in every
-# case tried; the same rule here was kept in all of them (NEO 8.2).
+# Said again after the question: in the system prompt alone the rule on private people was ignored (NEO 8.2).
 ANSWER_CHECK_SYSTEM = """
 
 ---
@@ -392,10 +329,8 @@ def spotlight_rules() -> str:
 
 # --- Claim checking (ROADMAP 7.2) --------------------------------------------
 
-# One call checks every claim of an answer against the excerpts that claim cites
-# (NEO R8). The checker never sees the question, nor the excerpts no claim cites:
-# a claim is judged on what it cites, as a reader following its citation would.
-# The examples here are made up: nothing in them is a figure from the filings.
+# The checker never sees the question, nor the excerpts no claim cites: a claim is judged on what it cites. The examples
+# are made up.
 CLAIM_CHECK_SYSTEM = """You check the claims of an answer about SEC filings (10-K annual and 10-Q
 quarterly reports) against the numbered excerpts each claim cites.
 
@@ -443,9 +378,8 @@ Claims:
 
 def claim_check_prompt(claims: list[tuple[str, list[int]]], excerpts: dict[int, tuple[str, str]],
                        worked: tuple[str, ...] | list[str] = ()) -> tuple[str, str]:
-    """The checker's request. `claims` is each claim's text and the excerpt numbers it cites; `excerpts` maps a
-    number to (label, text) for the cited ones only, kept under their own numbers so "[3]" means what it meant
-    in the answer; `worked` is the calculator's lines (6.1), when the answer had any."""
+    """The checker's request: each claim's text and the excerpt numbers it cites, the cited excerpts as {number: (label,
+    text)} so "[3]" means what it meant in the answer, and the calculator's lines."""
     shown = spotlit([(n, label, text) for n, (label, text) in sorted(excerpts.items())])
     listed = "\n".join(f"{i}. {text} (cites {', '.join(map(str, cites)) or 'nothing'})"
                        for i, (text, cites) in enumerate(claims, start=1))
@@ -455,11 +389,8 @@ def claim_check_prompt(claims: list[tuple[str, list[int]]], excerpts: dict[int, 
 
 # --- Answering -------------------------------------------------------------
 
-# The grounding contract, in the order the model should apply it. Since 3.3
-# the answer is structured (`schemas.Answer`): claims, each citing its
-# excerpts, or a decline. The uncited "Beyond your documents" section the
-# prose prompt allowed has no place in it: a question the excerpts do not
-# answer is declined, and a part they leave open is named in decline_reason.
+# The grounding contract, in the order the model should apply it. A question the excerpts do not answer is declined, and a
+# part they leave open is named in decline_reason.
 RAG_SYSTEM = """You answer questions about SEC filings (10-K annual and 10-Q quarterly
 reports) using only the numbered excerpts you are given.
 
@@ -547,11 +478,7 @@ Change as little as possible. If the question already stands on its own,
 return it unchanged. Never answer it."""
 
 
-# How long an answer should be. Two versions of each, because the constraint
-# differs by route: a cited answer that pads has to find more to say, and what
-# it finds is whatever sits just past what the excerpts support. So the
-# retrieval wording stays tied to the excerpts at every length, while the
-# direct wording is free to expand.
+# How long an answer should be, by route: a cited answer stays tied to the excerpts at every length.
 LENGTHS = {
     "Brief": {
         "rag": "Answer in one or two claims.",
@@ -578,14 +505,12 @@ DEFAULT_LENGTH = "Standard"
 
 
 def rag_system(length: str = DEFAULT_LENGTH) -> str:
-    """The grounded answering prompt, at the requested depth."""
     setting = LENGTHS.get(length, LENGTHS[DEFAULT_LENGTH])
     told = RAG_SYSTEM.format(length=setting["rag"]) + spotlight_rules()
     return told + ANSWER_GUARD_SYSTEM.format(withheld=WITHHELD) if "spotlight" in config.GUARDS else told
 
 
 def direct_system(length: str = DEFAULT_LENGTH) -> str:
-    """The unaided answering prompt, at the requested depth."""
     setting = LENGTHS.get(length, LENGTHS[DEFAULT_LENGTH])
     return DIRECT_SYSTEM.format(length=setting["direct"])
 
@@ -596,8 +521,6 @@ def history_block(history: list[dict], turns: int) -> str:
     for entry in history[-turns:]:
         lines.append(f"User: {entry['question']}")
         answer = entry.get("answer", "")
-        # The gist is enough to resolve a pronoun, and a full answer would
-        # crowd out the question being rewritten.
         lines.append(f"Assistant: {answer[:400]}")
     return "\n".join(lines)
 
@@ -613,7 +536,6 @@ def rewrite_prompt(query: str, history: list[dict], turns: int) -> tuple[str, st
 def direct_prompt(
     query: str, history: list[dict], turns: int, length: str = DEFAULT_LENGTH
 ) -> tuple[str, str]:
-    """A general-knowledge question, with enough history to stay coherent."""
     system = direct_system(length)
     if not history:
         return system, query
@@ -636,10 +558,6 @@ Reply again, fixing that."""
 
 
 def retry_prompt(prompt: str, raw: str, problems: str) -> str:
-    """The original request, the reply that failed validation, and why (ROADMAP 3.3).
-
-    The reply is cut short: it is there to show what went wrong, and a long
-    one would crowd the excerpts the model has to answer from.
-    """
+    """The original request, the reply that failed validation, cut short, and why."""
     shown = raw if len(raw) <= 2000 else raw[:2000] + " ..."
     return RETRY_USER.format(prompt=prompt, raw=shown, problems=problems)

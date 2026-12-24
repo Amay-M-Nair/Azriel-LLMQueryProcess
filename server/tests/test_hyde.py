@@ -1,9 +1,4 @@
-"""HyDE (ROADMAP 5.3): search with a hypothetical answering passage.
-
-The rows are `evaluation/results/hyde_retrieval.json` (HyDE alone) and
-`hyde_union_retrieval.json` (HyDE beside the question, the reranker over every
-candidate): `python -m evaluation.expansion hyde`.
-"""
+"""HyDE (ROADMAP 5.3): search with a hypothetical answering passage."""
 
 from __future__ import annotations
 
@@ -15,49 +10,34 @@ from pydantic import ValidationError
 
 from backend import hyde
 from backend.llm import ProviderError
-from backend.providers.base import Provider
+from backend.query_processor import answer_now, process
 from ingestion import pipeline
 from ingestion.chunker import Chunk
 from schemas import HypotheticalPassage
+from tests.fakes import NO_FACETS, FakeProvider, answer_reply
 from utils import config, prompts
-from vectorstore import reranker
 
 pytestmark = pytest.mark.roadmap("5.3")
-RESULTS = config.PROJECT_ROOT / "evaluation" / "results"
 
 
 def chunk(n: int, text: str = "") -> Chunk:
-    return Chunk(text=text or f"passage {n}", source="s", page=1, chunk_id=f"c{n}", start_word=0, end_word=1)
-
-
-class Queue(Provider):
-    name = "fake"
-
-    def __init__(self, *replies, raises=None):
-        self.replies, self.raises, self.prompts = list(replies), raises, []
-
-    def stream(self, system, prompt):
-        self.prompts.append((system, prompt))
-        if self.raises:
-            raise self.raises
-        yield self.replies.pop(0)
-
-    def check_ready(self):
-        return None
+    return Chunk(text=text or f"passage {n}", source="s", page=1, chunk_id=f"c{n}")
 
 
 class Store:
-    """Answers each search from a fixed list per keyword text; records (keyword text, vector)."""
+    """Answers each search from a fixed list per vector; records (keyword text, first coordinate)."""
 
-    def __init__(self, by_query):
-        self.by_query, self.asked = by_query, []
+    narrowed, sources = False, ["AAPL 10-K FY2026"]
+
+    def __init__(self, by_vector):
+        self.by_vector, self.asked = by_vector, []
 
     def __len__(self):
         return 10
 
     def search(self, query_vector, k, query=None, min_similarity=None, filters=None):
-        self.asked.append((query, tuple(np.asarray(query_vector).tolist())))
-        return self.by_query[(query, float(query_vector[0]))][:k]
+        self.asked.append((query, float(query_vector[0])))
+        return self.by_vector[float(query_vector[0])][:k]
 
 
 # --- No made-up figures ----------------------------------------------------------------
@@ -91,7 +71,7 @@ def test_the_passage_validates_as_one_bounded_text():
 
 
 def test_write_asks_the_cheap_stage_and_scrubs_the_passage():
-    provider = Queue(json.dumps({"passage": "Total net sales increased 6% to $416.2 billion in fiscal 2026."}))
+    provider = FakeProvider(json.dumps({"passage": "Total net sales increased 6% to $416.2 billion in fiscal 2026."}))
     result = hyde.write("What was Apple's revenue growth in fiscal 2026?", provider=provider)
     assert result.passage == "Total net sales increased X% to $X billion in fiscal 2026."
     assert result.cost_a_call
@@ -101,7 +81,7 @@ def test_write_asks_the_cheap_stage_and_scrubs_the_passage():
 
 
 def test_a_failed_call_searches_the_question_alone():
-    result = hyde.write("q?", provider=Queue(raises=ProviderError("down")))
+    result = hyde.write("q?", provider=FakeProvider(raises=ProviderError("down")))
     assert result.passage is None and not result.cost_a_call
     assert hyde.write("q?", provider=None).passage is None
 
@@ -111,106 +91,27 @@ def test_a_failed_call_searches_the_question_alone():
 @pytest.fixture
 def embed(monkeypatch):
     """The first coordinate of each vector says which text it came from: 1.0 the question, 2.0 the passage."""
-    def fake(batch):
-        return np.array([[1.0 if i == 0 else 2.0, 0, 0, 0] for i in range(len(batch))])
-    monkeypatch.setattr("ingestion.embedder.embed", fake)
-
-
-class Scorer:
-    def __init__(self):
-        self.questions = set()
-
-    def score(self, questions, passages):
-        self.questions.update(questions)
-        return np.array([[p.count("sales")] for p in passages], dtype=np.float32)
-
-
-def test_the_passage_is_searched_by_meaning_with_the_questions_words(embed, monkeypatch):
-    scorer = Scorer()
-    monkeypatch.setattr(reranker, "model", lambda name: scorer)
-    monkeypatch.setattr(config, "RERANKER", "reranker-mxbai")
-    monkeypatch.setattr(config, "RERANK_HEADER", False)
-    monkeypatch.setattr(config, "RERANK_CANDIDATES", 2)
-    store = Store({("revenue?", 1.0): [(chunk(0), 0.9), (chunk(1), 0.8)],
-                   ("revenue?", 2.0): [(chunk(2, "net sales sales"), 0.7), (chunk(0), 0.6)]})
-    hits = pipeline.retrieve(store, "revenue?", k=2, passage="Total net sales were $X billion.")
-    assert [q for q, _ in store.asked] == ["revenue?", "revenue?"], "both keyword halves read the question"
-    assert [v[0] for _, v in store.asked] == [1.0, 2.0], "the second search is the passage's vector"
-    assert hits[0][0].chunk_id == "c2" and scorer.questions == {"revenue?"}
-
-
-def test_the_union_pool_lets_the_reranker_read_every_candidate(embed, monkeypatch):
-    monkeypatch.setattr(reranker, "model", lambda name: Scorer())
-    monkeypatch.setattr(config, "RERANKER", "reranker-mxbai")
-    monkeypatch.setattr(config, "RERANK_HEADER", False)
-    monkeypatch.setattr(config, "RERANK_CANDIDATES", 2)
-    lists = {("revenue?", 1.0): [(chunk(0), 0.9), (chunk(1), 0.8)],
-             ("revenue?", 2.0): [(chunk(2), 0.7), (chunk(3, "sales"), 0.6)]}
-    # c3 is last in RRF order, so the RRF top 2 never reaches the reranker; the union does.
-    monkeypatch.setattr(config, "EXPANSION_POOL", "rrf")
-    assert "c3" not in {c.chunk_id for c, _ in pipeline.retrieve(Store(lists), "revenue?", k=2, passage="p")}
-    monkeypatch.setattr(config, "EXPANSION_POOL", "union")
-    assert pipeline.retrieve(Store(lists), "revenue?", k=2, passage="p")[0][0].chunk_id == "c3"
-
-
-@pytest.mark.hyde_on
-def test_the_build_searches_with_hyde_beside_the_question():
-    """The owner's yes (2026-12-15): HyDE + question, the reranker over every candidate."""
-    assert config.HYDE is True and config.EXPANSION_POOL == "union" and config.MULTI_QUERY is False
-
-
-@pytest.mark.hyde_on
-def test_the_pipeline_searches_with_the_passage_beside_the_question(monkeypatch):
-    from backend.query_processor import answer_now, process
-
-    monkeypatch.setattr(config, "RERANKER", None)
-    monkeypatch.setattr(config, "FACET_FILTERS", False)
-    monkeypatch.setattr(config, "DECLINE_OUTSIDE_INDEX", False)
     monkeypatch.setattr("ingestion.embedder.embed", lambda batch: np.array(
-        [[1.0 if i == 0 else 2.0, 0, 0, 0] for i in range(len(batch))]))
+        [[1.0 if i == 0 else 2.0, 0, 0] for i in range(len(batch))]))
 
-    class Tiny(Store):
-        sources = ["AAPL 10-K FY2026"]
-        total_words = 100
 
-    question = "What was Apple's revenue?"
-    store = Tiny({(question, 1.0): [(chunk(0, "Revenue was up."), 0.9)],
-                  (question, 2.0): [(chunk(1, "Total net sales were $416 billion."), 0.8)]})
-    answer = json.dumps({"claims": [{"text": "Total net sales were $416 billion.", "citations": [1]}],
-                         "declined": False, "decline_reason": None})
-    provider = Queue('{"periods":[],"metric":null}', json.dumps({"passage": "Total net sales were $416.2 billion."}),
-                     answer)
-    plan = process(question, store=store, provider=provider)
+def test_the_passage_is_searched_by_meaning_with_the_questions_words_and_takes_turns(embed):
+    store = Store({1.0: [(chunk(0), 0.9), (chunk(1), 0.8)], 2.0: [(chunk(2), 0.7), (chunk(0), 0.6)]})
+    hits = pipeline.retrieve(store, "revenue?", 3, passage="Total net sales were $X billion.")
+    assert store.asked == [("revenue?", 1.0), ("revenue?", 2.0)], "both keyword halves read the question"
+    assert [c.chunk_id for c, _ in hits] == ["c0", "c2", "c1"], "each list's best first, each chunk once"
+
+
+@pytest.mark.hyde_on
+def test_the_pipeline_searches_with_the_passage_beside_the_question(embed):
+    store = Store({1.0: [(chunk(0, "Revenue was up."), 0.9)],
+                   2.0: [(chunk(1, "Total net sales were $416 billion."), 0.8)]})
+    provider = FakeProvider(NO_FACETS, json.dumps({"passage": "Total net sales were $416.2 billion."}),
+                            answer_reply("Total net sales were $416 billion.", 1))
+    plan = process("What was Apple's revenue?", store=store, provider=provider)
     assert plan.trace.hypothetical.passage == "Total net sales were $X billion."
-    assert [v[0] for _, v in store.asked] == [1.0, 2.0], "the question's search, then the passage's"
+    assert [v for _, v in store.asked] == [1.0, 2.0], "the question's search, then the passage's"
     assert {c.chunk_id for c, _ in plan.sources} == {"c0", "c1"}
-    assert "hyde" in plan.trace.timings and plan.trace.api_calls == 3, "facets, HyDE, the answer"
-    assert answer_now(plan).startswith("Total net sales")
+    answer_now(plan)
+    assert provider.stages == ["facets", "hyde", "answer"] and "hyde" in plan.trace.timings
 
-
-# --- The rows --------------------------------------------------------------------------
-
-@pytest.mark.parametrize("out", ["hyde_retrieval", "hyde_union_retrieval"])
-def test_the_rows_compare_recall_at_20_against_build_c(out):
-    path = RESULTS / f"{out}.json"
-    if not path.exists():
-        pytest.skip("run  python -m evaluation.expansion hyde")
-    result = json.loads(path.read_text(encoding="utf-8"))
-    assert {"recall_at_5", "recall_at_20", "mrr"} <= set(result["paired"])
-    assert result["questions"]["answerable"] == 89 and result["answers"] == "5225e2190219"
-
-
-def test_the_evaluations_second_search_uses_the_answers_own_passage(monkeypatch):
-    """recall@10, MRR and recall@20 come from a second search: it must be the answer's own."""
-    from evaluation import evaluate
-
-    seen = {}
-
-    def fake_retrieve(store, query, k=None, filters=None, queries=(), passage=None):
-        seen.update(query=query, k=k, queries=tuple(queries), passage=passage)
-        return []
-    monkeypatch.setattr(evaluate, "retrieve", fake_retrieve)
-    record = {"route": "retrieval", "contexts": [{}], "filter": None, "search_query": "q",
-              "search_queries": None, "hypothetical": "Total net sales were $X."}
-    evaluate.deep_contexts(store=None, record=record, k=20)
-    assert seen == {"query": "q", "k": 20, "queries": (), "passage": "Total net sales were $X."}

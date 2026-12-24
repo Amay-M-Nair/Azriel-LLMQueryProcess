@@ -1,9 +1,7 @@
-"""Groq - OpenAI's open-weight gpt-oss models, served fast.
+"""gpt-oss on Groq, and on AWS Bedrock when Groq is rate limited (NEO D10).
 
-gpt-oss is a reasoning model: it thinks before it answers, and how hard is
-set per request with `reasoning_effort`. The thinking is never streamed as
-answer text - `include_reasoning=False` asks Groq not to send it at all - but
-it is billed, so its token count is kept in `last_usage` for the cost log.
+gpt-oss thinks before it answers, as hard as `reasoning_effort` says. The thinking is never returned, but it is
+billed, so its token count is kept with the usage.
 """
 
 from __future__ import annotations
@@ -11,7 +9,6 @@ from __future__ import annotations
 import copy
 import os
 import time
-from typing import Iterator
 
 from backend.providers.base import (
     R, OutOfTokens, Provider, ProviderError, ProviderNotReady, schema_instruction, validate_reply,
@@ -25,8 +22,8 @@ HOST_NAMES = {GROQ: "Groq", BEDROCK: "Bedrock"}
 
 # Worth trying again, possibly on another model: rate limited, or overloaded.
 RETRYABLE_CODES = {429, 498, 500, 502, 503}
-# Groq's limit on one request is its tokens-a-minute quota (8K for 120b on the free tier), so an ordinary answer prompt
-# can be over it. Bedrock has no such limit: worth another host, though never worth waiting for.
+# Over Groq's tokens-a-minute quota (8K for 120b on the free tier) in one request. Bedrock has no such limit: worth
+# another host, never worth waiting for.
 TOO_LARGE = 413
 
 
@@ -52,8 +49,7 @@ class _ModelUnavailable(Exception):
 
 def retry_after_seconds(exc) -> float | None:
     """How long Groq asked us to wait, from the `retry-after` header."""
-    response = getattr(exc, "response", None)
-    headers = getattr(response, "headers", None) or {}
+    headers = getattr(getattr(exc, "response", None), "headers", None) or {}
     value = headers.get("retry-after") if hasattr(headers, "get") else None
     try:
         return float(value) if value is not None else None
@@ -62,8 +58,7 @@ def retry_after_seconds(exc) -> float | None:
 
 
 def _sdk(host: str):
-    """The SDK whose errors a call on `host` raises. Imported late: the openai
-    SDK is only needed once Bedrock is actually called."""
+    """The SDK whose errors a call on `host` raises."""
     if host == GROQ:
         import groq
         return groq
@@ -72,30 +67,17 @@ def _sdk(host: str):
 
 
 class GroqProvider(Provider):
-    name = "groq"
-    note = ("gpt-oss on Groq. Your question and excerpts are sent to Groq, and to AWS "
-            "Bedrock when Groq is rate limited and a Bedrock key is set.")
-    key_variable = ENV_VAR
-
     def __init__(
         self,
         model: str = config.GROQ_MODEL,
         api_key: str | None = None,
         reasoning_effort: str = config.GROQ_REASONING_EFFORT,
         temperature: float = config.GROQ_TEMPERATURE,
-        max_tokens: int | None = None,
     ):
         self.model = model
-        # A key passed in wins over the environment: someone typed it into
-        # this session on purpose.
-        self.api_key = (api_key or "").strip() or None
+        self.api_key = (api_key or "").strip() or None      # wins over the environment's
         self.reasoning_effort = reasoning_effort
         self.temperature = temperature
-        # Read when made, not at import, so a run can raise the cap (6.2).
-        self.max_tokens = max_tokens or config.GROQ_MAX_TOKENS
-        self.last_usage = None
-
-    # --- configuration ---------------------------------------------------
 
     def for_stage(self, stage: str) -> "GroqProvider":
         model, effort = config.GROQ_STAGES.get(
@@ -107,7 +89,8 @@ class GroqProvider(Provider):
         staged.stage = stage
         return staged
 
-    def _api_key(self) -> str:
+    def check_ready(self) -> str:
+        """The key, or ProviderNotReady."""
         key = self.api_key or os.environ.get(ENV_VAR)
         if key:
             return key
@@ -116,15 +99,11 @@ class GroqProvider(Provider):
             "then put it in your .env file as GROQ_API_KEY=... and restart."
         )
 
-    def check_ready(self) -> None:
-        self._api_key()
-
     def _client(self):
         from groq import Groq
 
-        # Retries are done here rather than by the SDK, so a rate-limited
-        # model can fall through to the next one instead of waiting.
-        return Groq(api_key=self._api_key(), max_retries=0)
+        # Retried here, not by the SDK, so a rate-limited model can fall through to the next.
+        return Groq(api_key=self.check_ready(), max_retries=0)
 
     def _bedrock_client(self):
         from openai import OpenAI
@@ -133,11 +112,8 @@ class GroqProvider(Provider):
                       max_retries=0, timeout=config.BEDROCK_TIMEOUT)
 
     def candidates(self) -> list[tuple[str, str]]:
-        """(host, model) in the order tried, without duplicates: this model on
-        Groq; the same model on Bedrock, when it has a twin and a Bedrock key is
-        set (NEO D10); then the Groq fallbacks. `config.ANSWER_HOST` (the answer
-        model) and `config.CHEAP_HOST` (the cheap model) set to "bedrock" ask
-        that model on Bedrock alone."""
+        """(host, model) in the order tried: this model on Groq, its Bedrock twin when a Bedrock key is set, then
+        the Groq fallbacks. `config.ANSWER_HOST` and `CHEAP_HOST` set to "bedrock" ask that model there alone."""
         twin = config.BEDROCK_TWINS.get(self.model)
         setting = ("ANSWER_HOST" if self.model == config.GROQ_MODEL
                    else "CHEAP_HOST" if self.model == config.GROQ_CHEAP_MODEL else None)
@@ -160,39 +136,9 @@ class GroqProvider(Provider):
         time.sleep(busy.retry_after)
         return True
 
-    # --- calling ---------------------------------------------------------
-
-    def stream(self, system: str, prompt: str) -> Iterator[str]:
-        busy: list[str] = []
-        last: _ModelUnavailable | None = None
-
-        for round_number in range(config.GROQ_RETRY_ROUNDS):
-            if round_number:
-                if last is not None and last.code == TOO_LARGE:
-                    break                          # too large everywhere: asking again changes nothing
-                asked = last.retry_after if last else None
-                time.sleep(min(asked or config.GROQ_RETRY_BACKOFF * round_number,
-                               config.GROQ_MAX_WAIT))
-            for host, model in self.candidates():
-                waits = 0
-                while True:
-                    try:
-                        yield from self._stream_one(host, model, system, prompt)
-                        return
-                    except _ModelUnavailable as exc:
-                        # Nothing was emitted yet, so waiting or another model is safe.
-                        if self._wait_out(host, model, exc, waits):
-                            waits += 1
-                            continue
-                        busy.append(exc.label)
-                        last = _worth_reporting(last, exc)
-                        break
-
-        raise _gave_up(busy, last)
-
     def complete_structured(self, system: str, prompt: str, schema: type[R],
                             sources: int | None = None) -> R:
-        """A reply in Groq's strict structured-output mode (ROADMAP 3.2)."""
+        """A reply in Groq's strict structured-output mode, or from Bedrock with the schema in the prompt."""
         response_format = {"type": "json_schema", "json_schema": {
             "name": schema.schema_name(), "schema": schema.response_schema(), "strict": True}}
         busy: list[str] = []
@@ -206,9 +152,7 @@ class GroqProvider(Provider):
                 time.sleep(min(asked or config.GROQ_RETRY_BACKOFF * round_number,
                                config.GROQ_MAX_WAIT))
             for host, model in self.candidates():
-                # Bedrock takes `response_format` but does not enforce it, and with
-                # it gpt-oss broke the JSON on 3 of 5 golden questions; with the
-                # schema in the prompt instead, 25 of 25 validated (NEO D10).
+                # Bedrock does not enforce `response_format`, and gpt-oss broke the JSON with it (NEO D10).
                 asked = (system, response_format) if host == GROQ else (
                     f"{system}\n\n{schema_instruction(schema)}", None)
                 waits = 0
@@ -227,8 +171,7 @@ class GroqProvider(Provider):
         raise _gave_up(busy, last)
 
     def _create(self, host: str, model: str, system: str, prompt: str, **extra):
-        """One chat-completions request on `host`. Groq's SDK and OpenAI's take
-        the same request, but for two fields only one of them knows."""
+        """One chat-completions request on `host`: the two SDKs take the same one, but for Groq's own field."""
         request = dict(
             model=model,
             messages=[
@@ -237,16 +180,11 @@ class GroqProvider(Provider):
             ],
             temperature=self.temperature,
             reasoning_effort=self.reasoning_effort,
-            max_completion_tokens=self.max_tokens,
+            max_completion_tokens=config.GROQ_MAX_TOKENS,
             **extra,
         )
         if host == GROQ:
-            request["include_reasoning"] = False
-            return self._client().chat.completions.create(**request)
-        # Bedrock keeps the thinking in its own field, never in `content`, and
-        # sends a stream's usage only when asked.
-        if request.get("stream"):
-            request["stream_options"] = {"include_usage": True}
+            return self._client().chat.completions.create(**request, include_reasoning=False)
         return self._bedrock_client().chat.completions.create(**request)
 
     def _complete_one(self, host: str, model: str, system: str, prompt: str,
@@ -280,43 +218,9 @@ class GroqProvider(Provider):
             )
         return text
 
-    def _stream_one(self, host: str, model: str, system: str, prompt: str) -> Iterator[str]:
-        sdk = _sdk(host)
-        name = HOST_NAMES[host]
-
-        yielded = False
-        try:
-            chunks = self._create(host, model, system, prompt, stream=True)
-            for chunk in chunks:
-                self._record_usage(host, model, chunk)
-                for choice in chunk.choices or []:
-                    # `delta.reasoning` is the model thinking; never answer text.
-                    text = getattr(choice.delta, "content", None)
-                    if text:
-                        yielded = True
-                        yield text
-        except sdk.APIStatusError as exc:
-            if not yielded and _elsewhere(exc.status_code, host):
-                raise _ModelUnavailable(model, exc, host) from exc
-            raise ProviderError(_explain(exc, model, host)) from exc
-        except sdk.APIConnectionError as exc:
-            if not yielded:
-                raise _ModelUnavailable(model, exc, host) from exc
-            raise ProviderError(f"Lost the connection to {name} mid-answer: {exc}") from exc
-
-        if not yielded:
-            raise ProviderError(
-                f"{name} returned an empty answer. With a reasoning model this "
-                "usually means GROQ_MAX_TOKENS ran out while it was still "
-                "thinking - raise it in utils/config.py, or lower the effort."
-            )
-
-    def _record_usage(self, host: str, model: str, chunk) -> None:
-        """Usage comes on the final chunk, under `usage` (or Groq's `x_groq.usage`).
-        Bedrock reports neither cached nor reasoning tokens: those count as 0."""
-        usage = getattr(chunk, "usage", None) or getattr(
-            getattr(chunk, "x_groq", None), "usage", None
-        )
+    def _record_usage(self, host: str, model: str, response) -> None:
+        """Bedrock reports neither cached nor reasoning tokens: those count as 0."""
+        usage = getattr(response, "usage", None)
         if usage is None:
             return
         details = getattr(usage, "completion_tokens_details", None)
@@ -343,10 +247,7 @@ def _gave_up(busy: list[str], last: "_ModelUnavailable | None") -> ProviderError
     if last is not None and last.code == TOO_LARGE:
         return ProviderError(_explain(last.cause, last.model, last.host))
     if last is not None and last.code == 429:
-        return ProviderError(
-            f"{name} rate limit reached on: {tried}. Wait a minute and try "
-            "again, or switch the provider."
-        )
+        return ProviderError(f"{name} rate limit reached on: {tried}. Wait a minute and try again.")
     return ProviderError(f"{name} is unavailable right now ({tried}). Try again shortly.")
 
 

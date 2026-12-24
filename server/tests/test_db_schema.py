@@ -1,12 +1,4 @@
-"""The Neon schema and its migration runner (ROADMAP 2.1).
-
-Done when: migrations apply to a fresh Neon branch. Each database test gets a
-throwaway schema on the Neon `test` branch (TEST_DATABASE_URL), applies the
-migrations into it from nothing, and drops it afterwards. Without
-TEST_DATABASE_URL those tests skip, and a skip leaves 2.1 unticked.
-
-Tests never read DATABASE_URL: that is the live index.
-"""
+"""The Neon schema and its migration runner (ROADMAP 2.1), into a throwaway schema on the test branch."""
 
 import shutil
 

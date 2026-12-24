@@ -1,10 +1,4 @@
-"""Generating an answer - with retrieved excerpts, or without.
-
-Two prompts, two contracts. A retrieval answer is bound to the excerpts and
-must cite them; a direct answer has nothing to cite and must not pretend
-otherwise. Keeping them apart is what stops a general question picking up
-citation machinery that has nothing behind it.
-"""
+"""The answer, from the excerpts (every claim cites one) or, for a general question, from the model alone."""
 
 from backend import refusal
 from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady, get_provider
@@ -28,14 +22,8 @@ def build_prompt(
     history: list[dict] | None = None,
     worked: str | None = None,
 ) -> str:
-    """Lay the excerpts out as a numbered list the model can cite by number.
-
-    The conversation goes above them when there is one. Rewriting solves a
-    different problem: it fixes what gets searched for, so "where does that
-    figure come from?" retrieves the right excerpts and still reads as a
-    non-sequitur, because the model writing the answer never saw what it was
-    being asked about.
-    """
+    """The excerpts as a numbered list the model can cite, with the conversation above them when there is one: without
+    it "where does that figure come from?" is a non-sequitur to the model writing the answer."""
     blocks = [(index, chunk.label, chunk.text) for index, (chunk, _score) in enumerate(retrieved, start=1)]
     excerpts = prompts.spotlit(blocks, also=question) if blocks else "(no excerpts were retrieved)"
 
@@ -44,7 +32,6 @@ def build_prompt(
         conversation = prompts.history_block(history, config.HISTORY_TURNS)
         preamble = f"Conversation so far:\n{conversation}\n\n---\n\n"
 
-    # What the calculator worked out on the split route (6.1), after the excerpts it cites.
     calculated = f"---\n\n{worked}\n\n" if worked else ""
     return (
         f"{preamble}Here are the source excerpts:\n\n{excerpts}\n\n"
@@ -63,13 +50,9 @@ def answer(
 ) -> Answer:
     """Answer from the excerpts: every claim cites one of them, or the answer declines.
 
-    `worked` is what the calculator worked out on the split route (6.1), given
-    beside the excerpts for the model to state rather than compute. `figures`
-    (`decompose.required`) are the figures it must then state: a reply that
-    leaves one out or changes it is shown back to the model once, as 3.3 does
-    with a reply that does not validate, and the reply stating more of them is kept.
-
-    Raises InvalidReply if no reply validated, even when asked again.
+    `worked` is what the calculator worked out on the split route, for the model to state rather than compute. `figures`
+    (`decompose.required`) are those it must then state: a reply that leaves one out is shown back once, and the reply
+    stating more of them is kept. Raises InvalidReply when no reply validated.
     """
     from backend import decompose
 
@@ -78,7 +61,7 @@ def answer(
     reply = provider.complete_validated(system, prompt, Answer, sources=len(retrieved))
     if missing := decompose.unstated(reply, figures or []):
         problems = prompts.WORKED_RETRY.format(figures="; ".join(w for w, _ in figures), missing="; ".join(missing))
-        # Counted as a reply that failed a check, like 3.3's: it cost a call the stage did not plan.
+        # Counted like a reply that did not validate: a call the stage did not plan.
         provider._report_invalid({"schema": "Answer", "attempt": 1, "retried": True,
                                   "error": f"worked figures not stated: {'; '.join(missing)}"})
         try:
@@ -89,7 +72,6 @@ def answer(
                 reply = again
         except InvalidReply:
             pass                                   # the first reply stands
-    # Every gap or decline opens "The filing does not say" (5.4), whatever the model wrote.
     return reply.model_copy(update={"decline_reason": refusal.worded(reply.decline_reason)})
 
 
@@ -99,11 +81,7 @@ def direct_answer(
     provider: Provider | None = None,
     length: str = prompts.DEFAULT_LENGTH,
 ) -> Answer:
-    """Answer from the model's own knowledge: claims with no citations.
-
-    History goes in so a conversation stays coherent across turns - without
-    it, "and why is that?" has nothing to attach to.
-    """
+    """Answer from the model's own knowledge: claims with no citations."""
     provider = (provider or get_provider()).for_stage("answer")
     system, user = prompts.direct_prompt(
         question, history or [], config.HISTORY_TURNS, length

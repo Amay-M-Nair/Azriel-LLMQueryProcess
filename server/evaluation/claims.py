@@ -1,14 +1,5 @@
-"""Is each claim one fact? (ROADMAP 7.1)
-
-A claim is **compound** when it states two different figures ("$478,834 million, up 15%") or runs to two
-sentences. 7.2 and 7.3 check a claim against what it cites, and a compound claim can be half right with
-no way to say which half. The figures are read as the numeric verifier reads them (`backend.numeric_check`),
-so "$93 billion (93.0 billion)" is one figure and "the 53 weeks" none. A rule on the text, not its meaning:
-"revenue rose and margins fell" has no figure and passes.
-
-`evaluate` reports `claims_per_answer` and `compound_claim_rate` for every run; `python -m
-evaluation.verification atomicity --run NAME --save` adds a run's counts to `results/claim_atomicity.json`.
-"""
+"""Is each claim one fact? (ROADMAP 7.1) A claim is **compound** when it states two different figures or runs to two
+sentences. A rule on the text, not its meaning: "revenue rose and margins fell" passes."""
 
 from __future__ import annotations
 

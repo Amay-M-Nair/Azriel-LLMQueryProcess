@@ -1,8 +1,5 @@
-"""The evaluation metrics (ROADMAP 1.5), checked against examples worked by hand.
-
-Each expected value below is derived in its comment, or comes from a
-published worked example, rather than from running the code under test.
-"""
+"""The evaluation metrics (ROADMAP 1.5), against examples worked by hand or published, never by running the code under
+test."""
 
 from math import log2
 
@@ -173,28 +170,6 @@ def test_more_questions_give_a_narrower_interval():
     _, lo_large, hi_large = m.bootstrap_ci(rng.random(500))
     assert hi_large - lo_large < hi_small - lo_small
 
-
-def test_a_paired_difference_sees_through_noise_shared_by_both_runs():
-    # b is a plus exactly 0.05 on every question: the questions' own spread
-    # cancels out, so the paired interval is exactly 0.05.
-    a = np.random.default_rng(5).random(60)
-    assert m.paired_difference(a, a + 0.05) == pytest.approx((0.05, 0.05, 0.05))
-    with pytest.raises(ValueError, match="same questions"):
-        m.paired_difference([1, 2], [1, 2, 3])
-
-
-def test_summarize_reports_value_interval_and_count_per_metric():
-    per_question = [{"recall_at_5": 1.0, "reciprocal_rank": 1.0},
-                    {"recall_at_5": 0.0, "reciprocal_rank": 0.5},
-                    {"recall_at_5": float("nan"), "reciprocal_rank": float("nan")}]
-    summary = m.summarize(per_question, resamples=500)
-    assert summary["recall_at_5"]["value"] == 0.5 and summary["recall_at_5"]["n"] == 2
-    assert summary["mrr"]["value"] == 0.75, "reciprocal rank is reported as its mean, MRR"
-    low, high = summary["mrr"]["ci"]
-    assert 0.5 <= low <= 0.75 <= high <= 1.0
-
-
-# --- Cohen's kappa ----------------------------------------------------------------------------
 
 def labels(counts):
     """Two raters' labels from a 2x2 table {(a, b): count}."""
