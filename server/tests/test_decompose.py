@@ -18,7 +18,7 @@ from db.store import Filters
 from evaluation import judge
 from ingestion.chunker import Chunk
 from schemas import Answer, AskedPeriod, Decomposition, QueryFacets, StepFigure, StepFigures
-from tests.fakes import FakeProvider, facets_reply
+from tests.fakes import FakeProvider, FakeStore, facets_reply
 from utils import config
 
 pytestmark = pytest.mark.roadmap("6.1")
@@ -149,20 +149,13 @@ def chunk(accession: str, n: int, text: str = "") -> Chunk:
                  chunk_id=f"{accession}-{n}", accession=accession)
 
 
-class PerFiling:
+class PerFiling(FakeStore):
     """Three passages per filing; a search returns the filings in its filter, and is recorded."""
-
-    narrowed = False
 
     def __init__(self, texts: dict[str, str] | None = None):
         texts = texts or {}
         self.by_filing = {f[0]: [chunk(f[0], n, texts.get(f"{f[0]}-{n}", "")) for n in range(3)] for f in FILINGS}
         self.asked: list[tuple[str, tuple | None]] = []
-
-    def __len__(self):
-        return 12
-
-    sources = ["AAPL", "MSFT"]
 
     def filings(self):
         return FILINGS
@@ -444,7 +437,7 @@ def test_a_q4_question_is_split_searched_per_filing_and_worked_out(plain_search,
     plan = process(QUESTION, store=store, provider=provider)
     text = answer_now(plan)
     trace = plan.trace
-    assert trace.route.name == router.DECOMPOSE and "fourth quarter" in trace.route.reason
+    assert trace.route.name == router.DECOMPOSE and "fourth quarter" in trace.split.why
     assert [a for _q, a in store.asked[1:]] == [("a-fy26",), ("a-q3-26",)], "each step in its own filing"
     assert [c.chunk_id for c, _ in trace.retrieved][:2] == ["a-fy26-0", "a-q3-26-0"]
     answer_prompt = provider.prompts[-1][1]
@@ -504,7 +497,7 @@ def test_a_plan_that_runs_out_of_tokens_is_asked_again_at_medium_effort():
     provider = ThinksTooLong(Q4_PLAN)
     split = decompose.plan(QUESTION, None, "a fourth quarter", provider)
     assert split.plan is not None and len(split.plan.steps) == 2
-    assert split.reason == decompose.PLANNED_SHORTER and split.cost_a_call
+    assert split.reason == decompose.PLANNED_SHORTER
     assert len(provider.prompts) == 2 and provider.reasoning_effort == "high", "the retry used a copy"
 
 

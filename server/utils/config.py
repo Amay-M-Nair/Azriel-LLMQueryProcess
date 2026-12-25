@@ -85,9 +85,9 @@ GROQ_STAGES: dict[str, tuple[str, str]] = {
 }
 GROQ_STAGE_TEMPERATURES: dict[str, float] = dict.fromkeys(GROQ_STAGES, 0.0)   # one question gets one answer
 
-# The companies the live index follows; the pinned snapshot holds the same ones, fixed. A new one also needs its fiscal
-# year in utils/prompts.py. Every word of a name is ignored when facts are searched, so leave out names made of everyday
-# words ("United Health" would hide every line about health).
+# The companies the live index follows and the pinned snapshot holds: many industries and kinds of fiscal year, so nothing
+# is tuned to one company's. A new one also needs its fiscal year in utils/prompts.py. Every word of a name is ignored
+# when facts are searched, so leave out names made of everyday words ("United Health" would hide every line about health).
 TRACKED_TICKERS = ("AAPL", "MSFT", "JPM", "JNJ", "WMT", "CVX",
                    "NVDA", "AMZN", "GOOGL", "META", "TSLA", "KO", "DIS", "BA", "UNH")
 COMPANY_NAMES: dict[str, tuple[str, ...]] = {
@@ -162,10 +162,8 @@ ANSWER_CACHE_DIR = DATA_DIR / "answer_cache"
 
 # --- The API ---------------------------------------------------------------
 # The folder of the built page (web/dist). Set, this is the deployed site: it serves the page beside the API, hides the
-# API's own docs, and logs to stderr only.
+# API's own docs, is behind the host's proxy, and logs to stderr only.
 WEB_DIR = os.environ.get("WEB_DIR", "")
-API_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get(
-    "ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
 API_RATE_PER_MINUTE = 10       # questions per visitor (IP address)
 # The public site's limits, kept in the database (api/limits.py). 0 questions a day: none, for your own machine.
 API_QUESTIONS_PER_DAY = int(os.environ.get("QUESTIONS_PER_DAY", "0"))
@@ -177,8 +175,6 @@ API_MAX_BODY_BYTES = 8_192
 API_MAX_QUESTION_CHARS = 1_000
 API_MAX_HISTORY_TURNS = 4
 API_MAX_HISTORY_CHARS = 4_000  # per turn
-# Trust X-Forwarded-For's last address only behind a proxy, which adds it: anyone can write the ones before it.
-API_TRUST_FORWARDED_FOR = os.environ.get("TRUST_FORWARDED_FOR", "") == "1"
 
 # --- Tracing and logging ---------------------------------------------------
 # The evaluation always logs to MLflow; the API only with TRACING=1, because a trace holds the visitor's question.

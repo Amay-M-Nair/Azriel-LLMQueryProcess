@@ -185,10 +185,10 @@ def test_any_other_failure_is_recorded_and_tried_again_next_run(tmp_path):
 
 def test_each_judge_model_has_its_own_call_cache(tmp_path, monkeypatch):
     """RAGAS keys a call by prompt alone, so a shared cache would replay another model's replies."""
-    first = judge.calls_cache_dir(tmp_path)
+    monkeypatch.setattr(config, "JUDGE_CACHE_DIR", tmp_path)
+    first = judge.calls_cache_dir()
     monkeypatch.setattr(config, "JUDGE_MODEL", "another.model")
-    assert judge.calls_cache_dir(tmp_path) != first
-    assert first.parent == judge.calls_cache_dir(tmp_path).parent == tmp_path / "calls"
+    assert judge.calls_cache_dir() != first and first.parent == judge.calls_cache_dir().parent == tmp_path / "calls"
 
 
 def test_the_judge_is_not_the_family_that_writes_the_answers():

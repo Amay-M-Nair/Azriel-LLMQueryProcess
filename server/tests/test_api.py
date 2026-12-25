@@ -4,7 +4,7 @@ a stand-in answer model and embedder."""
 import hashlib
 import json
 from contextlib import contextmanager, nullcontext
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import psycopg
 import pytest
@@ -12,7 +12,7 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from api import app as api_app
-from api.limits import Allowance, RateLimiter, Refused
+from api.limits import Limits, Refused
 from api.services import Services
 from backend.providers.base import ProviderError
 from db import ingest
@@ -188,37 +188,20 @@ def test_oversized_and_invalid_requests_are_refused(client_for):
     assert client.post("/ask", content=b"not json", headers={"content-type": "application/json"}).status_code == 422
 
 
-def test_the_rate_limit_answers_429_with_retry_after(client_for):
+def test_over_a_limit_is_a_429_that_says_when_to_come_back(client_for):
     client = client_for(API_RATE_PER_MINUTE=2)
     for _ in range(2):
         ask(client, question="Net sales?")
-    refused = client.post("/ask", json={"question": "Net sales?"})
-    assert refused.status_code == 429 and 1 <= int(refused.headers["retry-after"]) <= 60
-
-
-def test_cors_allows_only_the_configured_origins(client_for):
-    client = client_for(API_ALLOWED_ORIGINS=["http://localhost:5173"])
-    preflight = {"Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"}
-    ok = client.options("/ask", headers={"Origin": "http://localhost:5173", **preflight})
-    assert ok.headers.get("access-control-allow-origin") == "http://localhost:5173"
-    other = client.options("/ask", headers={"Origin": "https://evil.example", **preflight})
-    assert "access-control-allow-origin" not in other.headers
-
-
-def test_limiter_windows():
-    now = [1_000_000.0]
-    limiter = RateLimiter(per_minute=2, clock=lambda: now[0])
-    assert limiter.check("a") is None and limiter.check("a") is None
-    assert 0 < limiter.check("a") <= 60, "third in a minute waits"
-    assert limiter.check("b") is None, "visitors are counted apart"
-    now[0] += 61
-    assert limiter.check("a") is None
+    over = client.post("/ask", json={"question": "Net sales?"})
+    assert over.status_code == 429 and 1 <= int(over.headers["retry-after"]) <= 61 and "seconds" in over.json()["detail"]
 
 
 def test_a_page_elsewhere_cannot_ask_from_a_visitors_browser(client_for):
-    """A browser lets any site post plain text to another; JSON needs that site's leave (CORS)."""
-    refused = client_for().post("/ask", content=b'{"question": "Net sales?"}', headers={"content-type": "text/plain"})
-    assert refused.status_code == 415
+    """A browser lets any site post plain text to another. JSON it asks about first, and nothing here gives leave."""
+    client = client_for()
+    assert client.post("/ask", content=b'{"question": "Net sales?"}', headers={"content-type": "text/plain"}).status_code == 415
+    asked_first = client.options("/ask", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
+    assert "access-control-allow-origin" not in asked_first.headers
 
 
 def address_of(forwarded: list[str], host="10.0.0.1"):
@@ -228,76 +211,94 @@ def address_of(forwarded: list[str], host="10.0.0.1"):
 
 def test_a_visitor_cannot_claim_another_address(monkeypatch):
     assert address_of(["1.2.3.4"]) == "10.0.0.1", "with no proxy in front, the header is anyone's to write"
-    monkeypatch.setattr(config, "API_TRUST_FORWARDED_FOR", True)
+    monkeypatch.setattr(config, "WEB_DIR", "/app/web")
     assert address_of(["1.2.3.4, 203.0.113.7"]) == address_of(["203.0.113.7"]) == "203.0.113.7", "the proxy adds the last"
     assert address_of(["1.2.3.4", "9.9.9.9, 203.0.113.7"]) == "203.0.113.7", "nor by sending the header twice"
     assert address_of(["2001:db8:1:2:aaaa::1"]) == address_of(["2001:db8:1:2:bbbb::9"]) == "2001:db8:1:2::/64"
     assert address_of(["not an address"]) == "unknown"
 
 
-# --- The public site's limits (9.5), kept in the database ----------------------------
+# --- The limits; the public site's are kept in the database (9.5) ----------------------
+
+TEN_PM = datetime(2026, 12, 25, 22, tzinfo=timezone.utc).timestamp()
+
 
 @pytest.fixture
-def usage(db):
+def limited(db, monkeypatch):
+    """A factory: the public site's limits over an empty `usage` table, with a clock of their own."""
     db.execute("TRUNCATE usage")
-    return db
+
+    def make(clock, per_day=100, per_visitor=100, credit=1.0):
+        for name, value in {"QUESTIONS_PER_DAY": per_day, "QUESTIONS_PER_VISITOR": per_visitor, "CREDIT_USD": credit}.items():
+            monkeypatch.setattr(config, f"API_{name}", value)
+        return Limits(lambda: nullcontext(db), "key", lambda: clock[0])
+
+    return make
 
 
-def allowance(**limits):
-    now = limits.pop("now", [datetime(2026, 12, 25, 22, 0, tzinfo=timezone.utc)])
-    return Allowance(**{"per_day": 3, "per_visitor": 2, "credit": 1.0, "reserve": 0.02, "key": "k", **limits}, now=lambda: now[0])
-
-
-def refused(allowed, conn, address) -> Refused:
+def refused(limits, address) -> Refused:
     with pytest.raises(Refused) as caught:
-        allowed.take(conn, address)
+        limits.take(address)
     return caught.value
 
 
-def test_a_visitor_and_the_site_have_so_many_questions_a_day(usage):
-    now = [datetime(2026, 12, 25, 22, 0, tzinfo=timezone.utc)]
-    allowed = allowance(now=now)
-    allowed.take(usage, "1.1.1.1"), allowed.take(usage, "1.1.1.1")
-    mine = refused(allowed, usage, "1.1.1.1")
+def test_a_visitor_has_so_many_questions_a_minute(monkeypatch):
+    monkeypatch.setattr(config, "API_RATE_PER_MINUTE", 2)
+    clock = [TEN_PM]
+    limits = Limits(connect=None, clock=lambda: clock[0])        # off the public site no database is asked
+    limits.take("a"), limits.take("a")
+    assert 0 < refused(limits, "a").seconds <= 61, "the third in a minute waits"
+    limits.take("b")                                             # visitors are counted apart
+    clock[0] += 61
+    limits.take("a")
+
+
+def test_a_visitor_and_the_site_have_so_many_questions_a_day(limited):
+    clock = [TEN_PM]
+    limits = limited(clock, per_day=3, per_visitor=2)
+    limits.take("1.1.1.1"), limits.take("1.1.1.1")
+    mine = refused(limits, "1.1.1.1")
     assert "your 2 questions" in str(mine) and mine.seconds == 2 * 3600 + 1, "until midnight UTC"
-    allowed.take(usage, "2.2.2.2")
-    assert "3 questions a day" in str(refused(allowed, usage, "3.3.3.3")), "the site's own limit"
-    assert "3 questions a day" in str(refused(allowance(now=now), usage, "3.3.3.3")), "a new instance counts on"
-    now[0] += timedelta(hours=3)
-    allowed.take(usage, "1.1.1.1")
+    limits.take("2.2.2.2")
+    assert "3 questions a day" in str(refused(limits, "3.3.3.3")), "the site's own limit"
+    another = Limits(limits.connect, "key", limits.clock)
+    assert "3 questions a day" in str(refused(another, "3.3.3.3")), "a new instance counts on"
+    clock[0] += 3 * 3600
+    limits.take("1.1.1.1")
 
 
-def test_the_credit_limit_never_counts_less_than_was_spent(usage):
-    allowed = allowance(credit=0.05, per_day=100, per_visitor=100)
-    ticket = allowed.take(usage, "1.1.1.1")
-    allowed.settle(usage, ticket, 0.005)
-    spent = lambda: usage.execute("SELECT sum(cost_usd) FROM usage").fetchone()[0]
+def test_the_credit_limit_never_counts_less_than_was_spent(limited, db):
+    limits = limited([TEN_PM], credit=0.05)
+    limits.take("1.1.1.1")(0.005)
+    spent = lambda: db.execute("SELECT sum(cost_usd) FROM usage").fetchone()[0]
     assert spent() == pytest.approx(0.005), "what it cost, in place of what was held"
-    allowed.take(usage, "1.1.1.1")                               # its reader left: its cost is never known
+    limits.take("1.1.1.1")                                       # its reader left: its cost is never known
     assert spent() == pytest.approx(0.025)
-    allowed.take(usage, "2.2.2.2")
-    assert "budget" in str(refused(allowed, usage, "3.3.3.3")), "0.045 is counted, and the next one could pass 0.05"
+    limits.take("2.2.2.2")
+    assert "budget" in str(refused(limits, "3.3.3.3")), "0.045 is counted, and the next one could pass 0.05"
 
 
-def test_no_address_is_stored_and_none_can_be_followed_from_day_to_day(usage):
-    now = [datetime(2026, 12, 25, tzinfo=timezone.utc)]
-    allowed = allowance(now=now)
-    first = allowed.take(usage, "203.0.113.7")
-    now[0] += timedelta(days=1)
-    second = allowed.take(usage, "203.0.113.7")
-    kept = str(usage.execute("SELECT * FROM usage").fetchall())
-    assert "203.0.113.7" not in kept and first.visitor != second.visitor
+def test_no_address_is_stored_and_none_can_be_followed_from_day_to_day(limited, db):
+    clock = [TEN_PM]
+    limits = limited(clock)
+    limits.take("203.0.113.7")
+    clock[0] += 86_400
+    limits.take("203.0.113.7")
+    kept = db.execute("SELECT visitor FROM usage").fetchall()
+    assert len(set(kept)) == 2 and "203.0.113.7" not in str(kept)
 
 
-def test_the_site_counts_a_question_and_what_it_cost(client_for, usage):
-    client = client_for(API_QUESTIONS_PER_DAY=1)
-    done = ask(client, question="What were Apple's total net sales in fiscal 2025?")[-1]
-    assert done["type"] == "done"
-    questions, cost = usage.execute("SELECT questions, cost_usd FROM usage").fetchone()
-    assert questions == 1 and cost == pytest.approx(done["cost"] if done["cost"] is not None else config.API_QUESTION_RESERVE_USD)
-    over = client.post("/ask", json={"question": "Net sales?"})
-    assert over.status_code == 429 and "1 questions a day" in over.json()["detail"] and int(over.headers["retry-after"]) > 0
-    assert "retry_after" not in over.json(), "the message says when; the page would count seconds"
+def test_the_site_counts_a_question_and_what_it_cost(client_for, limited, db):
+    limited([0.0], per_day=2)
+    provider, question = Staged(), "What were Apple's total net sales in fiscal 2025?"
+    provider.usage |= {"model": config.GROQ_MODEL}
+    client, counted = client_for(provider), lambda: db.execute("SELECT questions, cost_usd FROM usage").fetchone()
+    done = ask(client, question=question)[-1]
+    assert done["cost"] > 0 and counted() == (1, pytest.approx(done["cost"]))
+    provider.by_stage["answer"] = ProviderError("the connection dropped")
+    ask(client, question=question)
+    assert counted() == (2, pytest.approx(done["cost"] + config.API_QUESTION_RESERVE_USD)), "it may still be billed"
+    assert "2 questions a day" in client.post("/ask", json={"question": "Net sales?"}).json()["detail"]
 
 
 # --- The deployed site --------------------------------------------------------------
@@ -319,9 +320,8 @@ def test_the_site_serves_the_page_beside_the_api(site):
     assert site.get("/../../.env").status_code == site.get("/nothing").status_code == 404
 
 
-def test_the_site_shows_no_docs_and_checks_no_database_for_a_stranger(site):
+def test_the_site_shows_no_docs(site):
     assert site.get("/docs").status_code == site.get("/openapi.json").status_code == 404
-    assert site.get("/health", params={"deep": 1}).json() == {"status": "ok"}
 
 
 def test_without_its_database_the_service_says_so():
@@ -337,18 +337,10 @@ def test_without_its_database_the_service_says_so():
 
 # --- The other endpoints ------------------------------------------------------------
 
-def test_health_does_not_touch_the_database_unless_asked(client_for, db):
-    lent = []
-    services = Services(lambda: lent.append(1) or nullcontext(db), Staged())
-    with TestClient(api_app.create_app(start=lambda: services)) as client:
-        assert client.get("/health").json() == {"status": "ok"} and lent == []
-        deep = client.get("/health", params={"deep": 1}).json()
-        assert deep["database"] == "ok" and deep["chunks"] > 0 and lent == [1]
-
-
-def test_the_list_of_filings_wakes_the_database_once(client_for, db):
+def test_only_the_list_of_filings_wakes_the_database_and_once(db):
     lent = []
     with TestClient(api_app.create_app(start=lambda: Services(lambda: lent.append(1) or nullcontext(db), Staged()))) as client:
+        assert client.get("/health").json() == {"status": "ok"} and lent == []
         assert client.get("/filings").json() == client.get("/filings").json() and lent == [1]
 
 

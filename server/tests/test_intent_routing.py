@@ -230,12 +230,3 @@ def test_unparseable_source_names_are_listed_as_they_are():
 
     assert prompts.describe_sources(["handbook.pdf"]) == "handbook.pdf"
     assert prompts.describe_sources([]) == "(none)"
-
-
-def test_every_stage_runs_at_temperature_zero():
-    """One question gets one answer (NEO, D8)."""
-    from backend.providers.groq_provider import GroqProvider
-    from utils import config
-
-    provider = GroqProvider(api_key="test")
-    assert all(provider.for_stage(stage).temperature == 0.0 for stage in config.GROQ_STAGES)

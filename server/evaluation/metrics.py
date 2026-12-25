@@ -7,9 +7,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-DEFAULT_MIN_COVERAGE = 0.5
-DEFAULT_RESAMPLES = 10_000
-DEFAULT_SEED = 20261126
+MIN_COVERAGE = 0.5
+SEED = 20261126
 
 
 @dataclass(frozen=True)
@@ -27,23 +26,22 @@ class Range:
 
 # --- Matching chunks to evidence ---------------------------------------------------------
 
-def covers(chunk: Range, span: Range, min_coverage: float = DEFAULT_MIN_COVERAGE) -> bool:
+def covers(chunk: Range, span: Range) -> bool:
     """Does this chunk hold enough of this span to count as having found it?"""
     if chunk.accession != span.accession:
         return False
     overlap = min(chunk.end, span.end) - max(chunk.start, span.start)
     if overlap <= 0:
         return False
-    return overlap / min(chunk.end - chunk.start, span.end - span.start) >= min_coverage
+    return overlap / min(chunk.end - chunk.start, span.end - span.start) >= MIN_COVERAGE
 
 
-def coverage_matrix(retrieved: Sequence[Range], spans: Sequence[Range],
-                    min_coverage: float = DEFAULT_MIN_COVERAGE) -> np.ndarray:
+def coverage_matrix(retrieved: Sequence[Range], spans: Sequence[Range]) -> np.ndarray:
     """A (ranks x spans) boolean matrix: does the chunk at each rank cover each span?"""
     matrix = np.zeros((len(retrieved), len(spans)), dtype=bool)
     for r, chunk in enumerate(retrieved):
         for s, span in enumerate(spans):
-            matrix[r, s] = covers(chunk, span, min_coverage)
+            matrix[r, s] = covers(chunk, span)
     return matrix
 
 
@@ -94,22 +92,20 @@ def ndcg_for(matrix: np.ndarray, k: int) -> float:
     return ndcg_at_k(novel_gains(matrix), np.ones(matrix.shape[1]), k)
 
 
-def score_question(retrieved: Sequence[Range], spans: Sequence[Range], ks: Sequence[int] = (1, 5, 10),
-                   ndcg_k: int = 10, min_coverage: float = DEFAULT_MIN_COVERAGE) -> dict[str, float]:
+def score_question(retrieved: Sequence[Range], spans: Sequence[Range], ks: Sequence[int] = (1, 5, 10)) -> dict[str, float]:
     """Every retrieval metric for one question. All NaN when it has no spans."""
-    matrix = coverage_matrix(retrieved, spans, min_coverage)
+    matrix = coverage_matrix(retrieved, spans)
     scores = {f"recall_at_{k}": recall_at_k(matrix, k) for k in ks}
     scores["reciprocal_rank"] = reciprocal_rank(matrix)
-    scores[f"ndcg_at_{ndcg_k}"] = ndcg_for(matrix, ndcg_k)
+    scores["ndcg_at_10"] = ndcg_for(matrix, 10)
     return scores
 
 
 # --- Across questions: means with confidence intervals ------------------------------------
 
 def bootstrap_ci(values: Sequence[float], statistic: Callable[[np.ndarray], float] = np.mean,
-                 resamples: int = DEFAULT_RESAMPLES, confidence: float = 0.95,
-                 seed: int = DEFAULT_SEED) -> tuple[float, float, float]:
-    """(statistic, low, high): a percentile bootstrap interval over the items."""
+                 resamples: int = 10_000) -> tuple[float, float, float]:
+    """(statistic, low, high): a 95% percentile bootstrap interval over the items."""
     data = np.asarray(values, dtype=float)
     if data.ndim == 1:
         data = data[~np.isnan(data)]
@@ -119,15 +115,14 @@ def bootstrap_ci(values: Sequence[float], statistic: Callable[[np.ndarray], floa
     if n == 0:
         return float("nan"), float("nan"), float("nan")
     point = float(statistic(data))
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(SEED)
     picks = rng.integers(0, n, size=(resamples, n))
     if data.ndim == 1 and statistic is np.mean:
         stats = data[picks].mean(axis=1)                # vectorised fast path
     else:
         stats = np.array([statistic(data[p]) for p in picks])
     stats = stats[~np.isnan(stats)]
-    tail = (1 - confidence) / 2 * 100
-    low, high = np.percentile(stats, [tail, 100 - tail])
+    low, high = np.percentile(stats, [2.5, 97.5])
     return point, float(low), float(high)
 
 
@@ -149,11 +144,9 @@ def cohens_kappa(a: Sequence, b: Sequence) -> float:
     return float("nan") if np.isclose(expected, 1.0) else float((observed - expected) / (1 - expected))
 
 
-def kappa_ci(a: Sequence, b: Sequence, resamples: int = 2_000, confidence: float = 0.95,
-             seed: int = DEFAULT_SEED) -> tuple[float, float, float]:
+def kappa_ci(a: Sequence, b: Sequence) -> tuple[float, float, float]:
     """Cohen's kappa with a bootstrap interval, resampling the rated items."""
     a, b = np.asarray(a), np.asarray(b)
     labels = np.union1d(a, b)
     pairs = np.column_stack([np.searchsorted(labels, a), np.searchsorted(labels, b)]).astype(float)
-    return bootstrap_ci(pairs, statistic=lambda p: cohens_kappa(p[:, 0], p[:, 1]),
-                        resamples=resamples, confidence=confidence, seed=seed)
+    return bootstrap_ci(pairs, statistic=lambda p: cohens_kappa(p[:, 0], p[:, 1]), resamples=2_000)

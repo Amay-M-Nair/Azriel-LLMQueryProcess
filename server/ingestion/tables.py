@@ -50,10 +50,6 @@ class Table:
         """The JSONB stored in `tables.data`."""
         return {"caption": self.caption, "header": self.header, "rows": [asdict(r) for r in self.rows]}
 
-    @property
-    def located(self) -> bool:
-        return self.start_char >= 0
-
 
 def number(cell: str) -> float | None:
     """A printed figure as a number: "$(210,352)" is -210352.0, "4.7%" is 4.7. Anything else (a label, a dash) is None.

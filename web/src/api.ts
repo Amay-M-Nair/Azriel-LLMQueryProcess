@@ -1,10 +1,8 @@
 // The FastAPI service (server/api): its events, the NDJSON reader, and the requests.
 // The event shapes follow server/api/events.py; keep the two in step.
 
-export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api";
-
 export type Period = { ticker: string | null; fiscal_year: number | null; fiscal_period: string | null };
-export type Facets = { periods: Period[]; metric: string | null };
+type Facets = { periods: Period[]; metric: string | null };
 
 export type Source = {
   n: number;
@@ -17,21 +15,14 @@ export type Source = {
   chunk_id: string;
   start_char: number;
   end_char: number;
-  section?: string | null;
-  kind?: string;
+  section: string | null;
+  kind: string;
   score: number;
   text: string;
 };
 
-export type Claim = { text: string; citations: number[] };
-export type Answer = { claims: Claim[]; declined: boolean; decline_reason: string | null };
-
-export type Tokens = {
-  prompt_tokens?: number;
-  cached_tokens?: number;
-  completion_tokens?: number;
-  reasoning_tokens?: number;
-};
+type Claim = { text: string; citations: number[] };
+type Answer = { claims: Claim[]; declined: boolean; decline_reason: string | null };
 
 export type RouteEvent = {
   type: "route";
@@ -40,15 +31,15 @@ export type RouteEvent = {
   searched_for: string;
   rewritten: boolean;
   facets: Facets | null;
-  split?: { steps: string[]; worked: string[] } | null;
+  split: { steps: string[]; worked: string[] } | null;
 };
 
-export type DoneEvent = {
+type DoneEvent = {
   type: "done";
   seconds: Record<string, number>;
   total_seconds: number;                                  // up to the answer: what the reader waited for
-  after_seconds?: number;                                 // the verdict, after the answer (7.4)
-  tokens: Tokens;
+  after_seconds: number;                                  // the verdict, after the answer (7.4)
+  tokens: { prompt_tokens: number; cached_tokens: number; completion_tokens: number; reasoning_tokens: number };
   cost: number | null;
   api_calls: number;
   invalid_replies: number;
@@ -63,12 +54,12 @@ export type ClaimMark = {
   by: string;                                             // verifier, checker, both or none
 };
 
-export type VerdictEvent = {
+type VerdictEvent = {
   type: "verdict";
   verdict: string;                                        // supported, partly unsupported, declined or unchecked
-  counts?: Record<string, number>;
-  reason?: string;
-  claims?: ClaimMark[];
+  counts: Record<ClaimMark["status"], number>;
+  reason: string;
+  claims: ClaimMark[];
 };
 
 export type AskEvent =
@@ -80,7 +71,7 @@ export type AskEvent =
   | { type: "message"; text: string }
   | VerdictEvent
   | DoneEvent
-  | { type: "error"; message: string; retry_after?: number };
+  | { type: "error"; message: string };
 
 /** One question and everything the stream said about it. */
 export type Turn = {
@@ -93,10 +84,9 @@ export type Turn = {
   text: string;
   answer?: Answer;
   message?: string;
-  verdict?: string;
-  verdictInfo?: VerdictEvent;
+  verdict?: VerdictEvent;
   done?: DoneEvent;
-  error?: { message: string; retry_after?: number };
+  error?: string;
 };
 
 export function newTurn(id: number, question: string): Turn {
@@ -119,11 +109,11 @@ export function apply(turn: Turn, event: AskEvent): Turn {
     case "message":
       return { ...turn, message: event.text };
     case "verdict":
-      return { ...turn, verdict: event.verdict, verdictInfo: event };
+      return { ...turn, verdict: event };
     case "done":
       return { ...turn, done: event, status: "done" };
     case "error":
-      return { ...turn, error: { message: event.message, retry_after: event.retry_after }, status: "error" };
+      return { ...turn, error: event.message, status: "error" };
     default:
       return turn; // an event type this page does not know yet is ignored
   }
@@ -133,7 +123,7 @@ export function apply(turn: Turn, event: AskEvent): Turn {
 export function endTurn(turn: Turn, stopped: boolean): Turn {
   if (turn.status !== "working") return turn;
   if (stopped) return { ...turn, status: "stopped" };
-  return { ...turn, status: "error", error: { message: "The answer stream ended early." } };
+  return { ...turn, status: "error", error: "The answer stream ended early." };
 }
 
 /** Each JSON object of a newline-delimited stream, as it arrives. */
@@ -171,7 +161,7 @@ export type FilterChoice = {
 
 export const NO_FILTER: FilterChoice = { tickers: [], forms: [], fiscal_years: [], fiscal_periods: [] };
 
-export type HistoryTurn = { question: string; answer: string };
+type HistoryTurn = { question: string; answer: string };
 
 // The API's caps (server/utils/config.py): 4 turns of history, 4,000 characters an answer.
 const MAX_HISTORY_TURNS = 4;
@@ -195,11 +185,6 @@ export function answerText(turn: Turn): string {
   return turn.text || turn.message || "";
 }
 
-function emptyToNull(filters: FilterChoice): FilterChoice | null {
-  const any = filters.tickers.length || filters.forms.length || filters.fiscal_years.length || filters.fiscal_periods.length;
-  return any ? filters : null;
-}
-
 /** Ask a question; `onEvent` gets each event in order. Problems arrive as an error event. */
 export async function ask(
   question: string,
@@ -210,15 +195,15 @@ export async function ask(
 ): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/ask`, {
+    response = await fetch("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, history, filters: emptyToNull(filters) }),
+      body: JSON.stringify({ question, history, filters }),
       signal,
     });
   } catch (error) {
     if (signal?.aborted) return;
-    onEvent({ type: "error", message: "The service could not be reached. Is the API running?" });
+    onEvent({ type: "error", message: "The service could not be reached. Please try again in a moment." });
     return;
   }
   if (!response.ok || !response.body) {
@@ -235,20 +220,13 @@ export async function ask(
 
 async function errorFrom(response: Response): Promise<AskEvent> {
   let detail: unknown = null;
-  let retryAfter: number | undefined;
   try {
-    const body = await response.json();
-    detail = body.detail;
-    retryAfter = body.retry_after;
+    detail = (await response.json()).detail;
   } catch {
     /* not JSON */
   }
-  if (response.status === 429) {
-    // A short wait comes in seconds; for the day's limits the service says in words when to come back.
-    const words = retryAfter === undefined && typeof detail === "string" ? detail : "Too many questions for now.";
-    return { type: "error", message: words, retry_after: retryAfter };
-  }
-  if (response.status === 503 && typeof detail === "string") return { type: "error", message: detail };
+  // Over a limit, or no database: the service says so in its own words.
+  if ((response.status === 429 || response.status === 503) && typeof detail === "string") return { type: "error", message: detail };
   if (response.status === 413) return { type: "error", message: "That question is too long." };
   if (response.status === 422 && Array.isArray(detail)) {
     const first = detail[0] as { msg?: string; loc?: unknown[] } | undefined;
@@ -270,7 +248,7 @@ export type Filing = {
 };
 
 export async function fetchFilings(signal?: AbortSignal): Promise<Filing[]> {
-  const response = await fetch(`${API_URL}/filings`, { signal });
+  const response = await fetch("/filings", { signal });
   if (!response.ok) throw new Error(`GET /filings answered ${response.status}`);
   const body = (await response.json()) as { filings: Filing[] };
   return body.filings;

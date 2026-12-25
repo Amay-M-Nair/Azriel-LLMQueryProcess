@@ -9,10 +9,15 @@ import argparse
 import hashlib
 import re
 import sys
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Iterator
 
 import psycopg
+from pgvector.psycopg import register_vector
+
+from db import connection
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 FILE_NAME = re.compile(r"^(\d{3})_([a-z0-9_]+)\.sql$")
@@ -125,9 +130,17 @@ def status(conn: psycopg.Connection, directory: Path = MIGRATIONS_DIR) -> list[s
     return [f"{'applied' if m.version in done else 'pending'}  {m.label}" for m in migrations]
 
 
-def main(argv: list[str] | None = None) -> int:
-    from db import connection
+@contextmanager
+def up_to_date(variable: str) -> Iterator[psycopg.Connection]:
+    """That database with every migration applied and pgvector's types registered (the first migration creates them)."""
+    with connection.connect(variable, register_vector=False) as conn:
+        newly = migrate(conn)
+        print(f"{variable}: applied {', '.join(newly)}" if newly else f"{variable}: its schema is already up to date")
+        register_vector(conn)
+        yield conn
 
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m db.migrate", description=__doc__.split("\n\n")[0])
     parser.add_argument("--test", action="store_true", help="the Neon test branch (TEST_DATABASE_URL)")
     parser.add_argument("--status", action="store_true", help="list applied and pending, change nothing")
@@ -135,15 +148,15 @@ def main(argv: list[str] | None = None) -> int:
 
     variable = connection.TEST if args.test else connection.LIVE
     try:
-        with connection.connect(variable, register_vector=False) as conn:
-            if args.status:
-                print("\n".join(status(conn)) or "no migrations")
-                return 0
-            newly = migrate(conn)
+        if args.status:
+            with connection.connect(variable, register_vector=False) as conn:
+                print("\n".join(status(conn)))
+        else:
+            with up_to_date(variable):
+                pass
     except (MigrationError, connection.DatabaseNotConfigured) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    print(f"{variable}: applied {', '.join(newly)}" if newly else f"{variable}: already up to date")
     return 0
 
 

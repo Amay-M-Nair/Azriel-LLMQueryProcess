@@ -145,7 +145,7 @@ def test_the_golden_table_figures_are_in_the_extracted_tables():
                 html = path.read_bytes().decode("utf-8", errors="replace")
                 extracted[span.accession] = tables.extract(html, filings.load_filing_text(path, f["sha256"]), f["form"])
             table = next((t for t in extracted[span.accession]
-                          if t.located and t.start_char <= span.start_char < t.end_char), None)
+                          if t.start_char <= span.start_char < t.end_char), None)
             if table is None:
                 problems.append(f"{case.id}#{k}: in no extracted table")
                 continue

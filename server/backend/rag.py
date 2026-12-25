@@ -1,19 +1,10 @@
 """The answer, from the excerpts (every claim cites one) or, for a general question, from the model alone."""
 
 from backend import filters, refusal
-from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady, get_provider
+from backend.llm import InvalidReply, Provider, get_provider
 from ingestion.chunker import Chunk
 from schemas import Answer
-from utils import config, prompts
-
-__all__ = [
-    "InvalidReply",
-    "ProviderError",
-    "ProviderNotReady",
-    "answer",
-    "build_prompt",
-    "direct_answer",
-]
+from utils import prompts
 
 
 def build_prompt(
@@ -29,7 +20,7 @@ def build_prompt(
 
     preamble = ""
     if history:
-        conversation = prompts.history_block(history, config.HISTORY_TURNS)
+        conversation = prompts.history_block(history)
         preamble = f"Conversation so far:\n{conversation}\n\n---\n\n"
 
     calculated = f"---\n\n{worked}\n\n" if worked else ""
@@ -45,7 +36,6 @@ def answer(
     question: str,
     retrieved: list[tuple[Chunk, float]],
     provider: Provider | None = None,
-    length: str = prompts.DEFAULT_LENGTH,
     history: list[dict] | None = None,
     worked: str | None = None,
     figures: list | None = None,
@@ -59,11 +49,11 @@ def answer(
     from backend import decompose
 
     provider = (provider or get_provider()).for_stage("answer")
-    system, prompt = prompts.rag_system(length), build_prompt(question, retrieved, history, worked)
+    system, prompt = prompts.rag_system(), build_prompt(question, retrieved, history, worked)
     reply = provider.complete_validated(system, prompt, Answer, sources=len(retrieved))
     if missing := decompose.unstated(reply, figures or []):
         problems = prompts.WORKED_RETRY.format(figures="; ".join(w for w, _ in figures), missing="; ".join(missing))
-        # Counted like a reply that did not validate: a call the stage did not plan.
+        # On the trace like a reply that did not validate: both are asked again.
         provider._report_invalid({"schema": "Answer", "attempt": 1, "retried": True,
                                   "error": f"worked figures not stated: {'; '.join(missing)}"})
         try:
@@ -77,15 +67,8 @@ def answer(
     return reply.model_copy(update={"decline_reason": refusal.worded(reply.decline_reason)})
 
 
-def direct_answer(
-    question: str,
-    history: list[dict] | None = None,
-    provider: Provider | None = None,
-    length: str = prompts.DEFAULT_LENGTH,
-) -> Answer:
+def direct_answer(question: str, history: list[dict] | None = None, provider: Provider | None = None) -> Answer:
     """Answer from the model's own knowledge: claims with no citations."""
     provider = (provider or get_provider()).for_stage("answer")
-    system, user = prompts.direct_prompt(
-        question, history or [], config.HISTORY_TURNS, length
-    )
+    system, user = prompts.direct_prompt(question, history or [])
     return provider.complete_validated(system, user, Answer, sources=0)

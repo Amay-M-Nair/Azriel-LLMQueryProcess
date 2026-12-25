@@ -186,7 +186,7 @@ def stream(monkeypatch, services, tracing_on=True):
     monkeypatch.setattr(config, "TRACING", tracing_on)
     threads, log_question = [], tracing.log_question
     monkeypatch.setattr(tracing, "log_question", lambda *a: threads.append(log_question(*a)))
-    events = [json.loads(line) for line in ask_events(QUESTION, [], None, services)]
+    events = [json.loads(line) for line in ask_events(QUESTION, [], None, services, lambda _cost: None)]
     for thread in filter(None, threads):
         thread.join()
     return events, [t for t in threads if t]
@@ -287,7 +287,7 @@ def test_a_results_file_is_one_mlflow_run_with_its_settings_and_metrics(mlflow_s
 def test_a_bad_answer_is_traced_to_its_failing_stage(mlflow_store, run_of):
     unfound, misread, good = text_cases(3)
     follow_up = next(c for c in CASES.values() if c.type.value == "follow_up")
-    gold = next(iter(failures.gold_periods(follow_up)))
+    gold = next(iter(follow_up.periods))
     other = {"periods": [{"ticker": gold[0], "fiscal_year": 1999, "fiscal_period": gold[2]}], "metric": None}
     records = [cached(unfound, given=False), cached(misread), cached(good, response=good.answer, answer={"claims": [{"text": good.answer, "citations": [1]}], "declined": False}),
                cached(follow_up, given=False, facets=other)]

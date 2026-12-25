@@ -23,9 +23,6 @@ log = logs.get(__name__)
 
 SNAPSHOT = config.PROJECT_ROOT / "evaluation" / "snapshot.json"
 
-# Many industries and kinds of fiscal year, so nothing can be tuned to one company's layout or calendar. The first six
-# are version 1; the other nine came with version 2 (owner, 2026-12-25).
-DEFAULT_COMPANIES = config.TRACKED_TICKERS
 YEARS = 3
 PERIODS = ("Q1", "Q2", "Q3", "FY")
 
@@ -66,14 +63,14 @@ def order_problems(year: int, periods: dict[str, Download]) -> list[str]:
     return problems
 
 
-def pick(ticker: str, downloads: list[Download], years: int = YEARS) -> list[Download]:
-    """The newest `years` complete fiscal years for one company, checked."""
+def pick(ticker: str, downloads: list[Download]) -> list[Download]:
+    """The newest `YEARS` complete fiscal years for one company, checked."""
     complete = complete_years(downloads)
-    chosen = sorted(complete, reverse=True)[:years]
-    if len(chosen) < years:
+    chosen = sorted(complete, reverse=True)[:YEARS]
+    if len(chosen) < YEARS:
         have = sorted({d.fiscal_year for d in downloads})
         raise SnapshotError(
-            f"{ticker}: only {len(chosen)} complete fiscal year(s) {sorted(chosen)} among {have}; need {years}"
+            f"{ticker}: only {len(chosen)} complete fiscal year(s) {sorted(chosen)} among {have}; need {YEARS}"
         )
     problems = [p for y in chosen for p in order_problems(y, complete[y])]
     if problems:
@@ -90,21 +87,20 @@ def entry(d: Download) -> dict:
     )}
 
 
-def build(client: EdgarClient, tickers=DEFAULT_COMPANIES, years: int = YEARS,
-          today: date | None = None) -> dict:
+def build(client: EdgarClient, tickers=config.TRACKED_TICKERS, today: date | None = None) -> dict:
     """Pick each company's newest complete fiscal years from EDGAR and pin them. A filing's fiscal year is only known
     once its cover has been read, so everything since a year before the oldest wanted one is downloaded."""
     today = today or date.today()
-    since = date(today.year - years - 1, 1, 1)
+    since = date(today.year - YEARS - 1, 1, 1)
     filings = []
     for ticker in tickers:
         ticker = normalise_ticker(ticker)
         listed = client.list_filings(ticker, since=since)
         downloads = [client.download(f) for f in listed]
-        chosen = pick(ticker, downloads, years)
+        chosen = pick(ticker, downloads)
         log.info("%s: fiscal %s", ticker, ", ".join(str(y) for y in sorted({d.fiscal_year for d in chosen})))
         filings.extend(entry(d) for d in chosen)
-    return {"companies": [normalise_ticker(t) for t in tickers], "years": years, "filings": filings}
+    return {"companies": [normalise_ticker(t) for t in tickers], "years": YEARS, "filings": filings}
 
 
 def with_version(new: dict, old: dict | None, today: date | None = None) -> dict:
@@ -186,7 +182,7 @@ def main(argv: list[str]) -> int:
     try:
         if args.build is not None:
             with EdgarClient() as client:
-                new = build(client, tuple(args.build) or DEFAULT_COMPANIES)
+                new = build(client, tuple(args.build) or config.TRACKED_TICKERS)
             old = load() if SNAPSHOT.exists() else None
             snapshot = with_version(new, old)
             save(snapshot)

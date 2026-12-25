@@ -11,6 +11,7 @@ import httpx
 import openai
 import pytest
 
+from backend import pricing
 from backend.providers import groq_provider
 from backend.providers.base import InvalidReply, OutOfTokens, ProviderError, ProviderNotReady, schema_instruction
 from backend.providers.groq_provider import GroqProvider
@@ -27,10 +28,11 @@ ANSWER = json.dumps({"claims": [{"text": "Net sales were $478,834 million.", "ci
 A_DAY = 3600      # a rate limit asking for this long is Groq's daily cap
 
 
-def completion(content=INTENT, finish="stop"):
-    usage = SimpleNamespace(prompt_tokens=100, completion_tokens=60,
-                            completion_tokens_details=SimpleNamespace(reasoning_tokens=40),
-                            prompt_tokens_details=SimpleNamespace(cached_tokens=64))
+USAGE = SimpleNamespace(prompt_tokens=100, completion_tokens=60, completion_tokens_details=SimpleNamespace(reasoning_tokens=40),
+                        prompt_tokens_details=SimpleNamespace(cached_tokens=64))
+
+
+def completion(content=INTENT, finish="stop", usage=USAGE):
     return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content), finish_reason=finish)],
                            usage=usage)
 
@@ -108,7 +110,7 @@ def test_an_invalid_reply_keeps_what_a_retry_needs(hosts):
     hosts({STRONG: [completion(bad)]})
     with pytest.raises(InvalidReply, match="must say what the excerpts do not cover") as caught:
         GroqProvider().complete_structured("s", "q", Answer, sources=5)
-    assert caught.value.raw == bad and caught.value.schema is Answer
+    assert caught.value.raw == bad
     assert isinstance(caught.value, ProviderError), "callers that fall back on ProviderError still do"
 
 
@@ -119,14 +121,17 @@ def test_usage_is_metered_with_its_stage(hosts):
     ask(GroqProvider().metered(seen.append).for_stage("classify"))
     assert seen == [{"model": CHEAP, "host": "groq", "prompt_tokens": 100, "cached_tokens": 64,
                      "completion_tokens": 60, "reasoning_tokens": 40, "stage": "classify"}]
+    hosts({CHEAP: [completion(usage=None)]})
+    ask(GroqProvider().metered(seen.append).for_stage("classify"))
+    assert pricing.call_cost(seen[1]) is None, "a call that reported no usage is unpriced, not free"
 
 
 @pytest.mark.roadmap("0.6")
 def test_each_stage_gets_its_model_and_effort_on_a_copy():
-    provider = GroqProvider(api_key="typed")
+    provider = GroqProvider()
     for stage, (model, effort) in config.GROQ_STAGES.items():
         staged = provider.for_stage(stage)
-        assert (staged.model, staged.reasoning_effort, staged.api_key) == (model, effort, "typed")
+        assert (staged.model, staged.reasoning_effort, staged.temperature) == (model, effort, 0.0), "one question gets one answer (D8)"
     assert provider.for_stage("not-a-stage").model == STRONG
     assert (provider.model, provider.reasoning_effort) == (STRONG, config.GROQ_REASONING_EFFORT)
 
@@ -167,7 +172,6 @@ def test_a_reply_lost_to_the_token_limit_is_explained(hosts, reply, says):
 
 def test_the_key(monkeypatch, capsys):
     monkeypatch.setenv("GROQ_API_KEY", "gsk-from-env")
-    assert GroqProvider(api_key=" typed ").check_ready() == "typed", "a typed key wins over the environment's"
     assert check.main([]) == 0
     printed = capsys.readouterr().out
     assert "groq       READY" in printed and "gsk-from-env" not in printed
@@ -180,14 +184,13 @@ def test_the_key(monkeypatch, capsys):
 
 def test_a_rate_limited_120b_goes_to_bedrock_before_the_cheap_model(hosts):
     on_groq, on_bedrock, slept = hosts({STRONG: [refused(429, A_DAY)], CHEAP: []}, {TWIN: [completion()]})
-    provider = GroqProvider(temperature=0.0)
-    ask(provider)
+    ask()
     sent = on_bedrock.requests[0]
     assert [r["model"] for r in on_groq.requests] == [STRONG]
     assert sent["model"] == TWIN and sent["reasoning_effort"] == config.GROQ_REASONING_EFFORT
     assert "include_reasoning" not in sent and "response_format" not in sent, "Bedrock does not enforce a schema"
     assert sent["messages"][0]["content"] == "sys\n\n" + schema_instruction(IntentResult), "so the prompt holds it"
-    assert provider.last_usage["host"] == "bedrock" and slept == [], "the app never waits while Bedrock is free"
+    assert slept == [], "the app never waits while Bedrock is free"
 
 
 def test_a_rate_limited_20b_stage_goes_to_its_twin(hosts):

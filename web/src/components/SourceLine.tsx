@@ -1,17 +1,15 @@
 import type { Source } from "../api";
-import { looksLikeTable } from "../citations";
+import { isTable } from "../citations";
 
 export function SourceLine({ source, cited }: { source: Source; cited: boolean }) {
+  const table = isTable(source);
   return (
     <span className="source-line">
       <span className={cited ? "n cited" : "n"}>{source.n}</span>
       <span className="filing">{source.filing}</span>
       {source.section && <span className="section">{source.section}</span>}
-      {(() => {
-        const table = source.kind === "table" || looksLikeTable(source.text);
-        return <span className={table ? "kind table" : "kind"}>{table ? "Table" : "Passage"}</span>;
-      })()}
-      <span className="score" title="Reranker score">
+      <span className={table ? "kind table" : "kind"}>{table ? "Table" : "Passage"}</span>
+      <span className="score" title="Search score">
         {source.score.toFixed(3)}
       </span>
     </span>

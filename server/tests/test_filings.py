@@ -8,6 +8,7 @@ from ingestion import filings
 from ingestion.chunker import chunk_text
 from ingestion.document_loader import html_text
 from tests.test_db_ingest import make_source
+from utils import config
 
 pytestmark = pytest.mark.roadmap("1.3")
 
@@ -88,7 +89,7 @@ def test_every_chunk_names_its_filing_and_where_it_sits_in_it(tmp_path):
 
 def test_the_smallest_pinned_filing_of_each_company_is_chunked_as_neon_holds_it():
     pinned = snap.load()["filings"]
-    smallest = [min((f for f in pinned if f["ticker"] == t), key=lambda f: f["size"]) for t in snap.DEFAULT_COMPANIES]
+    smallest = [min((f for f in pinned if f["ticker"] == t), key=lambda f: f["size"]) for t in config.TRACKED_TICKERS]
     paths = snap.paths({"filings": smallest})
     if not all(p.exists() for p in paths):
         pytest.skip("pinned filings missing: run  python -m evaluation.snapshot --fresh  (from server/)")

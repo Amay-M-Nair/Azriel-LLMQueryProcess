@@ -139,8 +139,6 @@ def append_log(report: RefreshReport, path=LOG_PATH) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from pgvector.psycopg import register_vector
-
     from db import connection, migrate
 
     parser = argparse.ArgumentParser(prog="python -m db.refresh", description=__doc__.split("\n\n")[0])
@@ -152,12 +150,7 @@ def main(argv: list[str] | None = None) -> int:
 
     variable = connection.TEST if args.test else connection.LIVE
     try:
-        with connection.connect(variable, register_vector=False) as conn:
-            if not args.dry_run:
-                applied = migrate.migrate(conn)
-                if applied:
-                    print(f"{variable}: applied {', '.join(applied)}")
-            register_vector(conn)
+        with connection.connect(variable) if args.dry_run else migrate.up_to_date(variable) as conn:
             conn.autocommit = True
             report = refresh(conn, args.ticker, dry_run=args.dry_run, on_progress=lambda m: print(m, flush=True))
     except (migrate.MigrationError, connection.DatabaseNotConfigured) as error:

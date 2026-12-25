@@ -15,7 +15,6 @@ import json
 import re
 import sys
 from dataclasses import dataclass
-from pathlib import Path
 
 from utils import config
 
@@ -92,12 +91,10 @@ def render_status(phases: list[Phase]) -> str:
     return "\n".join(rows)
 
 
-def load_results(directory: Path = RESULTS_DIR) -> list[dict]:
+def load_results() -> list[dict]:
     """Results files in run order (the `order` field, then file name)."""
-    if not directory.exists():
-        return []
     results = []
-    for path in sorted(directory.glob("*.json")):
+    for path in sorted(RESULTS_DIR.glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
         if "configuration" in data:          # other JSON (e.g. the memory spike) is not a row
             results.append(data)
@@ -150,14 +147,12 @@ def render(text: str, results: list[dict] | None = None) -> str:
     return replace_block(text, "results", render_results(load_results() if results is None else results))
 
 
-def update(outcomes: dict[str, bool] | None = None, path: Path = ROADMAP) -> bool:
+def update(outcomes: dict[str, bool]) -> bool:
     """Apply test outcomes and re-render. Returns True if the file changed."""
-    if not path.exists():
-        return False
-    before = path.read_text(encoding="utf-8")
-    after = render(apply_outcomes(before, outcomes or {}))
+    before = ROADMAP.read_text(encoding="utf-8")
+    after = render(apply_outcomes(before, outcomes))
     if after != before:
-        path.write_text(after, encoding="utf-8")
+        ROADMAP.write_text(after, encoding="utf-8")
     return after != before
 
 
@@ -165,19 +160,12 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="exit 1 if out of date")
     args = parser.parse_args(argv)
-    current = ROADMAP.read_text(encoding="utf-8")
-    expected = render(current)
     if args.check:
-        if expected != current:
-            print("ROADMAP.md is out of date: run  python -m tools.roadmap")
-            return 1
-        print("ROADMAP.md is up to date")
-        return 0
-    if expected != current:
-        ROADMAP.write_text(expected, encoding="utf-8")
-        print("ROADMAP.md updated")
-    else:
-        print("ROADMAP.md already up to date")
+        current = ROADMAP.read_text(encoding="utf-8")
+        stale = render(current) != current
+        print("ROADMAP.md is out of date: run  python -m tools.roadmap" if stale else "ROADMAP.md is up to date")
+        return int(stale)
+    print("ROADMAP.md updated" if update({}) else "ROADMAP.md already up to date")
     return 0
 
 

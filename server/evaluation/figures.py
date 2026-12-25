@@ -12,15 +12,11 @@ from __future__ import annotations
 import re
 
 from evaluation import golden
-from utils import numbers
+from utils.numbers import Figure, figures_in, same
 
 MULTI_HOP_TYPE = "cross_period"
 
 _CITATION = re.compile(r"\[\d+(?:\s*,\s*\d+)*\]")
-
-Figure = numbers.Figure
-figures_in = numbers.figures_in
-_same = numbers.same
 
 
 def answer_text(record: dict) -> str:
@@ -50,9 +46,9 @@ def check(case: golden.GoldenCase, record: dict) -> dict | None:
     if not reference:
         return None
     stated = figures_in(answer_text(record))
-    missing = [f for f in reference if not any(_same(s, f) for s in stated)]
+    missing = [f for f in reference if not any(same(s, f) for s in stated)]
     return {"reference": len(reference), "found": len(reference) - len(missing),
-            "headline": any(_same(s, headline(case)) for s in stated), "missing": [f"{v:g}" for v, _ in missing]}
+            "headline": any(same(s, headline(case)) for s in stated), "missing": [f"{v:g}" for v, _ in missing]}
 
 
 def scores(case: golden.GoldenCase, record: dict) -> dict[str, float | None]:

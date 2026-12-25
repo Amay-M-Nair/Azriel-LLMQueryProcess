@@ -26,13 +26,12 @@ from ingestion.pipeline import interleave, retrieve
 from schemas import (Answer, AskedPeriod, Calculation, Decomposition, QueryFacets, StepFigure, StepFigures,
                      SubQuestion)
 from utils import logs, prompts
-from utils.numbers import numbers_in
+from utils.numbers import Figure, numbers_in, same
 
 log = logs.get(__name__)
 
 PLANNED = "planned by the model"
 PLANNED_SHORTER = "planned by the model at medium effort, after high effort ran out of tokens"
-READ = "read by the model"
 
 
 @dataclass
@@ -73,15 +72,6 @@ class Split:
     figures_reason: str | None = None
     worked: list[Worked] = field(default_factory=list)
     sources: int = 0                     # how many passages the figures were read from
-
-    @property
-    def cost_a_call(self) -> bool:
-        """The planner's call, which the trace has not counted yet."""
-        return self.reason in (PLANNED, PLANNED_SHORTER)
-
-    @property
-    def figures_cost_a_call(self) -> bool:
-        return self.figures_reason == READ
 
     def record(self) -> dict:
         """What the trace and the evaluation keep."""
@@ -207,7 +197,7 @@ def read_figures(split: Split, retrieved: list[tuple[Chunk, float]], provider: P
                                           [(n, split.plan.steps[n - 1].question) for n in steps])
     split.figures, why = attempt(lambda: provider.for_stage("figures").complete_validated(system, user, StepFigures),
                                  "the figures", "the figures call")
-    split.figures_reason = why or READ
+    split.figures_reason = why or "read by the model"
 
 
 def right_lengths(split: Split, hits: list[facts.FactHit], retrieved: list[tuple[Chunk, float]]) -> list[str]:
@@ -435,38 +425,16 @@ def worked_block(split: Split | None) -> str | None:
 
 # --- 5. Check the answer against the calculator ----------------------------------------------
 
-_NUMBER = re.compile(r"(?<![\w.])\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.,])\d+(?:\.\d+)?")
-_SCALES = (1.0, 1e-3, 1e3)
+def _numbers(text: str) -> list[Figure]:
+    return [(value, places) for value, places, _written, _at in numbers_in(text)]
 
 
-def _numbers(text: str) -> list[tuple[float, int]]:
-    """Each number written in `text`, as (value, decimal places)."""
-    out = []
-    for m in _NUMBER.finditer(text):
-        written = m.group().replace(",", "")
-        out.append((float(written), len(written.split(".")[1]) if "." in written else 0))
-    return out
-
-
-def _states(numbers: list[tuple[float, int]], figure: tuple[float, int]) -> bool:
-    """One of `numbers` is `figure`, rounded to the coarser of the two, or written a thousand times larger or smaller."""
-    value, places = abs(figure[0]), figure[1]
-    for stated, stated_places in numbers:
-        for scale in _SCALES:
-            if scale != 1.0 and stated < 10 and not stated_places:
-                continue
-            tolerance = max(0.5 * 10 ** -places * scale, 0.5 * 10 ** -stated_places) + 1e-9
-            if abs(stated - value * scale) <= tolerance:
-                return True
-    return False
-
-
-def required(split: Split | None) -> list[tuple[str, tuple[float, int]]]:
+def required(split: Split | None) -> list[tuple[str, Figure]]:
     """The figures the answer must state, every result and every figure it was worked out from, as (how it is written,
     (value, decimal places))."""
     if split is None or not split.worked:
         return []
-    out: list[tuple[str, tuple[float, int]]] = []
+    out: list[tuple[str, Figure]] = []
     for n in sorted({n for w in split.worked if w.line for n in w.calculation.inputs}):
         f = _figure(split, n, split.sources)
         if f is not None:
@@ -479,9 +447,9 @@ def required(split: Split | None) -> list[tuple[str, tuple[float, int]]]:
     return out
 
 
-def unstated(answer, figures: list[tuple[str, tuple[float, int]]]) -> list[str]:
+def unstated(answer, figures: list[tuple[str, Figure]]) -> list[str]:
     """The figures `answer` does not state, as written: none when it states them all, or declined."""
     if answer.declined or not figures:
         return []
     numbers = _numbers(" ".join(claim.text for claim in answer.claims))
-    return [written for written, figure in figures if not _states(numbers, figure)]
+    return [written for written, figure in figures if not any(same(stated, figure) for stated in numbers)]

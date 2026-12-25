@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 from evaluation import golden, metrics
+from evaluation.answers import consistent, periods_read
 from evaluation.evaluate import RESULTS_DIR, commit, located, span_ranges
 from evaluation.figures import check as figure_check
 from utils import config, logs
@@ -35,20 +36,9 @@ VERDICTS = ("real", "incomplete", "not_a_failure")
 CAUSES = ["parsing", "retrieval:filter", "retrieval:rewrite", "retrieval:ranking", "wrong_refusal", "generation"]
 
 
-def gold_periods(case: golden.GoldenCase) -> set[tuple]:
-    return {(p.ticker, p.fiscal_year, p.fiscal_period) for p in case.about}
-
-
 def facets_consistent(case: golden.GoldenCase, record: dict) -> bool | None:
     """Whether the facets read fit the golden periods, or None when none were read."""
-    from evaluation.answers import _fits, expand
-
-    if not record.get("facets"):
-        return None
-    asked = expand({(p["ticker"], p["fiscal_year"], p["fiscal_period"]) for p in record["facets"]["periods"]})
-    gold = gold_periods(case)
-    return (bool(asked) and all(any(_fits(a, g) for g in gold) for a in asked)
-            and all(any(_fits(a, g) for a in asked) for g in gold))
+    return consistent(periods_read(record["facets"]), case.periods) if record.get("facets") else None
 
 
 def given_recall(case: golden.GoldenCase, record: dict) -> float:

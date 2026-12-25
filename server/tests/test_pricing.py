@@ -50,7 +50,7 @@ def test_an_answer_record_carries_what_it_cost(tmp_path, monkeypatch):
     from evaluation import golden
     from utils.preprocessing import preprocess
 
-    trace = QueryTrace(query=preprocess("q"), api_calls=1, timings={"retrieve": 0.5, "answer": 2.0},
+    trace = QueryTrace(query=preprocess("q"), timings={"retrieve": 0.5, "answer": 2.0},
                        usage=[{"model": config.GROQ_MODEL, "prompt_tokens": 100, "cached_tokens": 0,
                                "completion_tokens": 10, "reasoning_tokens": 5, "stage": "answer"}])
     seen = {}

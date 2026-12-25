@@ -40,7 +40,7 @@ def live_check() -> bool:
         print(f"  FAILED  {exc}")
         return False
     print(f"  {answer.text()[:200]!r}, {time.monotonic() - started:.1f}s")
-    return intent.from_model and "478,834" in answer.text() and answer.cited == [1]
+    return intent.method == "llm" and "478,834" in answer.text() and answer.cited == [1]
 
 
 def main(argv: list[str]) -> int:

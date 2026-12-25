@@ -32,8 +32,7 @@ export function TurnView({ turn }: { turn: Turn }) {
 
         {turn.error && (
           <div className="error" role="alert">
-            {turn.error.message}
-            {turn.error.retry_after ? ` Try again in ${turn.error.retry_after} s.` : ""}
+            {turn.error}
           </div>
         )}
 
@@ -85,7 +84,7 @@ function AnswerBody({
   onCite: (n: number) => void;
 }) {
   const cite = (n: number, key: string) => <Cite key={key} n={n} source={byN.get(n)} on={open.includes(n)} onClick={onCite} />;
-  const marks = new Map((turn.verdictInfo?.claims ?? []).map((m) => [m.n, m]));
+  const marks = new Map(turn.verdict?.claims.map((m) => [m.n, m]));
 
   // The structured answer (3.3): one claim at a time, each with its citations.
   if (turn.answer && !turn.answer.declined && turn.answer.claims.length) {

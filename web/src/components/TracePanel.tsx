@@ -1,5 +1,5 @@
 import type { Period, Source, Turn } from "../api";
-import { looksLikeTable } from "../citations";
+import { isTable } from "../citations";
 import { routeLabel } from "./SourceLine";
 
 // The stages that run after the reader has the answer, so they are not part of the total
@@ -94,7 +94,7 @@ export function TracePanel({ turn }: { turn: Turn }) {
           <>
             <dt>Chunks</dt>
             <dd>
-              {turn.sources.length} given ({turn.sources.filter((s) => s.kind === "table" || looksLikeTable(s.text)).length} tables
+              {turn.sources.length} given ({turn.sources.filter(isTable).length} tables
               {facts > 0 && `, ${facts} XBRL facts`})
               {scores.length > 0 && (
                 <>
@@ -110,11 +110,11 @@ export function TracePanel({ turn }: { turn: Turn }) {
           <>
             <dt>Tokens</dt>
             <dd>
-              {num(done.tokens.prompt_tokens)} in
-              {done.tokens.cached_tokens ? <span className="muted"> ({num(done.tokens.cached_tokens)} cached)</span> : null}
+              {done.tokens.prompt_tokens.toLocaleString()} in
+              {done.tokens.cached_tokens > 0 && <span className="muted"> ({done.tokens.cached_tokens.toLocaleString()} cached)</span>}
               {" · "}
-              {num(done.tokens.completion_tokens)} out
-              {done.tokens.reasoning_tokens ? <span className="muted"> ({num(done.tokens.reasoning_tokens)} reasoning)</span> : null}
+              {done.tokens.completion_tokens.toLocaleString()} out
+              {done.tokens.reasoning_tokens > 0 && <span className="muted"> ({done.tokens.reasoning_tokens.toLocaleString()} reasoning)</span>}
             </dd>
             <dt>Cost</dt>
             <dd>
@@ -183,10 +183,6 @@ function ScoreBars({ scores }: { scores: number[] }) {
       ))}
     </span>
   );
-}
-
-function num(n: number | undefined): string {
-  return (n ?? 0).toLocaleString();
 }
 
 function money(dollars: number): string {

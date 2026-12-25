@@ -1,12 +1,11 @@
 """Read what a filing question is about: companies, fiscal periods, the figure."""
 
+import re
 from dataclasses import dataclass
 
 from backend.llm import Provider, attempt
 from schemas import QueryFacets
-from utils import prompts
-
-READ = "read by the model"
+from utils import config, prompts
 
 
 @dataclass
@@ -16,10 +15,11 @@ class Facets:
     result: QueryFacets | None
     reason: str
 
-    @property
-    def cost_a_call(self) -> bool:
-        """A call the trace has not counted; an invalid reply is counted as it happens."""
-        return self.reason == READ
+
+def companies_in(text: str) -> list[str]:
+    """The tracked companies a text names, by any of their names ("J&J", "Johnson & Johnson")."""
+    return [ticker for ticker, names in config.COMPANY_NAMES.items()
+            if any(re.search(rf"\b{re.escape(name)}\b", text, re.IGNORECASE) for name in names)]
 
 
 def extract(question: str, provider: Provider | None = None) -> Facets:
@@ -32,4 +32,4 @@ def extract(question: str, provider: Provider | None = None) -> Facets:
     system, user = prompts.facets_prompt(question)
     reply, why = attempt(lambda: provider.for_stage("facets").complete_validated(system, user, QueryFacets),
                          "the facets", "facets call")
-    return Facets(reply, why or READ)
+    return Facets(reply, why or "read by the model")

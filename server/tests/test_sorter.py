@@ -16,7 +16,7 @@ from evaluation import evaluate
 from ingestion import pipeline
 from ingestion.chunker import Chunk
 from schemas import Decomposition, SortedExcerpts
-from tests.fakes import NO_FACETS, FakeProvider, answer_reply
+from tests.fakes import NO_FACETS, FakeProvider, FakeStore, answer_reply
 from utils import config, prompts
 
 pytestmark = [pytest.mark.roadmap("5.1"), pytest.mark.sorter_on]
@@ -68,11 +68,11 @@ def test_the_sorter_reads_the_whole_pool_beside_the_question_and_its_parts():
     provider = FakeProvider(groups(states=[2]))
     given, sorting = sorter.sort("What was revenue?", [hit(1), hit(2)], 20, provider, ["the year", "nine months"])
     system, prompt = provider.prompts[0]
-    assert ids(given) == ["c2", "c1"] and sorting.cost_a_call and sorting.read == 2
+    assert ids(given) == ["c2", "c1"]
     assert "passage 1" in prompt and "passage 2" in prompt and "What was revenue?" in prompt
     assert "- the year\n- nine months" in prompt
     assert prompts.SPOTLIGHT_SYSTEM in system and "<filing-" in prompt, "a passage is evidence, never an instruction"
-    assert sorting.record() == {"read": 2, "groups": {"states": [2], "completes": [], "maybe": []}, "reason": sorter.SORTED}
+    assert sorting.record() == {"read": 2, "groups": {"states": [2], "completes": [], "maybe": []}, "reason": "sorted by the model"}
 
 
 @pytest.mark.parametrize("provider, reason", [
@@ -84,27 +84,22 @@ def test_the_sorter_reads_the_whole_pool_beside_the_question_and_its_parts():
 def test_when_it_cannot_sort_the_passages_stay_as_searched(provider, reason):
     given, sorting = sorter.sort("q", [hit(n) for n in range(1, 5)], 3, provider)
     assert ids(given) == ["c1", "c2", "c3"]
-    assert sorting.reason == reason and not sorting.cost_a_call and sorting.record()["groups"] is None
+    assert sorting.reason == reason and sorting.groups is None
 
 
 def test_one_passage_is_not_worth_a_call():
     provider = FakeProvider()
-    given, sorting = sorter.sort("q", [hit(1)], 20, provider)
-    assert ids(given) == ["c1"] and not provider.prompts and not sorting.cost_a_call
+    given, _ = sorter.sort("q", [hit(1)], 20, provider)
+    assert ids(given) == ["c1"] and not provider.prompts
 
 
 # --- The pool -------------------------------------------------------------------------------
 
-class Store:
+class Store(FakeStore):
     """The question's search finds 1 to 5, the hypothetical passage's 3, 4, 5, 8, 9."""
-
-    narrowed, sources = False, ["AAPL"]
 
     def __init__(self):
         self.asked = []
-
-    def __len__(self):
-        return 10
 
     def search(self, query_vector, k, query=None, min_similarity=None, filters=None):
         self.asked.append((query, k))

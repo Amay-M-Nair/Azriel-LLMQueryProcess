@@ -8,7 +8,7 @@ from backend import filters, rag
 from backend.query_processor import answer_now, process
 from ingestion.chunker import Chunk
 from schemas import QueryFacets
-from tests.fakes import FakeProvider, FilingStore, answer_reply, facets_reply
+from tests.fakes import FakeProvider, FakeStore, FilingStore, answer_reply, facets_reply
 from utils import prompts
 
 pytestmark = pytest.mark.roadmap("4.3")
@@ -20,9 +20,7 @@ FILINGS = [  # accession, ticker, form, fiscal year, fiscal period
 ]
 
 
-class Store:
-    narrowed = False
-
+class Store(FakeStore):
     def __init__(self, narrowed=False):
         self.narrowed = narrowed
 
@@ -272,7 +270,7 @@ def test_the_calendar_says_when_the_periods_asked_about_ended():
 
 def test_a_store_without_dates_changes_nothing():
     assert matched("Apple's cash as of June 27, 2026?", ("AAPL", 2026, None), store=Store()) == [("AAPL", 2026, None)]
-    assert filters.dated("as of June 27, 2026", None, Dated()) is None
+    assert filters.settled("as of June 27, 2026", None, Dated()) is None
 
 
 def index():

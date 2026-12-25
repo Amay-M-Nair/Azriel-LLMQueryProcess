@@ -1,6 +1,7 @@
 """Every prompt the system sends, in one file."""
 
 import hashlib
+import re
 from typing import Sequence
 
 from utils import config
@@ -42,8 +43,6 @@ Question:
 def describe_sources(sources: list[str]) -> str:
     """The indexed filings in a line: "AAPL, MSFT (10-K and 10-Q, fiscal 2024-2026)". Names that do not parse are listed
     as they are."""
-    import re
-
     if not sources:
         return "(none)"
     parsed = [re.fullmatch(r"(\S+) (\S+) (?:FY|Q[1-4])(\d{4})", s) for s in sources]
@@ -65,18 +64,21 @@ def intent_prompt(query: str, sources: list[str], history: list[dict] | None = N
 
 # --- Question facets --------------------------------------------------------
 
-FACETS_SYSTEM = """You read a question about SEC filings and say which companies and
-fiscal periods it asks about, and what figure or topic. You do not answer it.
-
-Companies (ticker: names):
-{companies}
+_COMPANIES = "\n".join(f"{ticker}: {', '.join(names)}" for ticker, names in config.COMPANY_NAMES.items())
+_FISCAL_YEARS = f"""Companies (ticker: names):
+{_COMPANIES}
 
 Fiscal years are each company's own, numbered by the calendar year they end in:
 - Apple's ends in late September, Microsoft's on June 30, and Walmart's on
   January 31 (Walmart's fiscal 2026 ended January 31, 2026).
 - Disney's ends around the end of September, and NVIDIA's on the last Sunday of
   January (NVIDIA's fiscal 2026 ended January 25, 2026).
-- The others use the calendar year, so "2025" or "the fourth quarter of 2025" is
+- The others use the calendar year"""
+
+FACETS_SYSTEM = """You read a question about SEC filings and say which companies and
+fiscal periods it asks about, and what figure or topic. You do not answer it.
+
+""" + _FISCAL_YEARS + """, so "2025" or "the fourth quarter of 2025" is
   their fiscal 2025.
 
 Periods:
@@ -97,8 +99,7 @@ FACETS_USER = """Question: {query}"""
 
 
 def facets_prompt(query: str) -> tuple[str, str]:
-    companies = "\n".join(f"{ticker}: {', '.join(names)}" for ticker, names in config.COMPANY_NAMES.items())
-    return FACETS_SYSTEM.format(companies=companies), FACETS_USER.format(query=query)
+    return FACETS_SYSTEM, FACETS_USER.format(query=query)
 
 
 # --- HyDE (ROADMAP 5.3) ------------------------------------------------------
@@ -130,15 +131,7 @@ def hyde_prompt(query: str) -> tuple[str, str]:
 DECOMPOSE_SYSTEM = """You split a question about SEC filings (10-K annual and 10-Q quarterly
 reports) into sub-questions, each answered from one filing. You do not answer it.
 
-Companies (ticker: names):
-{companies}
-
-Fiscal years are each company's own, numbered by the calendar year they end in:
-- Apple's ends in late September, Microsoft's on June 30, and Walmart's on
-  January 31 (Walmart's fiscal 2026 ended January 31, 2026).
-- Disney's ends around the end of September, and NVIDIA's on the last Sunday of
-  January (NVIDIA's fiscal 2026 ended January 25, 2026).
-- The others use the calendar year.
+""" + _FISCAL_YEARS + """.
 
 Which filing reports what:
 - The 10-K (FY) reports the whole year, and the two years before it beside it.
@@ -178,8 +171,7 @@ DECOMPOSE_CALENDAR = "\nWhen their periods ended, from the filings. A date in a 
 
 def decompose_prompt(query: str, facets: str, calendar: Sequence[str] = ()) -> tuple[str, str]:
     dates = DECOMPOSE_CALENDAR + "\n".join(f"- {line}" for line in calendar) if calendar else ""
-    companies = "\n".join(f"{ticker}: {', '.join(names)}" for ticker, names in config.COMPANY_NAMES.items())
-    return (DECOMPOSE_SYSTEM.format(companies=companies, max_steps=config.DECOMPOSE_MAX_STEPS),
+    return (DECOMPOSE_SYSTEM.format(max_steps=config.DECOMPOSE_MAX_STEPS),
             DECOMPOSE_USER.format(query=query, facets=facets, calendar=dates))
 
 
@@ -472,7 +464,7 @@ Rules, in order:
    first: a fact for another period or segment is not the figure asked for, and
    a 10-K tags its earlier years beside its own.
 
-{length}"""
+Be concise and direct: only the claims the question needs."""
 
 DIRECT_SYSTEM = """You are answering from your own knowledge.
 
@@ -484,7 +476,7 @@ not refer to documents you were not shown.
 Where a question turns on something you are unsure of, say so rather than
 presenting a guess as fact. Decline only if you cannot answer at all.
 
-{length}"""
+Be concise and direct: only the claims the question needs."""
 
 REWRITE_SYSTEM = """You rewrite a follow-up question so it can be understood alone.
 
@@ -496,71 +488,26 @@ Change as little as possible. If the question already stands on its own,
 return it unchanged. Never answer it."""
 
 
-# How long an answer should be, by route: a cited answer stays tied to the excerpts at every length.
-LENGTHS = {
-    "Brief": {
-        "rag": "Answer in one or two claims.",
-        "direct": "Answer in one or two claims.",
-    },
-    "Standard": {
-        "rag": "Be concise and direct: only the claims the question needs.",
-        "direct": "Be concise and direct: only the claims the question needs.",
-    },
-    "Thorough": {
-        "rag": (
-            "Cover everything the excerpts say that bears on the question, "
-            "including conditions, exceptions and figures, each as its own "
-            "claim. Length must come from the excerpts having more to say, "
-            "never from restating a point at greater length."
-        ),
-        "direct": (
-            "Explain thoroughly. Give the reasoning, the relevant detail and an "
-            "example where one clarifies, each as its own claim."
-        ),
-    },
-}
-DEFAULT_LENGTH = "Standard"
+def rag_system() -> str:
+    guarded = ANSWER_GUARD_SYSTEM.format(withheld=WITHHELD) if "spotlight" in config.GUARDS else ""
+    return RAG_SYSTEM + spotlight_rules() + guarded
 
 
-def rag_system(length: str = DEFAULT_LENGTH) -> str:
-    setting = LENGTHS.get(length, LENGTHS[DEFAULT_LENGTH])
-    told = RAG_SYSTEM.format(length=setting["rag"]) + spotlight_rules()
-    return told + ANSWER_GUARD_SYSTEM.format(withheld=WITHHELD) if "spotlight" in config.GUARDS else told
-
-
-def direct_system(length: str = DEFAULT_LENGTH) -> str:
-    setting = LENGTHS.get(length, LENGTHS[DEFAULT_LENGTH])
-    return DIRECT_SYSTEM.format(length=setting["direct"])
-
-
-def history_block(history: list[dict], turns: int) -> str:
+def history_block(history: list[dict]) -> str:
     """The last few exchanges, oldest first, as plain text."""
-    lines = []
-    for entry in history[-turns:]:
-        lines.append(f"User: {entry['question']}")
-        answer = entry.get("answer", "")
-        lines.append(f"Assistant: {answer[:400]}")
-    return "\n".join(lines)
+    return "\n".join(f"User: {turn['question']}\nAssistant: {turn.get('answer', '')[:400]}"
+                     for turn in history[-config.HISTORY_TURNS:])
 
 
-def rewrite_prompt(query: str, history: list[dict], turns: int) -> tuple[str, str]:
-    return REWRITE_SYSTEM, (
-        f"Conversation so far:\n{history_block(history, turns)}\n\n"
-        f"Follow-up question:\n{query}\n\n"
-        "Rewritten question:"
-    )
+def rewrite_prompt(query: str, history: list[dict]) -> tuple[str, str]:
+    return REWRITE_SYSTEM, (f"Conversation so far:\n{history_block(history)}\n\n"
+                            f"Follow-up question:\n{query}\n\nRewritten question:")
 
 
-def direct_prompt(
-    query: str, history: list[dict], turns: int, length: str = DEFAULT_LENGTH
-) -> tuple[str, str]:
-    system = direct_system(length)
+def direct_prompt(query: str, history: list[dict]) -> tuple[str, str]:
     if not history:
-        return system, query
-    return system, (
-        f"Conversation so far:\n{history_block(history, turns)}\n\n"
-        f"Question:\n{query}"
-    )
+        return DIRECT_SYSTEM, query
+    return DIRECT_SYSTEM, f"Conversation so far:\n{history_block(history)}\n\nQuestion:\n{query}"
 
 
 RETRY_USER = """{prompt}

@@ -144,7 +144,7 @@ def test_a_failed_table_read_or_checker_leaves_the_other():
     assert v.verdict == "supported" and v.claims[0].by == "checker"
     wrong = answer("Apple's total net sales were $1 million in fiscal 2026.")
     v, checks = verdict.run(wrong, retrieved, [], FakeProvider(raises=ProviderError("down")), Lender())
-    assert v.verdict == "partly unsupported" and not checks.checked
+    assert v.verdict == "partly unsupported" and checks.checks is None
 
 
 def test_a_fact_is_never_looked_for_in_the_stored_tables():
@@ -165,7 +165,8 @@ def test_the_verdict_runs_after_the_answer_and_is_not_the_readers_wait():
     trace = QueryTrace(query=preprocess("What were Apple's total net sales?"))
     trace.retrieved = [(Chunk("Total net sales | $ | 478,834"), 0.9)]
     a = answer("Apple's total net sales were $478,834 million in fiscal 2026.")
-    pieces = list(query_processor._answering(trace, lambda: a, FakeProvider(SUPPORTED_REPLY), Lender())())
+    checker = FakeProvider(SUPPORTED_REPLY).metered(trace.usage.append)
+    pieces = list(query_processor._answering(trace, lambda: a, checker, Lender())())
     assert "".join(pieces).startswith("Apple's total net sales") and trace.verdict.verdict == "supported"
     assert "verdict" in trace.timings and trace.api_calls == 1
     assert trace.total_seconds == pytest.approx(trace.timings["answer"])

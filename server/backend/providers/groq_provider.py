@@ -67,32 +67,18 @@ def _sdk(host: str):
 
 
 class GroqProvider(Provider):
-    def __init__(
-        self,
-        model: str = config.GROQ_MODEL,
-        api_key: str | None = None,
-        reasoning_effort: str = config.GROQ_REASONING_EFFORT,
-        temperature: float = config.GROQ_TEMPERATURE,
-    ):
-        self.model = model
-        self.api_key = (api_key or "").strip() or None      # wins over the environment's
-        self.reasoning_effort = reasoning_effort
-        self.temperature = temperature
+    model, reasoning_effort, temperature = config.GROQ_MODEL, config.GROQ_REASONING_EFFORT, config.GROQ_TEMPERATURE
 
     def for_stage(self, stage: str) -> "GroqProvider":
-        model, effort = config.GROQ_STAGES.get(
-            stage, (config.GROQ_MODEL, config.GROQ_REASONING_EFFORT)
-        )
         staged = copy.copy(self)
-        staged.model, staged.reasoning_effort, staged.last_usage = model, effort, None
-        staged.temperature = config.GROQ_STAGE_TEMPERATURES.get(stage, self.temperature)
         staged.stage = stage
+        staged.model, staged.reasoning_effort = config.GROQ_STAGES.get(stage, (self.model, self.reasoning_effort))
+        staged.temperature = config.GROQ_STAGE_TEMPERATURES.get(stage, self.temperature)
         return staged
 
     def check_ready(self) -> str:
         """The key, or ProviderNotReady."""
-        key = self.api_key or os.environ.get(ENV_VAR)
-        if key:
+        if key := os.environ.get(ENV_VAR):
             return key
         raise ProviderNotReady(
             "No Groq API key found. Get one at https://console.groq.com/keys, "
@@ -219,14 +205,13 @@ class GroqProvider(Provider):
         return text
 
     def _record_usage(self, host: str, model: str, response) -> None:
-        """Bedrock reports neither cached nor reasoning tokens: those count as 0."""
+        """Bedrock reports neither cached nor reasoning tokens: those count as 0. A call with no usage at all is told
+        without its model, which has no price: the question's cost is then unknown, never $0."""
         usage = getattr(response, "usage", None)
-        if usage is None:
-            return
         details = getattr(usage, "completion_tokens_details", None)
         prompt_details = getattr(usage, "prompt_tokens_details", None)
         self._report_usage({
-            "model": model,
+            "model": model if usage else None,
             "host": host,
             "prompt_tokens": getattr(usage, "prompt_tokens", 0) or 0,
             "cached_tokens": getattr(prompt_details, "cached_tokens", 0) or 0,

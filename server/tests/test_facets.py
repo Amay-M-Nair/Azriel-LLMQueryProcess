@@ -51,7 +51,6 @@ def test_the_model_reads_them_from_the_question():
     provider = FakeProvider(APPLE_FY2026)
     read = facets.extract("What was Apple's net income for fiscal 2026?", provider)
     assert read.result.keys() == {("AAPL", 2026, "FY")} and read.result.metric == "net income"
-    assert read.cost_a_call
     system, prompt = provider.prompts[0]
     assert "Apple's net income for fiscal 2026" in prompt
     assert "AAPL: Apple" in system and "January 31" in system, "the companies and their fiscal years"
@@ -66,7 +65,7 @@ def test_an_invalid_reply_is_asked_again_then_left_unknown():
     provider = FakeProvider('{"periods": "AAPL"}', '{"companies": ["AAPL"]}')
     read = facets.extract("What was Apple's net income for fiscal 2026?", provider)
     assert read.result is None and read.reason == "the facets did not validate"
-    assert len(provider.prompts) == 2 and not read.cost_a_call, "counted as invalid replies, not again here"
+    assert len(provider.prompts) == 2
 
 
 def test_a_failed_call_never_sinks_the_question():
@@ -111,8 +110,8 @@ def record(*periods):
 
 
 def test_a_fourth_quarter_covers_the_10k_and_the_q3_10q():
-    assert answers.expand({("AAPL", 2026, "Q4")}) == {("AAPL", 2026, "Q4"), ("AAPL", 2026, "FY"),
-                                                      ("AAPL", 2026, "Q3")}
+    asked = record(("AAPL", 2026, "Q4"))["facets"]
+    assert answers.periods_read(asked) == {("AAPL", 2026, "Q4"), ("AAPL", 2026, "FY"), ("AAPL", 2026, "Q3")}
 
 
 def test_facets_are_scored_exact_consistent_and_by_company():

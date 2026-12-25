@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-from backend.filters import dates_in
+from backend.dates import dates_in, in_words
 from ingestion.chunker import Chunk
 from ingestion.facts import concept_words
 from utils import config
@@ -34,8 +34,6 @@ STOP = {
 } | {word.lower() for names in config.COMPANY_NAMES.values() for name in names for word in name.split()}
 _WORD = re.compile(r"[A-Za-z][A-Za-z0-9]+")
 _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
-_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-           "November", "December")
 
 
 def words(text: str) -> list[str]:
@@ -80,10 +78,6 @@ def wants_durations(question: str, periods: list[str | None]) -> set[str]:
         elif period in ("Q1", "Q2", "Q3") and not found:
             found.add("3M")
     return found
-
-
-def date_words(d: date) -> str:
-    return f"{_MONTHS[d.month - 1]} {d.day}, {d.year}"
 
 
 def show_value(value: float, unit: str, decimals: int | None) -> str:
@@ -145,12 +139,12 @@ class FactHit:
 
     @property
     def period_phrase(self) -> str:
-        end = date_words(self.end)
+        end = in_words(self.end)
         if self.start is None:
             return f"as of {end}"
         return {"3M": f"the three months ended {end}", "6M": f"the six months ended {end}",
                 "9M": f"the nine months ended {end}", "FY": f"the fiscal year ended {end}"}.get(
-                    self.duration or "", f"the period from {date_words(self.start)} to {end}")
+                    self.duration or "", f"the period from {in_words(self.start)} to {end}")
 
     @property
     def scale(self) -> str:

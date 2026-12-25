@@ -14,7 +14,7 @@ from backend.query_processor import answer_now, process
 from ingestion import pipeline
 from ingestion.chunker import Chunk
 from schemas import HypotheticalPassage
-from tests.fakes import NO_FACETS, FakeProvider, answer_reply
+from tests.fakes import NO_FACETS, FakeProvider, FakeStore, answer_reply
 from utils import config, prompts
 
 pytestmark = pytest.mark.roadmap("5.3")
@@ -24,16 +24,11 @@ def chunk(n: int, text: str = "") -> Chunk:
     return Chunk(text=text or f"passage {n}", source="s", page=1, chunk_id=f"c{n}")
 
 
-class Store:
+class Store(FakeStore):
     """Answers each search from a fixed list per vector; records (keyword text, first coordinate)."""
-
-    narrowed, sources = False, ["AAPL 10-K FY2026"]
 
     def __init__(self, by_vector):
         self.by_vector, self.asked = by_vector, []
-
-    def __len__(self):
-        return 10
 
     def search(self, query_vector, k, query=None, min_similarity=None, filters=None):
         self.asked.append((query, float(query_vector[0])))
@@ -74,15 +69,13 @@ def test_write_asks_the_cheap_stage_and_scrubs_the_passage():
     provider = FakeProvider(json.dumps({"passage": "Total net sales increased 6% to $416.2 billion in fiscal 2026."}))
     result = hyde.write("What was Apple's revenue growth in fiscal 2026?", provider=provider)
     assert result.passage == "Total net sales increased X% to $X billion in fiscal 2026."
-    assert result.cost_a_call
     assert provider.prompts[0][1] == "Question: What was Apple's revenue growth in fiscal 2026?"
     assert config.GROQ_STAGES["hyde"] == (config.GROQ_CHEAP_MODEL, "low")
     assert config.GROQ_STAGE_TEMPERATURES["hyde"] == 0.0
 
 
 def test_a_failed_call_searches_the_question_alone():
-    result = hyde.write("q?", provider=FakeProvider(raises=ProviderError("down")))
-    assert result.passage is None and not result.cost_a_call
+    assert hyde.write("q?", provider=FakeProvider(raises=ProviderError("down"))).passage is None
     assert hyde.write("q?", provider=None).passage is None
 
 
@@ -111,7 +104,7 @@ def test_the_pipeline_searches_with_the_passage_beside_the_question(embed):
     plan = process("What was Apple's revenue?", store=store, provider=provider)
     assert plan.trace.hypothetical.passage == "Total net sales were $X billion."
     assert [v for _, v in store.asked] == [1.0, 2.0], "the question's search, then the passage's"
-    assert {c.chunk_id for c, _ in plan.sources} == {"c0", "c1"}
+    assert {c.chunk_id for c, _ in plan.trace.retrieved} == {"c0", "c1"}
     answer_now(plan)
     assert provider.stages == ["facets", "hyde", "answer"] and "hyde" in plan.trace.timings
 

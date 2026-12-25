@@ -71,7 +71,7 @@ def test_a_failed_rewrite_is_logged_without_the_question(captured):
         "what about its " + PRIVATE, history, provider=failing("upstream is down")
     )
     written = "\n".join(captured)
-    assert not result.changed
+    assert PRIVATE in result.query
     assert "rewrite" in written.lower(), "a swallowed failure left no trace"
     assert "BLUEJAY-7741" not in written
 

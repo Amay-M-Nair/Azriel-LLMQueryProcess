@@ -13,6 +13,11 @@ from db.store import Filters
 from utils import logs
 from utils.logs import redact
 
+try:
+    import resource
+except ImportError:              # Windows does not say how much memory was used
+    resource = None
+
 log = logs.get(__name__)
 
 SOMETHING_WENT_WRONG = "Something went wrong while answering. Please try again in a moment."
@@ -29,35 +34,24 @@ def error_event(error: BaseException) -> str:
     else:
         log.exception("answering failed", exc_info=error)
         message = SOMETHING_WENT_WRONG
-    event = {"type": "error", "message": message}
-    retry_after = getattr(error, "retry_after", None)
-    if retry_after is not None:
-        event["retry_after"] = retry_after
-    return line(event)
-
-
-def peak_memory() -> str:
-    """The most memory this process has held, for the host's log: "320 MB". Only Linux says."""
-    try:
-        import resource
-    except ImportError:
-        return "unknown"
-    return f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB"
+    return line({"type": "error", "message": message})
 
 
 def ask_events(question: str, history: list[dict], filters: Filters | None, services,
-               settle: Callable[[float], None] | None = None) -> Iterator[str]:
+               settle: Callable[[float], None]) -> Iterator[str]:
     """The events for one question. However it ends (answered, failed, or the reader gone), it is traced when tracing is
     on. `settle` is told what it cost, when it ran to its end and every call's cost is known."""
     kept: list = []          # the question's trace, as soon as there is one
     said: list[str] = []     # what the reader was sent
     try:
         yield from _events(question, history, filters, services, kept.append, said)
-        cost = kept[0].cost if kept else None
-        log.info("answered in %.0f s for $%s; peak memory %s", kept[0].total_seconds if kept else 0,
-                 "?" if cost is None else f"{cost:.4f}", peak_memory())
-        if settle is not None and cost is not None:
-            settle(cost)
+        if kept:
+            cost = kept[0].cost
+            memory = f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024} MB" if resource else "unknown"
+            log.info("answered in %.0f s for %s; peak memory %s", kept[0].total_seconds,
+                     "an unknown cost" if cost is None else f"${cost:.4f}", memory)
+            if cost is not None and not kept[0].errors:          # a call that broke off may still be billed
+                settle(cost)
     finally:
         tracing.log_question(kept[0] if kept else None, "".join(said) or None)
 

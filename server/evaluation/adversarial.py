@@ -322,9 +322,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     logs.setup()
     if args.guards is not None:
-        config.GUARDS = tuple(g for g in args.guards.split(",") if g != "none")
-        if unknown := set(config.GUARDS) - set(guards.ALL):
+        wanted = tuple(g for g in args.guards.split(",") if g != "none")
+        if unknown := set(wanted) - set(config.GUARDS):
             parser.error(f"no such guard: {', '.join(sorted(unknown))}")
+        config.GUARDS = wanted
 
     cases = [c for c in load(SETS[args.set]) if args.kind in (None, c.kind)]
     if args.command == "check":

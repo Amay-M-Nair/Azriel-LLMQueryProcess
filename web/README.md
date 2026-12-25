@@ -23,8 +23,7 @@ Needs Node.js 26 LTS.
    npm run dev
    ```
 
-3. Open http://localhost:5173. The dev server passes `/api/...` to the API on port 8000.
-   To use another address, set `API_PROXY_TARGET`.
+3. Open http://localhost:5173. The dev server passes the API's paths to port 8000.
 
 ## Build
 
@@ -32,9 +31,8 @@ Needs Node.js 26 LTS.
 npm run build
 ```
 
-This type-checks the code, then writes static files to `dist/`. A deployed build is pointed
-at the API with `VITE_API_URL` (for example `https://api.example.com`), and that page's
-origin must be in the API's `ALLOWED_ORIGINS`.
+This type-checks the code, then writes static files to `dist/`. The deployed service serves
+them itself (`WEB_DIR`; see [deploy/README.md](../deploy/README.md)).
 
 ## Test
 

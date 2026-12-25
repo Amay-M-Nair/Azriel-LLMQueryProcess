@@ -26,67 +26,43 @@ CONTINUATION = re.compile(
 
 @dataclass
 class Rewrite:
-    """The query to search with, and whether it was changed at all."""
+    """The query to search with, and how it came to be."""
 
     query: str
-    original: str
-    changed: bool
     reason: str
-
-    @property
-    def cost_a_call(self) -> bool:
-        return self.reason == "rewritten by the model"
 
 
 def needs_rewriting(query: str, history: list[dict]) -> bool:
     """Cheap test for whether this question leans on the conversation."""
     if not history or not query.strip():
         return False
-    if DANGLING_REFERENCE.search(query):
-        return True
-    if CONTINUATION.match(query):
-        return True
-    return len(query.split()) <= config.SHORT_FOLLOWUP_WORDS
+    return bool(DANGLING_REFERENCE.search(query) or CONTINUATION.match(query)
+                or len(query.split()) <= config.SHORT_FOLLOWUP_WORDS)
 
 
 def looks_degenerate(rewritten: str, original: str) -> bool:
     """Not a rewrite: models asked for one sometimes answer, return the prompt, or explain themselves."""
-    if not rewritten:
-        return True
-    if len(rewritten) > max(len(original) * 4, 200):
-        return True
-    if "\n" in rewritten.strip():
-        return True
-    return False
+    return not rewritten or len(rewritten) > max(len(original) * 4, 200) or "\n" in rewritten.strip()
 
 
-def rewrite(
-    query: str,
-    history: list[dict],
-    provider: Provider | None = None,
-) -> Rewrite:
+def rewrite(query: str, history: list[dict], provider: Provider | None = None) -> Rewrite:
     """Resolve references in `query`, or hand it back untouched."""
-    original = query
-
     if not needs_rewriting(query, history):
-        return Rewrite(query, original, False, "stands on its own")
-
+        return Rewrite(query, "stands on its own")
     if provider is None:
-        return Rewrite(query, original, False, "no provider to rewrite with")
+        return Rewrite(query, "no provider to rewrite with")
 
-    system, user = prompts.rewrite_prompt(query, history, config.HISTORY_TURNS)
+    system, user = prompts.rewrite_prompt(query, history)
     reply, why = attempt(lambda: provider.for_stage("rewrite").complete_validated(system, user, RewriteResult),
                          "the rewrite", "rewrite call")
     if reply is None:
-        return Rewrite(query, original, False, why)
+        return Rewrite(query, why)
 
     # A model sometimes quotes the question it rewrote.
     cleaned = reply.question.strip('"').strip("'").strip()
-    if looks_degenerate(cleaned, original):
+    if looks_degenerate(cleaned, query):
         log.info("discarded an unusable rewrite (%d chars)", len(cleaned))
-        return Rewrite(query, original, False, "the rewrite was unusable")
-
-    if cleaned.lower() == original.strip().lower():
-        return Rewrite(original, original, False, "the model left it unchanged")
-
-    return Rewrite(cleaned, original, True, "rewritten by the model")
+        return Rewrite(query, "the rewrite was unusable")
+    if cleaned.lower() == query.strip().lower():
+        return Rewrite(query, "the model left it unchanged")
+    return Rewrite(cleaned, "rewritten by the model")

@@ -36,7 +36,7 @@ def test_the_first_cause_that_holds_is_the_tag():
 
 def test_a_follow_up_resolved_to_another_period_is_the_rewrites():
     c = case("follow_up")
-    gold = next(iter(failures.gold_periods(c)))
+    gold = next(iter(c.periods))
     wrong = {"periods": [{"ticker": gold[0], "fiscal_year": (gold[1] or 2000) - 3, "fiscal_period": gold[2]}],
              "metric": None}
     assert failures.facets_consistent(c, record(c, facets=wrong)) is False

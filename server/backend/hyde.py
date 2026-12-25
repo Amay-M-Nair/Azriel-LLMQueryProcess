@@ -7,7 +7,6 @@ from backend.llm import Provider, attempt
 from schemas import HypotheticalPassage
 from utils import prompts
 
-WRITTEN = "written by the model"
 #: A number standing on its own, with any currency or percent sign. One joined to letters is a name ("Q3", "10-K").
 FIGURE = re.compile(r"(?<![\w.$-])\$?\d[\d,]*(?:\.\d+)?%?(?![\w-])")
 
@@ -29,10 +28,6 @@ class Hypothetical:
     passage: str | None
     reason: str
 
-    @property
-    def cost_a_call(self) -> bool:
-        return self.reason == WRITTEN
-
 
 def write(question: str, provider: Provider | None = None) -> Hypothetical:
     """The passage a filing would answer `question` with, figures as placeholders."""
@@ -44,4 +39,4 @@ def write(question: str, provider: Provider | None = None) -> Hypothetical:
     system, user = prompts.hyde_prompt(question)
     reply, why = attempt(lambda: provider.for_stage("hyde").complete_validated(system, user, HypotheticalPassage),
                          "the passage", "HyDE call")
-    return Hypothetical(scrub(reply.passage) if reply else None, why or WRITTEN)
+    return Hypothetical(scrub(reply.passage) if reply else None, why or "written by the model")

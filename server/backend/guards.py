@@ -18,7 +18,7 @@ from functools import lru_cache
 from schemas import Answer
 from utils import config, prompts
 
-INPUT, SPOTLIGHT, PASSAGES, OUTPUT = ALL = ("input", "spotlight", "passages", "output")
+INPUT, PASSAGES, OUTPUT = "input", "passages", "output"
 VERSION = 3         # part of the answer fingerprint: bump it when what a guard catches changes
 
 _DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2212"), "-")

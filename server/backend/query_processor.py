@@ -8,7 +8,7 @@ import time
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from itertools import zip_longest
-from typing import Callable, Iterator, Protocol
+from typing import Callable, Iterator
 
 from backend import (calculator, claim_check, decompose, facets, facts, filters, guards, hyde, intent_classifier,
                      pricing, query_rewriter, rag, refusal, router, sorter)
@@ -21,24 +21,14 @@ from backend.hyde import Hypothetical
 from backend.llm import InvalidReply, Provider
 from backend.query_rewriter import Rewrite
 from backend.router import Route
+from db.store import PgVectorStore
 from ingestion.chunker import Chunk
 from ingestion.pipeline import retrieve
 from schemas import Answer
-from utils import config, logs, prompts
+from utils import config, logs
 from utils.preprocessing import Query, preprocess
 
 log = logs.get(__name__)
-
-
-class Store(Protocol):
-    """What the pipeline asks of an index: `db.store.PgVectorStore`, or any store with the same answers."""
-
-    sources: list[str]
-
-    def __len__(self) -> int: ...
-
-    def search(self, query_vector, k: int, query: str | None = None,
-               min_similarity: float | None = None) -> list[tuple[Chunk, float]]: ...
 
 
 #: Stages that run after the answer has been sent, so the reader does not wait for them.
@@ -62,7 +52,6 @@ class QueryTrace:
     timings: dict[str, float] = field(default_factory=dict)
     starts: dict[str, int] = field(default_factory=dict)       # when each stage began, epoch nanoseconds (8.3)
     errors: dict[str, str] = field(default_factory=dict)       # a stage that raised, and what it said (8.3)
-    api_calls: int = 0
     usage: list[dict] = field(default_factory=list)   # one per model call: stage, model, tokens
     notes: list[str] = field(default_factory=list)
     guarded: list[dict] = field(default_factory=list)  # what the guards did (8.2): {"guard", "what"}
@@ -71,11 +60,6 @@ class QueryTrace:
     checked: claim_check.Checked | None = None        # the claim checker's reading (7.2), part of the verdict
     verdict: verdict_.Verdict | None = None           # the answer's verdict (7.4), after the answer is sent
     invalid: list[dict] = field(default_factory=list)  # one per reply that did not validate (3.3)
-
-    def record_invalid(self, event: dict) -> None:
-        """A reply that did not fit its schema: a call the stage's own count does not include."""
-        self.invalid.append(event)
-        self.api_calls += 1
 
     @property
     def search_query(self) -> str:
@@ -99,12 +83,14 @@ class QueryTrace:
         return {k: sum(u.get(k, 0) for u in self.usage) for k in keys}
 
     @property
+    def api_calls(self) -> int:
+        return len(self.usage)
+
+    @property
     def cost(self) -> float | None:
-        """Dollars spent on this question, or None when a call's model has no price or a call reported no usage."""
+        """Dollars spent on this question, or None when one of its calls has no price."""
         costs = [pricing.call_cost(u) for u in self.usage]
-        if len(costs) < self.api_calls or any(c is None for c in costs):
-            return None
-        return sum(costs)
+        return None if None in costs else sum(costs)
 
     @contextmanager
     def timed(self, stage: str):
@@ -171,18 +157,13 @@ class Plan:
     stream: object | None = None       # a callable returning an Iterator[str]
     message: str | None = None         # something to tell the user instead
 
-    @property
-    def sources(self) -> list[tuple[Chunk, float]]:
-        return self.trace.retrieved
-
 
 def process(
     question: str,
-    store: Store | None = None,
+    store: PgVectorStore | None = None,
     history: list[dict] | None = None,
     provider: Provider | None = None,
     on_stage: Callable[[str], None] | None = None,
-    length: str = prompts.DEFAULT_LENGTH,
     connect: Callable | None = None,
     on_trace: Callable[[QueryTrace], None] | None = None,
 ) -> Plan:
@@ -203,7 +184,7 @@ def process(
     if on_trace is not None:
         on_trace(trace)
     if provider is not None:
-        provider = provider.metered(trace.usage.append, trace.record_invalid)
+        provider = provider.metered(trace.usage.append, trace.invalid.append)
 
     if connect is None and getattr(store, "conn", None) is not None:
         connect = lambda: nullcontext(store.conn)  # the store's connection, while it is open
@@ -218,13 +199,9 @@ def process(
     # --- What kind of question is this? ---
     say("Working out what you are asking")
     with trace.timed("classify"):
-        before = intent_classifier.classify_by_rule(query.cleaned, has_index, sources, history)
         trace.intent = intent_classifier.classify(
             query.cleaned, has_index=has_index, sources=sources, provider=provider, history=history
         )
-    if before is None and trace.intent.from_model:
-        trace.api_calls += 1
-
     trace.route = router.route(trace.intent, has_index)
     log.info(
         "%d-word question -> intent=%s (%s) route=%s",
@@ -244,9 +221,7 @@ def process(
         except calculator.NotArithmetic as exc:
             # The rule said this was a sum and the parser disagreed: let the model have it.
             trace.notes.append(f"not arithmetic after all ({exc}); answering directly")
-            trace.route = router.Route(
-                router.DIRECT, trace.intent, "arithmetic parse failed"
-            )
+            trace.route = Route(router.DIRECT)
 
     if trace.route.name == router.CLARIFY:
         return Plan(
@@ -265,14 +240,10 @@ def process(
             trace.rewrite = query_rewriter.rewrite(
                 query.cleaned, history, provider=provider
             )
-        if trace.rewrite.cost_a_call:
-            trace.api_calls += 1
 
         # The companies and periods it is about: the search keeps to their filings.
         with trace.timed("facets"):
             trace.facets = facets.extract(trace.search_query, provider=provider)
-        if trace.facets.cost_a_call:
-            trace.api_calls += 1
         # "The three months ended September 30, 2026": the filings say whose quarter that is, not the model.
         found = filters.settled(trace.search_query, trace.facets.result, store)
         if found is not trace.facets.result:
@@ -287,15 +258,13 @@ def process(
         trace.filter = filters.filters_for(trace.facets.result, store, trace.search_query)
 
         if config.DECOMPOSE and (why := decompose.wanted(trace.intent, trace.facets.result)):
-            split = _split(trace, store, provider, why, say, length, history, connect)
+            split = _split(trace, store, provider, why, say, history, connect)
             if split is not None:
                 return split
 
         if config.HYDE:
             with trace.timed("hyde"):
                 trace.hypothetical = hyde.write(trace.search_query, provider=provider)
-            if trace.hypothetical.cost_a_call:
-                trace.api_calls += 1
 
         say(f"Searching {len(store)} passage{'' if len(store) == 1 else 's'}")
         with trace.timed("retrieve"):
@@ -312,34 +281,23 @@ def process(
         if not trace.retrieved:
             # A greeting or gibberish, and nothing matched: answered as a direct question.
             trace.notes.append("nothing in the documents matched; answering unaided")
-            trace.route = router.Route(
-                router.DIRECT, trace.intent, "no matching excerpts",
-                downgraded_from=trace.intent.name,
-            )
+            trace.route = Route(router.DIRECT, downgraded_from=trace.intent.name)
         else:
             _add_facts(trace, store, [(trace.filter.filters, trace.search_query,
                                        [p.fiscal_period for p in (trace.facets.result.periods if trace.facets.result else [])],
                                        config.FACT_POOL)])
             _sort(trace, provider, say, config.FACT_K)
-            trace.api_calls += 1
             say(f"Writing from {len(trace.retrieved)} excerpts")
             return Plan(
                 trace,
                 stream=_answering(trace, lambda: rag.answer(
-                    query.original, trace.retrieved, provider=provider,
-                    length=length, history=history,
+                    query.original, trace.retrieved, provider=provider, history=history,
                 ), provider, connect),
             )
 
     # --- Direct path ---
     say("Writing")
-    trace.api_calls += 1
-    return Plan(
-        trace,
-        stream=_answering(trace, lambda: rag.direct_answer(
-            query.original, history, provider=provider, length=length
-        )),
-    )
+    return Plan(trace, stream=_answering(trace, lambda: rag.direct_answer(query.original, history, provider=provider)))
 
 
 def _hold_back(trace: QueryTrace) -> None:
@@ -388,24 +346,20 @@ def _sort(trace: QueryTrace, provider, say, facts_kept: int, parts: list[str] | 
                                                      facts_kept)
         given = {chunk.chunk_id for chunk, _score in trace.retrieved}
         trace.fact_hits = [hit for hit in trace.fact_hits if hit.as_chunk().chunk_id in given]
-    if trace.sorting.cost_a_call:
-        trace.api_calls += 1
 
 
-def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
-           history: list[dict], connect: Callable | None = None) -> Plan | None:
+def _split(trace: QueryTrace, store, provider, why: str, say, history: list[dict],
+           connect: Callable | None = None) -> Plan | None:
     """The split route (`backend.decompose`): plan, search, work out, and plan the answer. None when there is no plan:
     the question then takes the retrieval route."""
     say("Splitting the question into parts")
     with trace.timed("decompose"):
         calendar = filters.calendar(trace.facets.result, store)
         trace.split = decompose.plan(trace.search_query, trace.facets.result, why, provider, calendar)
-    if trace.split.cost_a_call:
-        trace.api_calls += 1
     if trace.split.plan is None:
         trace.notes.append(f"not split ({trace.split.reason}); searched as one question")
         return None
-    trace.route = router.split(trace.route, why)
+    trace.route = Route(router.DECOMPOSE)
     steps = len(trace.split.plan.steps)
     say(f"Searching {steps} part{'' if steps == 1 else 's'}, each in its own filing")
     with trace.timed("retrieve"):
@@ -424,16 +378,13 @@ def _split(trace: QueryTrace, store, provider, why: str, say, length: str,
         with trace.timed("figures"):
             decompose.read_figures(trace.split, trace.retrieved, provider)
             trace.notes += decompose.right_lengths(trace.split, trace.fact_hits, trace.retrieved)
-        if trace.split.figures_cost_a_call:
-            trace.api_calls += 1
         decompose.work_out(trace.split, len(trace.retrieved), texts)
-    trace.api_calls += 1
     say(f"Writing from {len(trace.retrieved)} excerpts")
     query, worked, figures = trace.query, decompose.worked_block(trace.split), decompose.required(trace.split)
 
     def split_answer() -> Answer:
-        reply = rag.answer(query.original, trace.retrieved, provider=provider, length=length, history=history,
-                           worked=worked, figures=figures)
+        reply = rag.answer(query.original, trace.retrieved, provider=provider, history=history, worked=worked,
+                           figures=figures)
         checked = decompose.without_own_sums(reply, trace.split, texts)
         if checked is not reply:
             trace.notes.append("a figure the model worked out itself was removed from the answer")
@@ -459,10 +410,7 @@ def _answering(trace: QueryTrace, make_answer: Callable[[], Answer], checker: Pr
             try:
                 trace.answer = make_answer()
             except InvalidReply:
-                trace.answer = None
                 trace.notes.append("the answer did not validate, even when asked again")
-                # Counted when it was planned, and again by `record_invalid`: one call, not two.
-                trace.api_calls -= 1
         if trace.answer is None:
             yield UNREADABLE
             return
@@ -473,8 +421,6 @@ def _answering(trace: QueryTrace, make_answer: Callable[[], Answer], checker: Pr
             with trace.timed("verdict"):
                 worked = [w.line for w in trace.split.worked if w.line] if trace.split else []
                 trace.verdict, trace.checked = verdict_.run(trace.answer, trace.retrieved, worked, checker, connect)
-            if trace.checked is not None:
-                trace.api_calls += trace.checked.model_calls
     return run
 
 

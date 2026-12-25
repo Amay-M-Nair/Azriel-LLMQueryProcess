@@ -251,8 +251,28 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
   - Each question holds $0.02 until its cost is known (the dearest so far: $0.011). One whose reader leaves keeps it, so the count is never below what was spent.
   - No address is stored: only a keyed hash, another one each day.
 - **A visitor's address was the first in `X-Forwarded-For`, which the visitor writes.** It is now the last, which the proxy adds; an IPv6 visitor is counted by its /64 network. Google's documentation does not say this for Cloud Run, so `deploy/google.sh try` checks it on the site itself.
-- **For the public page:** it loads nothing from other sites and cannot be put in another's frame, another site cannot ask through a visitor's browser, the API's own docs and the deep health check are hidden, and the list of filings is kept for six hours so that visits alone do not wake the database. The page says answers are written by AI, can be wrong and are not investment advice.
+- **For the public page:** it loads nothing from other sites and cannot be put in another's frame, another site cannot ask through a visitor's browser, the API's own docs are hidden, and the list of filings is kept for six hours so that visits alone do not wake the database. The page says answers are written by AI, can be wrong and are not investment advice.
 - **Google's terms, read on 2026-12-25:** $300 for 90 days, nothing billed in that time. At its end the site stops and is deleted 30 days later, unless the account is upgraded. After an upgrade the free plan covers it (about a fifth of 180,000 CPU-seconds a month), but a card can be charged.
+
+### 9.4 — The code cleaned again (2026-12-25, owner: "clean the code like before, so that redundant parts are removed")
+- **Status:** done. 22,684 lines became 22,072: the service 8,932 to 8,558, the page 1,600 to 1,493, evaluation 3,020 to 2,993, tests 8,628 to 8,525. All 896 tests pass. The cleanup of 2026-12-24 had already removed a third of the Python, so this one is small.
+- **No answer changes.** The 149 scored questions were run through the old code (836e7d7) and the new, with the models' saved replies and the same rows of the live database. So were 220 more runs of them: a stage that fails, a reply that is broken, a reader's own filter. All 2,159 requests to a model, every event sent to the page and every trace are the same, but for the count of model calls (below). The date rules give the same on 47,664 recorded cases.
+- **Removed: what nothing uses**
+  - The answer's length (Brief, Standard, Thorough): nobody could choose it. The prompt keeps Standard's words.
+  - Permission for another site to call the API (CORS, `ALLOWED_ORIGINS`, `VITE_API_URL`): the page and the API share one address. `TRUST_FORWARDED_FOR` too: `WEB_DIR` already says that this is the deployed site.
+  - `/health?deep=1`, starting the API with `python -m api.app`, and a typed Groq key.
+  - Fields and options that only the tests read.
+- **Written once, not several times**
+  - The dates in a question (`backend/dates.py`), the companies a text names (`facets.companies_in`), the figures an answer states (`utils.numbers`), the fiscal years in two prompts, the opening of a database with its schema up to date (`migrate.up_to_date`), and the filter's four rows of buttons.
+  - The limits (`api.limits.Limits`): a visitor's questions a minute, a day, and the site's own, all refused in one way.
+- **Model calls are counted where they are made,** no longer in ten places. The old count missed a call whose reply ran out of tokens or was thrown away. Costs were always right.
+- **The page** drew the same in the old and the new build for 228 recorded questions, but for these corrections:
+  - An answer from general knowledge says "Not from the filings". It said "1 uncited", as a warning.
+  - An answer that could not be put together says "Not checked". It said "Declined".
+  - The score's tooltip no longer names the reranker, and two messages no longer tell a visitor to start the API.
+- **`db.ingest --status` changes nothing now,** as it says. It used to apply migrations.
+- **Found, not changed:** facts that score exactly alike may be listed in another order after a restart (Python orders sets differently in each process). For 3 of the 149 questions the model is then sent the same facts in a slightly different order. `math.fsum` in `facts.score` would settle it.
+- **Row 62 names this code** without a new run: its 149 answers were carried over (`07421907f054`), since every request that made them is the same.
 
 ### Before 9.4: dates in a question (2026-12-25, owner: "ok keep the blend and fix the date reading, this is the final change I am gonna do. Then we will deploy it")
 - **Status:** done, scored (row 62) and merged on the owner's yes (2026-12-25, from the numbers below: "Merge it"). The last change to the answers before deployment.

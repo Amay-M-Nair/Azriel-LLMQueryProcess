@@ -9,6 +9,8 @@ from backend.providers.base import Provider, validate_reply
 
 INTENT = '{"intent": "document_query", "requires_retrieval": true}'
 NO_FACETS = '{"periods": [], "metric": null}'
+#: A call whose model has no price.
+UNPRICED = {"model": None, "prompt_tokens": 0, "cached_tokens": 0, "completion_tokens": 0, "reasoning_tokens": 0}
 
 
 def answer_reply(text: str, *citations: int) -> str:
@@ -25,7 +27,7 @@ def facets_reply(*periods: tuple, metric: str | None = None) -> str:
 class FakeProvider(Provider):
     """Replies in turn, raising a reply that is an exception. Keeps every (system, prompt) and its stage."""
 
-    def __init__(self, *replies, raises: Exception | None = None, usage: dict | None = None):
+    def __init__(self, *replies, raises: Exception | None = None, usage: dict = UNPRICED):
         self.replies, self.raises, self.usage = list(replies), raises, usage
         self.prompts, self.stages = [], []          # shared with the staged and metered copies
 
@@ -44,18 +46,30 @@ class FakeProvider(Provider):
     def complete_structured(self, system, prompt, schema, sources=None):
         self.prompts.append((system, prompt))
         self.stages.append(self.stage)
-        if self.usage:
-            self._report_usage(self.usage)
         reply = self.reply()
         if isinstance(reply, Exception):
             raise reply
+        self._report_usage(self.usage)
         return validate_reply(schema, reply, sources)
 
 
-class TinyStore:
-    """A few chunks in memory, ranked by inner product, with the store interface the pipeline uses."""
+class FakeStore:
+    """What the pipeline asks of a store besides its search: here, one that lists no filings."""
 
-    narrowed = False
+    narrowed, sources = False, ["AAPL 10-K FY2026"]
+
+    def __len__(self):
+        return 10
+
+    def filings(self):
+        return []
+
+    def period_ends(self):
+        return {}
+
+
+class TinyStore(FakeStore):
+    """A few chunks in memory, ranked by inner product."""
 
     def __init__(self, chunks, vectors):
         self.chunks, self.vectors = chunks, vectors
@@ -74,21 +88,17 @@ class TinyStore:
                 if min_similarity is None or scores[i] >= min_similarity]
 
 
-class FilingStore:
+class FilingStore(FakeStore):
     """Finds the same hits for any question, and keeps the filters each search was given."""
 
-    narrowed = False
-
-    def __init__(self, *hits, filings=(), ends=None, sources=("AAPL 10-K FY2026",)):
-        self.hits, self._filings, self.sources, self.searched = list(hits), list(filings), list(sources), []
-        if ends is not None:
-            self.period_ends = lambda: ends
-
-    def __len__(self):
-        return max(1, len(self.hits))
+    def __init__(self, *hits, filings=(), ends=None):
+        self.hits, self._filings, self.ends, self.searched = list(hits), list(filings), ends or {}, []
 
     def filings(self):
         return self._filings
+
+    def period_ends(self):
+        return self.ends
 
     def search(self, query_vector, k, query=None, min_similarity=None, filters=None):
         self.searched.append(filters)

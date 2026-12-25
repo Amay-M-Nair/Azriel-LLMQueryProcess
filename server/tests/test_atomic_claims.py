@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from evaluation import claims, figures, golden
+from evaluation import claims, golden
 from schemas import Claim
 from utils import prompts
+from utils.numbers import figures_in
 
 pytestmark = pytest.mark.roadmap("7.1")
 
@@ -62,7 +63,7 @@ def test_no_prompt_carries_a_golden_answers_figure():
     """A prompt's example must not hand the model an answer the evaluation scores (the 7.3 review found two)."""
     text = open(prompts.__file__, encoding="utf-8").read()
     for case in golden.load(golden.GOLDEN):
-        for value, places in figures.figures_in(case.answer):
+        for value, places in figures_in(case.answer):
             if value >= 1000:                         # an amount; a short decimal also reads as a section ("5.3")
                 written = f"{value:,.{places}f}"
                 assert written not in text, f"{case.id}'s figure {written} is in utils/prompts.py"

@@ -25,6 +25,10 @@ ANSWER = Answer.model_validate({"claims": [
     "declined": False, "decline_reason": None})
 
 
+def verdicts(checked) -> list[str]:
+    return [c.verdict for c in checked.checks]
+
+
 def reply(*verdicts: str) -> str:
     return json.dumps({"checks": [{"claim": i, "verdict": v, "reason": "" if v == "supported" else "the reason"}
                                   for i, v in enumerate(verdicts, start=1)]})
@@ -52,7 +56,7 @@ def test_the_schema_stays_in_strict_mode():
 def test_one_call_on_the_check_stage_reads_every_claim():
     provider = FakeProvider(reply("supported", "unsupported"))
     checked = claim_check.check(ANSWER, EXCERPTS, provider)
-    assert checked.verdicts == ["supported", "unsupported"] and checked.flagged == [2] and checked.model_calls == 1
+    assert verdicts(checked) == ["supported", "unsupported"]
     assert len(provider.prompts) == 1 and provider.stages == ["check"]
 
 
@@ -69,10 +73,10 @@ def test_a_claim_is_shown_with_only_the_excerpts_it_cites_under_their_own_number
 
 def test_a_reply_that_does_not_validate_is_asked_again_then_left_unchecked():
     provider = FakeProvider(reply("supported"), reply("supported", "supported"))
-    assert claim_check.check(ANSWER, EXCERPTS, provider).verdicts == ["supported", "supported"]
+    assert verdicts(claim_check.check(ANSWER, EXCERPTS, provider)) == ["supported", "supported"]
     assert "one check for each" in provider.prompts[1][1]
     never = claim_check.check(ANSWER, EXCERPTS, FakeProvider(reply("supported"), reply("supported"), reply("supported")))
-    assert never.checks is None and not never.checked and never.flagged == []
+    assert never.checks is None
 
 
 def test_a_failed_call_never_takes_the_question_down():
@@ -93,6 +97,6 @@ def test_the_checkers_replies_are_cached_by_the_exact_request(tmp_path, monkeypa
     cached = verification.cached_checks(original)
     first = cached(ANSWER, EXCERPTS, None)
     second = cached(ANSWER, EXCERPTS, None)
-    assert first.verdicts == second.verdicts == ["supported", "partly"] and len(calls) == 1
+    assert verdicts(first) == verdicts(second) == ["supported", "partly"] and len(calls) == 1
     cached(ANSWER, EXCERPTS, None, ["a calculator line"])
     assert len(calls) == 2, "another request is another entry"

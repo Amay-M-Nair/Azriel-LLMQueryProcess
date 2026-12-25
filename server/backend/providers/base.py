@@ -29,9 +29,7 @@ class InvalidReply(ProviderError):
     """The model replied, but not in the shape asked for. Keeps the reply and what is wrong, to ask again."""
 
     def __init__(self, schema: type[Reply], raw: str, error: ValidationError):
-        self.schema = schema
         self.raw = raw
-        self.error = error
         problems = "; ".join(e["msg"] for e in error.errors(include_url=False))
         super().__init__(f"the model's {schema.__name__} did not validate: {problems}")
 
@@ -53,8 +51,6 @@ def schema_instruction(schema: type[Reply]) -> str:
 class Provider(ABC):
     #: The pipeline stage this copy is configured for (`for_stage`).
     stage: str = "default"
-    #: Token counts of the most recent call.
-    last_usage: dict | None = None
     #: On a metered copy: called with each call's usage, and with each reply that did not validate.
     usage_sink: Callable[[dict], None] | None = None
     invalid_sink: Callable[[dict], None] | None = None
@@ -93,7 +89,6 @@ class Provider(ABC):
         return meter
 
     def _report_usage(self, usage: dict) -> None:
-        self.last_usage = usage
         if self.usage_sink is not None:
             self.usage_sink(usage | {"stage": self.stage})
 

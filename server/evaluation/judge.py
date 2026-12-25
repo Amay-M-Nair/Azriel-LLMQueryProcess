@@ -215,14 +215,14 @@ def judge_name() -> str:
     return f"ragas-{ragas.__version__}/{config.JUDGE_MODEL}/{config.JUDGE_EMBED_MODEL}"
 
 
-def calls_cache_dir(cache_dir: Path = config.JUDGE_CACHE_DIR) -> Path:
+def calls_cache_dir() -> Path:
     """RAGAS's call cache, one per judge model.
 
     RAGAS keys a cached call by its prompt alone, not by the model. A shared
     cache would hand a new judge the old judge's replies to the same prompts
     (it did: the first DeepSeek run reused Gemini's), mixing two judges in one grade.
     """
-    return Path(cache_dir) / "calls" / config.JUDGE_MODEL
+    return config.JUDGE_CACHE_DIR / "calls" / config.JUDGE_MODEL
 
 
 def bedrock_key() -> str:
@@ -233,7 +233,7 @@ def bedrock_key() -> str:
     return key
 
 
-def make_judge(cache_dir: Path = config.JUDGE_CACHE_DIR) -> tuple[dict[str, Any], Callable[[], int]]:
+def make_judge() -> tuple[dict[str, Any], Callable[[], int]]:
     """The five RAGAS metrics on the Bedrock judge, and a counter of the judge calls made."""
     import httpx
     from openai import AsyncOpenAI
@@ -251,7 +251,7 @@ def make_judge(cache_dir: Path = config.JUDGE_CACHE_DIR) -> tuple[dict[str, Any]
 
     client = AsyncOpenAI(api_key=bedrock_key(), base_url=config.JUDGE_BASE_URL, max_retries=0,
                          http_client=httpx.AsyncClient(timeout=180, event_hooks={"response": [count]}))
-    cache = DiskCacheBackend(cache_dir=str(calls_cache_dir(cache_dir)))
+    cache = DiskCacheBackend(cache_dir=str(calls_cache_dir()))
     llm = llm_factory(config.JUDGE_MODEL, provider="openai", client=client, cache=cache,
                       max_tokens=config.JUDGE_MAX_TOKENS)
     embeddings = HuggingFaceEmbeddings(model=config.JUDGE_EMBED_MODEL, cache=cache)

@@ -1,7 +1,7 @@
-import { useMemo, type ReactNode } from "react";
-import type { Filing, FilterChoice } from "../api";
+import { useMemo } from "react";
+import { NO_FILTER, type Filing, type FilterChoice } from "../api";
 
-type FilingsState = { status: "loading" } | { status: "ready"; filings: Filing[] } | { status: "failed"; message: string };
+export type FilingsState = Filing[] | "loading" | "failed";
 
 type Props = {
   filings: FilingsState;
@@ -10,13 +10,7 @@ type Props = {
   onRetry: () => void;
 };
 
-const PERIOD_ORDER = ["FY", "Q1", "Q2", "Q3", "Q4"];
-
-function toggle<T>(list: T[], value: T): T[] {
-  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-}
-
-export function matches(f: Filing, c: FilterChoice): boolean {
+function matches(f: Filing, c: FilterChoice): boolean {
   return (
     (!c.tickers.length || c.tickers.includes(f.ticker)) &&
     (!c.forms.length || c.forms.includes(f.form)) &&
@@ -26,27 +20,11 @@ export function matches(f: Filing, c: FilterChoice): boolean {
 }
 
 export function FilterPanel({ filings, filters, onChange, onRetry }: Props) {
-  const options = useMemo(() => {
-    if (filings.status !== "ready") return null;
-    const companies = new Map<string, string>();
-    const forms = new Set<string>();
-    const years = new Set<number>();
-    const periods = new Set<string>();
-    for (const f of filings.filings) {
-      companies.set(f.ticker, f.company);
-      forms.add(f.form);
-      years.add(f.fiscal_year);
-      periods.add(f.fiscal_period);
-    }
-    return {
-      companies: [...companies].sort(([a], [b]) => a.localeCompare(b)),
-      forms: [...forms].sort(),
-      years: [...years].sort((a, b) => b - a),
-      periods: [...periods].sort((a, b) => PERIOD_ORDER.indexOf(a) - PERIOD_ORDER.indexOf(b)),
-    };
-  }, [filings]);
+  const all = useMemo(() => (Array.isArray(filings) ? filings : []), [filings]);
+  const companies = useMemo(() => new Map(all.map((f) => [f.ticker, f.company])), [all]);
+  const years = useMemo(() => [...new Set(all.map((f) => f.fiscal_year))].sort((a, b) => b - a), [all]);
 
-  if (filings.status === "loading") {
+  if (filings === "loading") {
     return (
       <section className="panel">
         <h3>Filings</h3>
@@ -54,14 +32,11 @@ export function FilterPanel({ filings, filters, onChange, onRetry }: Props) {
       </section>
     );
   }
-  if (filings.status === "failed" || !options) {
+  if (filings === "failed") {
     return (
       <section className="panel">
         <h3>Filings</h3>
-        <p className="notice">
-          The API isn't answering, so the filter is unavailable. Start it from <code>server/</code> with{" "}
-          <code>uvicorn api.app:app --port 8000</code>.
-        </p>
+        <p className="notice">The list of filings could not be loaded, so the filter is unavailable.</p>
         <button type="button" className="link" onClick={onRetry}>
           Try again
         </button>
@@ -69,16 +44,14 @@ export function FilterPanel({ filings, filters, onChange, onRetry }: Props) {
     );
   }
 
-  const all = filings.status === "ready" ? filings.filings : [];
   const count = all.filter((f) => matches(f, filters)).length;
-  const any = filters.tickers.length + filters.forms.length + filters.fiscal_years.length + filters.fiscal_periods.length > 0;
-
+  const any = Object.values(filters).some((chosen) => chosen.length > 0);
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Filings</h3>
         {any && (
-          <button type="button" className="link" onClick={() => onChange({ tickers: [], forms: [], fiscal_years: [], fiscal_periods: [] })}>
+          <button type="button" className="link" onClick={() => onChange(NO_FILTER)}>
             Clear
           </button>
         )}
@@ -87,56 +60,41 @@ export function FilterPanel({ filings, filters, onChange, onRetry }: Props) {
         {any ? `${count} of ${all.length} filings match` : `${all.length} filings, all searched`}
         {any && count === 0 && " — nothing to search"}
       </p>
-
-      <ChipGroup label="Company">
-        {options.companies.map(([ticker, company]) => (
-          <Chip key={ticker} on={filters.tickers.includes(ticker)} title={company}
-            onClick={() => onChange({ ...filters, tickers: toggle(filters.tickers, ticker) })}>
-            {ticker}
-          </Chip>
-        ))}
-      </ChipGroup>
-      <ChipGroup label="Form">
-        {options.forms.map((form) => (
-          <Chip key={form} on={filters.forms.includes(form)} title={form === "10-K" ? "Annual report" : "Quarterly report"}
-            onClick={() => onChange({ ...filters, forms: toggle(filters.forms, form) })}>
-            {form}
-          </Chip>
-        ))}
-      </ChipGroup>
-      <ChipGroup label="Fiscal year">
-        {options.years.map((year) => (
-          <Chip key={year} on={filters.fiscal_years.includes(year)}
-            onClick={() => onChange({ ...filters, fiscal_years: toggle(filters.fiscal_years, year) })}>
-            {year}
-          </Chip>
-        ))}
-      </ChipGroup>
-      <ChipGroup label="Quarter">
-        {options.periods.map((period) => (
-          <Chip key={period} on={filters.fiscal_periods.includes(period)} title={period === "FY" ? "The whole year (10-K)" : undefined}
-            onClick={() => onChange({ ...filters, fiscal_periods: toggle(filters.fiscal_periods, period) })}>
-            {period}
-          </Chip>
-        ))}
-      </ChipGroup>
+      <Chips label="Company" options={[...companies.keys()].sort()} title={(t) => companies.get(t)}
+        chosen={filters.tickers} onChange={(tickers) => onChange({ ...filters, tickers })} />
+      <Chips label="Form" options={["10-K", "10-Q"]} title={(f) => (f === "10-K" ? "Annual report" : "Quarterly report")}
+        chosen={filters.forms} onChange={(forms) => onChange({ ...filters, forms })} />
+      <Chips label="Fiscal year" options={years}
+        chosen={filters.fiscal_years} onChange={(fiscal_years) => onChange({ ...filters, fiscal_years })} />
+      <Chips label="Quarter" options={["FY", "Q1", "Q2", "Q3"]} title={(p) => (p === "FY" ? "The whole year (10-K)" : undefined)}
+        chosen={filters.fiscal_periods} onChange={(fiscal_periods) => onChange({ ...filters, fiscal_periods })} />
     </section>
   );
 }
 
-function ChipGroup({ label, children }: { label: string; children: ReactNode }) {
+type ChipsProps<T> = {
+  label: string;
+  options: T[];
+  chosen: T[];
+  onChange: (chosen: T[]) => void;
+  title?: (option: T) => string | undefined;
+};
+
+function Chips<T extends string | number>({ label, options, chosen, onChange, title }: ChipsProps<T>) {
   return (
     <fieldset className="chip-group">
       <legend>{label}</legend>
-      <div className="chips">{children}</div>
+      <div className="chips">
+        {options.map((option) => {
+          const on = chosen.includes(option);
+          return (
+            <button key={option} type="button" className={on ? "chip on" : "chip"} aria-pressed={on} title={title?.(option)}
+              onClick={() => onChange(on ? chosen.filter((v) => v !== option) : [...chosen, option])}>
+              {option}
+            </button>
+          );
+        })}
+      </div>
     </fieldset>
-  );
-}
-
-function Chip({ on, title, onClick, children }: { on: boolean; title?: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" className={on ? "chip on" : "chip"} aria-pressed={on} title={title} onClick={onClick}>
-      {children}
-    </button>
   );
 }

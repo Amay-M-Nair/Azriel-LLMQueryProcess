@@ -1,7 +1,9 @@
+import type { Source } from "./api";
+
 // Citation markers in answer text. gpt-oss writes [2] or 【2】 (NEO 2.5), and
 // sometimes several together ([1][3] or [1, 3]); all of them become numbers.
 
-export type Part = { kind: "text"; text: string } | { kind: "cite"; n: number };
+type Part = { kind: "text"; text: string } | { kind: "cite"; n: number };
 
 const MARKER = /\[(\d+(?:\s*,\s*\d+)*)\]|【(\d+(?:\s*,\s*\d+)*)】/g;
 
@@ -18,9 +20,9 @@ export function splitCitations(text: string): Part[] {
   return parts;
 }
 
-/** Whether a chunk's text is laid out as table rows (cells joined by " | "). */
-export function looksLikeTable(text: string): boolean {
-  return text.split("\n").filter((line) => line.includes(" | ")).length >= 3;
+/** Whether a passage is a table, or laid out as one (cells joined by " | "). */
+export function isTable({ kind, text }: Source): boolean {
+  return kind === "table" || text.split("\n").filter((line) => line.includes(" | ")).length >= 3;
 }
 
 const NUMERIC = /^[($\-–—]*[\d,.]+%?\)?$/;

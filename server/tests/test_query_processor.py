@@ -31,7 +31,7 @@ def test_general_question_works_without_any_documents():
     provider = FakeProvider(answer_reply("Transformers are a neural architecture."))
     plan = process("explain transformers", store=None, provider=provider)
     assert plan.trace.route.name == router.DIRECT
-    assert plan.sources == []
+    assert plan.trace.retrieved == []
     assert answer_now(plan) == "Transformers are a neural architecture."
 
 
@@ -47,7 +47,7 @@ def test_document_question_retrieves_and_cites(store):
     provider = FakeProvider(INTENT, NO_FACETS, answer_reply("Refunds are available within 30 days.", 1))
     plan = process("what is the refund window?", store=store, provider=provider)
     assert plan.trace.route.name == router.RETRIEVAL
-    assert plan.sources, "should have retrieved something"
+    assert plan.trace.retrieved, "should have retrieved something"
     assert answer_now(plan) == "Refunds are available within 30 days. [1]"
     assert plan.trace.answer.cited == [1]
     system, prompt = provider.prompts[-1]
@@ -77,7 +77,6 @@ def test_trace_records_how_it_decided(store):
     plan = process("what is the refund window?", store=store, provider=provider)
     trace = plan.trace
     assert trace.intent.method in ("heuristic", "llm", "fallback")
-    assert trace.route.reason
     assert "classify" in trace.timings
     assert trace.total_seconds >= 0
 
@@ -90,11 +89,11 @@ def test_api_calls_are_counted(store):
     assert plan.trace.api_calls == 3
 
 
-def test_heuristic_route_counts_one_call_only(store):
-    provider = FakeProvider(NO_FACETS, "A summary.")
+def test_a_question_classified_by_rule_costs_no_classification_call(store):
+    provider = FakeProvider(NO_FACETS, answer_reply("A summary.", 1))
     plan = process("summarize this document", store=store, provider=provider)
-    assert plan.trace.intent.method == "heuristic"
-    assert plan.trace.api_calls == 2, "no classification call should have been spent (facets and the answer only)"
+    answer_now(plan)
+    assert plan.trace.intent.method == "heuristic" and provider.stages == ["facets", "answer"]
 
 
 # --- When retrieval finds nothing -----------------------------------------
@@ -145,38 +144,33 @@ def test_no_history_means_no_rewrite():
 def test_rewrite_resolves_the_reference():
     provider = FakeProvider(rewrite_reply("What are the limitations of Transformers?"))
     result = rewrite("what about its limitations?", HISTORY, provider=provider)
-    assert result.changed
-    assert "Transformers" in result.query
-    assert result.original == "what about its limitations?"
+    assert result.query == "What are the limitations of Transformers?"
 
 
 def test_rewrite_that_looks_like_an_answer_is_rejected():
     """A model that answers instead of rewriting must not poison the search."""
     provider = FakeProvider(rewrite_reply("Transformers have several limitations. " * 10))
     result = rewrite("what about its limitations?", HISTORY, provider=provider)
-    assert not result.changed
     assert result.query == "what about its limitations?"
     assert "unusable" in result.reason
 
 
 def test_multiline_rewrite_is_rejected():
-    provider = FakeProvider("Here is the rewrite:\nWhat are the limitations?")
+    provider = FakeProvider(rewrite_reply("Here is the rewrite:\nWhat are the limitations?"))
     result = rewrite("what about its limitations?", HISTORY, provider=provider)
-    assert not result.changed
+    assert result.query == "what about its limitations?"
 
 
 def test_rewrite_failure_falls_back_to_the_original():
     provider = FakeProvider(raises=RuntimeError("network gone"))
     result = rewrite("what about its limitations?", HISTORY, provider=provider)
-    assert not result.changed
     assert result.query == "what about its limitations?"
 
 
 def test_standalone_question_never_costs_a_call():
     provider = FakeProvider("something")
     result = rewrite("what is the refund policy?", HISTORY, provider=provider)
-    assert provider.calls == 0
-    assert not result.changed
+    assert provider.calls == 0 and result.query == "what is the refund policy?"
 
 
 # --- What a question cost (ROADMAP 1.7) --------------------------------------
@@ -210,17 +204,10 @@ def test_the_streamed_answer_counts_toward_latency(store):
 
 
 @pytest.mark.roadmap("1.7")
-def test_cost_is_unknown_not_zero_when_a_model_has_no_price(store):
-    plan = process("explain transformers", store=None, provider=billed(answer_reply("x"), model="some/unpriced-model"))
-    answer_now(plan)
-    assert plan.trace.cost is None
-
-
-@pytest.mark.roadmap("1.7")
-def test_cost_is_unknown_when_a_call_reported_no_usage(store):
+def test_cost_is_unknown_not_zero_when_a_call_has_no_price():
     plan = process("explain transformers", store=None, provider=FakeProvider(answer_reply("x")))
     answer_now(plan)
-    assert plan.trace.api_calls == 1 and plan.trace.usage == [] and plan.trace.cost is None
+    assert plan.trace.api_calls == 1 and plan.trace.cost is None
 
 
 @pytest.mark.roadmap("1.7")
@@ -293,6 +280,6 @@ def test_a_decline_is_an_answer(store):
 def test_a_rewrite_that_never_validates_searches_the_original():
     provider = FakeProvider(rewrite_reply(""), rewrite_reply("   "))
     result = rewrite("what about its limitations?", HISTORY, provider=provider)
-    assert not result.changed and result.query == "what about its limitations?"
+    assert result.query == "what about its limitations?"
     assert result.reason == "the rewrite did not validate"
     assert provider.calls == 2

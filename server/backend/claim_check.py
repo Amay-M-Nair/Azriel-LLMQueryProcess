@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from backend.llm import Provider, attempt
-from schemas import SUPPORTS, Answer, ClaimCheck, ClaimChecks
+from schemas import Answer, ClaimCheck, ClaimChecks
 from utils import prompts
 
 #: One excerpt as the checker reads it: (label, text).
@@ -33,24 +33,6 @@ class Checked:
 
     checks: list[ClaimCheck] | None
     reason: str
-    model_calls: int = 0         # calls the trace has not counted; an invalid reply is counted as it happens
-
-    @property
-    def checked(self) -> bool:
-        return self.checks is not None
-
-    @property
-    def verdicts(self) -> list[str]:
-        return [c.verdict for c in self.checks or []]
-
-    @property
-    def counts(self) -> dict[str, int]:
-        return {v: self.verdicts.count(v) for v in SUPPORTS}
-
-    @property
-    def flagged(self) -> list[int]:
-        """The claims (from 1) it did not find fully supported."""
-        return [c.claim for c in self.checks or [] if c.verdict != "supported"]
 
 
 def request(answer: Answer, excerpts: list[Excerpt], worked: list[str] | tuple[str, ...] = ()) -> tuple[str, str]:
@@ -71,4 +53,4 @@ def check(answer: Answer, excerpts: list[Excerpt], provider: Provider | None,
     reply, why = attempt(lambda: provider.for_stage("check").complete_validated(system, user, ClaimChecks,
                                                                                 sources=len(answer.claims)),
                          "the claim check", "the claim check call")
-    return Checked(None, why) if reply is None else Checked(reply.checks, "checked by the model", model_calls=1)
+    return Checked(reply.checks if reply else None, why or "checked by the model")

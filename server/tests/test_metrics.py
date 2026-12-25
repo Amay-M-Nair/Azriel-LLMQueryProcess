@@ -34,10 +34,6 @@ def test_a_chunk_from_another_filing_never_covers():
     assert not m.covers(Range(B, 100, 150), Range(A, 100, 150))
 
 
-def test_the_coverage_threshold_can_be_changed():
-    assert m.covers(Range(A, 140, 400), Range(A, 100, 150), min_coverage=0.2)
-
-
 def test_an_empty_range_is_refused():
     with pytest.raises(ValueError):
         Range(A, 10, 10)

@@ -21,7 +21,6 @@ from utils import prompts
 
 #: Raised when the sorting changes, so that saved answers are not taken for this code's (evaluation/answers.py).
 VERSION = 1
-SORTED = "sorted by the model"
 Hit = tuple[Chunk, float]
 
 
@@ -32,11 +31,6 @@ class Sorting:
     read: int
     groups: SortedExcerpts | None
     reason: str
-
-    @property
-    def cost_a_call(self) -> bool:
-        """One call the trace has not counted; a reply that did not validate is counted as it happens."""
-        return self.reason == SORTED
 
     def record(self) -> dict:
         return {"read": self.read, "groups": self.groups.model_dump() if self.groups else None, "reason": self.reason}
@@ -79,4 +73,4 @@ def sort(question: str, pool: list[Hit], k: int, provider: Provider | None, part
                           "the sorting", "the sorting call")
     if groups is None:
         return as_searched(why)
-    return arrange(pool, groups, k, facts), Sorting(len(pool), groups, SORTED)
+    return arrange(pool, groups, k, facts), Sorting(len(pool), groups, "sorted by the model")

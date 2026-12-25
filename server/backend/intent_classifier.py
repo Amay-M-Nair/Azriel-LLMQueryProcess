@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 
 from backend import calculator
+from backend.facets import companies_in
 from backend.llm import InvalidReply, Provider
 from schemas import IntentResult
 from utils import config, logs, prompts
@@ -40,10 +41,6 @@ class Intent:
     method: str   # heuristic | llm | fallback
     reason: str
 
-    @property
-    def from_model(self) -> bool:
-        return self.method == "llm"
-
 
 def _intent(name: str, method: str, reason: str, requires_retrieval=None) -> Intent:
     if requires_retrieval is None:
@@ -54,14 +51,8 @@ def _intent(name: str, method: str, reason: str, requires_retrieval=None) -> Int
 def names_a_company(query: str, sources: list[str] | None) -> str | None:
     """The tracked company the question names, by ticker or by name, if any filing of it is indexed."""
     indexed = {s.split()[0] for s in sources or [] if s.split()}
-    for ticker, names in config.COMPANY_NAMES.items():
-        if ticker not in indexed:
-            continue
-        if re.search(rf"\b{re.escape(ticker)}\b", query):
-            return ticker
-        if any(re.search(rf"(?<![\w&]){re.escape(name)}(?![\w&])", query, re.IGNORECASE) for name in names):
-            return ticker
-    return None
+    named = {*companies_in(query), *re.findall(r"\b[A-Z]+\b", query)}
+    return next((ticker for ticker in config.COMPANY_NAMES if ticker in indexed and ticker in named), None)
 
 
 def classify_by_rule(query: str, has_index: bool, sources: list[str] | None = None,

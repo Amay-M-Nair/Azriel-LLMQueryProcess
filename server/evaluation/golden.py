@@ -91,6 +91,10 @@ class GoldenCase(_Strict):
     verified: Verification | None = None
     notes: str = ""
 
+    @property
+    def periods(self) -> set[tuple[str, int, str | None]]:
+        return {(p.ticker, p.fiscal_year, p.fiscal_period) for p in self.about}
+
     @model_validator(mode="after")
     def _shape_fits_type(self):
         t = self.type
@@ -98,7 +102,7 @@ class GoldenCase(_Strict):
             raise ValueError("an unanswerable case has no spans, and every other case has at least one")
         if (t is QuestionType.FOLLOW_UP) != bool(self.history):
             raise ValueError("a follow-up has history, and no other type does")
-        if t is QuestionType.CROSS_PERIOD and len({(p.ticker, p.fiscal_year, p.fiscal_period) for p in self.about}) < 2:
+        if t is QuestionType.CROSS_PERIOD and len(self.periods) < 2:
             raise ValueError("a cross-period case is about at least two periods")
         if t is QuestionType.SUMMARY and len(self.spans) < 2:
             raise ValueError("a summary draws on at least two spans")

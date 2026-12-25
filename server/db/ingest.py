@@ -60,11 +60,11 @@ class IngestReport:
         return bool(self.inserted or self.replaced)
 
 
-def snapshot_sources(snapshot: dict, cache_dir: Path | None = None) -> list[Source]:
+def snapshot_sources(snapshot: dict) -> list[Source]:
     """The pinned filings, company by company, each company's in snapshot order."""
     from evaluation import snapshot as snap
 
-    paths = dict(zip((f["accession"] for f in snapshot["filings"]), snap.paths(snapshot, cache_dir)))
+    paths = dict(zip((f["accession"] for f in snapshot["filings"]), snap.paths(snapshot)))
     return [Source(f, paths[f["accession"]])
             for ticker in snapshot["companies"]
             for f in snapshot["filings"] if f["ticker"] == ticker]
@@ -230,8 +230,6 @@ def status(conn: psycopg.Connection) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from pgvector.psycopg import register_vector
-
     from db import connection, migrate
     from evaluation import snapshot as snap
 
@@ -244,11 +242,7 @@ def main(argv: list[str] | None = None) -> int:
 
     variable = connection.TEST if args.test else connection.LIVE
     try:
-        with connection.connect(variable, register_vector=False) as conn:
-            applied = migrate.migrate(conn)
-            if applied:
-                print(f"{variable}: applied {', '.join(applied)}")
-            register_vector(conn)
+        with connection.connect(variable) if args.status else migrate.up_to_date(variable) as conn:
             if args.status:
                 print(status(conn))
                 return 0

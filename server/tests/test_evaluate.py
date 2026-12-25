@@ -4,7 +4,7 @@ import pytest
 
 from evaluation import evaluate, golden
 from tools import roadmap
-from utils import config
+from utils import config, numbers
 
 pytestmark = pytest.mark.roadmap("1.8")
 
@@ -185,5 +185,5 @@ def test_figures_are_found_across_units_and_rounding():
     assert figures.scores(c, {"declined": True})["multi_hop_pass"] == 0.0
     wrong = {"declined": False, "answer": {"claims": [{"text": "Sales rose $13.0 billion.", "citations": [1]}]}}
     assert figures.scores(c, wrong)["multi_hop_pass"] == 0.0
-    assert figures.figures_in("the 10-K for fiscal 2026, on March 31 2026") == []
-    assert not figures._same((5, 0), (5123, 0)), "a one-digit figure is never rescaled"
+    assert numbers.figures_in("the 10-K for fiscal 2026, on March 31 2026") == []
+    assert not numbers.same((5, 0), (5123, 0)), "a one-digit figure is never rescaled"

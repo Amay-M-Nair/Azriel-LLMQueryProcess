@@ -20,9 +20,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from backend.facets import companies_in
 from db.tables import StoredTable
 from schemas import Answer
-from utils import config, numbers
+from utils import numbers
 
 # --- What a figure's check says ------------------------------------------------------------------
 
@@ -415,13 +416,6 @@ def names_row(claim: str, label: str) -> bool:
     return bool(label_words) and len(label_words & words_of(claim)) / len(label_words) >= 0.6
 
 
-def companies_in(text: str) -> set[str]:
-    """The tracked companies a text names, by any of their names ("J&J", "Johnson & Johnson")."""
-    t = text.lower()
-    return {ticker for ticker, names in config.COMPANY_NAMES.items()
-            if any(re.search(rf"(?<!\w){re.escape(name.lower())}(?!\w)", t) for name in names)}
-
-
 def calculator_results(worked: list[str] | tuple[str, ...]) -> list[Printed]:
     """Each calculator line's result ("Q4 ... = 478,834 - 364,357 = 114,477 million USD"), signed, with its inputs."""
     out = []
@@ -517,7 +511,7 @@ class ClaimNumbers:
         return [f for f in self.figures if not f.supported]
 
 
-def _why_not(fig: ClaimFigure, p: Printed, claim: str, period: str | None, companies: set[str],
+def _why_not(fig: ClaimFigure, p: Printed, claim: str, period: str | None, companies: list[str],
              tickers: dict[int, str]) -> list[str]:
     """What keeps a printed figure with the same number from being the claim's, most telling first."""
     out = []
@@ -534,7 +528,7 @@ def _why_not(fig: ClaimFigure, p: Printed, claim: str, period: str | None, compa
     return out
 
 
-def _note(status: str, fig: ClaimFigure, p: Printed, period: str | None, companies: set[str],
+def _note(status: str, fig: ClaimFigure, p: Printed, period: str | None, companies: list[str],
           tickers: dict[int, str]) -> str:
     where = (p.column or p.label)[:70]
     return {

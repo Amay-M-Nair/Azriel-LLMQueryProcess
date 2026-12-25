@@ -9,8 +9,7 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-# Empty: the page and the API share one address.
-RUN VITE_API_URL= npm run build
+RUN npm run build
 
 # --- The search model, exported for onnxruntime and compared with PyTorch's ------------------------------------
 FROM python:3.11-slim AS model
@@ -40,7 +39,7 @@ COPY server/schemas.py ./
 
 # The public site's limits (server/api/limits.py) are on unless a deployment changes them. Keys are never in the image.
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PORT=8080 \
-    WEB_DIR=/app/web EMBED_ONNX=/app/model ALLOWED_ORIGINS= TRUST_FORWARDED_FOR=1 \
+    WEB_DIR=/app/web EMBED_ONNX=/app/model \
     QUESTIONS_PER_DAY=50 QUESTIONS_PER_VISITOR=15 CREDIT_USD=10
 USER site
 EXPOSE 8080

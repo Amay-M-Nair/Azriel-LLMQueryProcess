@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  apply, answerText, ask, endTurn, historyOf, newTurn, NO_FILTER, readNdjson, type AskEvent, type Source, type Turn,
+  apply, answerText, ask, endTurn, historyOf, newTurn, NO_FILTER, readNdjson,
+  type AskEvent, type ClaimMark, type RouteEvent, type Source, type Turn,
 } from "./api";
 import { splitCitations, tableRows } from "./citations";
 import { verdictOf } from "./components/Badge";
@@ -41,6 +42,13 @@ describe("readNdjson", () => {
   });
 });
 
+/** The verdict event for an answer whose claims got these marks. */
+function verdict(said: string, marks: ClaimMark["status"][], reason = ""): AskEvent {
+  const counts = { supported: 0, check: 0, unsupported: 0, unchecked: 0 };
+  for (const mark of marks) counts[mark]++;
+  return { type: "verdict", verdict: said, counts, reason, claims: marks.map((status, i) => ({ n: i + 1, status, reasons: [], by: "both" })) };
+}
+
 const EVENTS: AskEvent[] = [
   { type: "stage", text: "Working out what you are asking" },
   { type: "route", intent: "document_query", route: "retrieval", searched_for: "Apple net sales", rewritten: false, facets: null, split: null },
@@ -51,7 +59,9 @@ const EVENTS: AskEvent[] = [
   },
   { type: "token", text: "Net sales were $416 billion [1]." },
   { type: "answer", answer: { claims: [{ text: "Net sales were $416 billion.", citations: [1] }], declined: false, decline_reason: null } },
-  { type: "done", seconds: { intent: 0.4 }, total_seconds: 0.4, tokens: {}, cost: 0.001, api_calls: 2, invalid_replies: 0, notes: [] },
+  verdict("supported", ["supported"]),
+  { type: "done", seconds: { intent: 0.4 }, total_seconds: 0.4, after_seconds: 0,
+    tokens: { prompt_tokens: 9, cached_tokens: 0, completion_tokens: 1, reasoning_tokens: 0 }, cost: 0.001, api_calls: 2, invalid_replies: 0, notes: [] },
 ];
 
 describe("apply", () => {
@@ -61,66 +71,46 @@ describe("apply", () => {
     expect(turn.stages).toHaveLength(1);
     expect(turn.sources[0].kind).toBe("table");
     expect(answerText(turn)).toBe("Net sales were $416 billion. [1]");
-    expect(verdictOf(turn)?.label).toBe("Cited");
+    expect(verdictOf(turn).label).toBe("Supported");
   });
 
   it("marks an error, and ignores event types it does not know", () => {
     let turn = apply(newTurn(1, "q"), { type: "future" } as unknown as AskEvent);
     expect(turn.status).toBe("working");
-    turn = apply(turn, { type: "error", message: "rate limited", retry_after: 12 });
-    expect(turn).toMatchObject({ status: "error", error: { message: "rate limited", retry_after: 12 } });
+    turn = apply(turn, { type: "error", message: "rate limited" });
+    expect(turn).toMatchObject({ status: "error", error: "rate limited" });
   });
 
-  it("says in the service's own words when a day's limit is reached, and counts seconds only for a short wait", async () => {
-    const answers = (status: number, body: unknown) =>
-      vi.stubGlobal("fetch", async () => new Response(JSON.stringify(body), { status }));
-    const heard: AskEvent[] = [];
-    answers(429, { detail: "It opens again at midnight UTC." });
-    await ask("q", [], NO_FILTER, (e) => heard.push(e));
-    answers(429, { detail: "too many questions; try again later", retry_after: 34 });
-    await ask("q", [], NO_FILTER, (e) => heard.push(e));
-    answers(503, { detail: "The filings could not be reached." });
-    await ask("q", [], NO_FILTER, (e) => heard.push(e));
+  it("says a refusal in the service's own words", async () => {
+    for (const status of [429, 503]) {
+      vi.stubGlobal("fetch", async () => new Response('{"detail": "It opens again at midnight UTC."}', { status }));
+      const heard: AskEvent[] = [];
+      await ask("q", [], NO_FILTER, (e) => heard.push(e));
+      expect(heard).toEqual([{ type: "error", message: "It opens again at midnight UTC." }]);
+    }
     vi.unstubAllGlobals();
-    expect(heard).toEqual([
-      { type: "error", message: "It opens again at midnight UTC.", retry_after: undefined },
-      { type: "error", message: "Too many questions for now.", retry_after: 34 },
-      { type: "error", message: "The filings could not be reached." },
-    ]);
   });
 
-  it("shows a declined answer as declined, and a Phase 7 verdict over everything", () => {
-    const declined = apply(newTurn(1, "q"), { type: "answer", answer: { claims: [], declined: true, decline_reason: "The filing does not say." } });
-    expect(verdictOf({ ...declined, status: "done" })?.label).toBe("Declined");
-    const checked = apply({ ...declined, status: "done" }, { type: "verdict", verdict: "partly unsupported" });
-    expect(verdictOf(checked)?.label).toBe("Partly unsupported");
+  it("says when an answer was declined, and when it is not from the filings", () => {
+    const answered = (declined: boolean): AskEvent => ({
+      type: "answer",
+      answer: { declined, claims: declined ? [] : [{ text: "EBITDA is a measure of profit.", citations: [] }], decline_reason: null },
+    });
+    const done = { ...newTurn(1, "q"), status: "done" as const };
+    expect(verdictOf(apply(done, answered(true))).label).toBe("Declined");
+    const direct = { ...done, route: { ...(EVENTS[1] as RouteEvent), route: "direct" } };
+    expect(verdictOf(apply(direct, answered(false)))).toMatchObject({ label: "Not from the filings", tone: "neutral" });
   });
 
-  it("reads the verdict event: the answer's verdict, and each claim's mark and reasons", () => {
-    const event: AskEvent = {
-      type: "verdict",
-      verdict: "partly unsupported",
-      counts: { supported: 1, check: 1, unsupported: 1, unchecked: 0 },
-      claims: [
-        { n: 1, status: "supported", reasons: [], by: "both" },
-        { n: 2, status: "unsupported", reasons: ["$1,567 million is printed in excerpt 8, which this claim does not cite"], by: "verifier" },
-        { n: 3, status: "check", reasons: ["Read the passage before relying on it."], by: "checker" },
-      ],
-    };
-    const turn = apply({ ...newTurn(1, "q"), status: "done" }, event);
-    expect(turn.verdictInfo?.claims?.[1].status).toBe("unsupported");
-    expect(verdictOf(turn)).toMatchObject({ label: "Partly unsupported", tone: "warn" });
-    expect(verdictOf(turn)?.title).toContain("1 of 3");
-  });
-
-  it("calls an answer supported with a note when a claim is only marked check, and not checked when no check ran", () => {
-    const base = { ...newTurn(1, "q"), status: "done" as const };
-    const supported = apply(base, { type: "verdict", verdict: "supported", counts: { check: 1 }, claims: [
-      { n: 1, status: "check", reasons: [], by: "checker" }] });
-    expect(verdictOf(supported)).toMatchObject({ label: "Supported", tone: "good" });
-    expect(verdictOf(supported)?.title).toContain("marked \"check\"");
-    const unchecked = apply(base, { type: "verdict", verdict: "unchecked", reason: "neither check could run" });
-    expect(verdictOf(unchecked)).toMatchObject({ label: "Not checked", tone: "neutral", title: "neither check could run" });
+  it("reads the verdict: supported (with a note on weak marks), partly unsupported, or not checked", () => {
+    const of = (event: AskEvent) => verdictOf(apply({ ...newTurn(1, "q"), status: "done" }, event));
+    const partly = of(verdict("partly unsupported", ["supported", "unsupported", "check"]));
+    expect(partly).toMatchObject({ label: "Partly unsupported", tone: "warn" });
+    expect(partly.title).toContain("1 of 3");
+    const weak = of(verdict("supported", ["check"]));
+    expect(weak).toMatchObject({ label: "Supported", tone: "good" });
+    expect(weak.title).toContain("marked \"check\"");
+    expect(of(verdict("unchecked", ["unchecked"], "neither check could run"))).toMatchObject({ label: "Not checked", title: "neither check could run" });
   });
 });
 

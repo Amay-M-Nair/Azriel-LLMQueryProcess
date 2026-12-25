@@ -7,21 +7,18 @@ import {
   historyOf,
   newTurn,
   NO_FILTER,
-  type Filing,
   type FilterChoice,
   type Turn,
 } from "./api";
-import { FilterPanel } from "./components/FilterPanel";
+import { FilterPanel, type FilingsState } from "./components/FilterPanel";
 import { SampleQuestions } from "./components/SampleQuestions";
 import { TurnView } from "./components/TurnView";
 import { Composer } from "./components/Composer";
 
-type FilingsState = { status: "loading" } | { status: "ready"; filings: Filing[] } | { status: "failed"; message: string };
-
 export default function App() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [filters, setFilters] = useState<FilterChoice>(NO_FILTER);
-  const [filings, setFilings] = useState<FilingsState>({ status: "loading" });
+  const [filings, setFilings] = useState<FilingsState>("loading");
   const [draft, setDraft] = useState("");
   // Narrow screens only: whether the filters and samples are unfolded above the chat.
   const [menuOpen, setMenuOpen] = useState(false);
@@ -31,11 +28,11 @@ export default function App() {
 
   const loadFilings = useCallback(() => {
     const controller = new AbortController();
-    setFilings({ status: "loading" });
+    setFilings("loading");
     fetchFilings(controller.signal)
-      .then((list) => setFilings({ status: "ready", filings: list }))
-      .catch((error: Error) => {
-        if (!controller.signal.aborted) setFilings({ status: "failed", message: error.message });
+      .then(setFilings)
+      .catch(() => {
+        if (!controller.signal.aborted) setFilings("failed");
       });
     return () => controller.abort();
   }, []);

@@ -165,45 +165,38 @@ def structured_summary(records: list[dict]) -> dict:
 STRUCTURED_STAGES = ("classify", "rewrite", "facets", "answer", "decompose", "figures", "sort")
 
 
-def expand(keys: set[tuple]) -> set[tuple]:
-    """The periods a filter must cover: a Q4 question needs that year's 10-K and its Q3 10-Q too, as the golden `about`
-    lists."""
-    out = set(keys)
-    for ticker, year, period in keys:
-        if period == "Q4":
-            out |= {(ticker, year, "FY"), (ticker, year, "Q3")}
-    return out
+def periods_read(facets: dict) -> set[tuple]:
+    """The periods a question's facets name. A Q4 question needs that year's 10-K and its Q3 10-Q too, as the golden
+    `about` lists."""
+    asked = {(p["ticker"], p["fiscal_year"], p["fiscal_period"]) for p in facets["periods"]}
+    return asked | {(ticker, year, needed) for ticker, year, period in asked if period == "Q4" for needed in ("FY", "Q3")}
 
 
-def _fits(asked: tuple, gold: tuple) -> bool:
-    """`asked` names `gold`, where a null in `asked` (not said) fits anything."""
-    return all(a is None or a == g for a, g in zip(asked, gold))
+def consistent(asked: set[tuple], gold: set[tuple]) -> bool:
+    """Nothing read contradicts the golden periods, and each is named. A null, not said, fits anything."""
+    def fits(a: tuple, g: tuple) -> bool:
+        return all(said is None or said == meant for said, meant in zip(a, g))
+
+    return (bool(asked) and all(any(fits(a, g) for g in gold) for a in asked)
+            and all(any(fits(a, g) for a in asked) for g in gold))
 
 
 def facets_summary(cases: list[golden.GoldenCase], records: dict[str, dict]) -> dict:
     """How well the facets read match what each golden question is about: `company` (the same companies), `exact` (the
-    same years and periods too) and `consistent` (nothing read contradicts the golden periods, and each is named, a null
-    fitting anything)."""
-    read = [(c, records[c.id]["facets"]) for c in cases if records.get(c.id, {}).get("facets") is not None]
-    company = exact = consistent = 0
-    misses = []
-    for case, facets in read:
-        gold = {(p.ticker, p.fiscal_year, p.fiscal_period) for p in case.about}
-        asked = expand({(p["ticker"], p["fiscal_year"], p["fiscal_period"]) for p in facets["periods"]})
-        same_company = {g[0] for g in gold} == {a[0] for a in asked}
-        company += same_company
-        exact += asked == gold
-        fits = (bool(asked) and all(any(_fits(a, g) for g in gold) for a in asked)
-                and all(any(_fits(a, g) for a in asked) for g in gold))
-        consistent += fits
-        if asked != gold:
-            misses.append({"case_id": case.id, "asked": sorted(asked, key=str), "gold": sorted(gold, key=str)})
+    same years and periods too) and `consistent`."""
+    read = [(c.id, periods_read(records[c.id]["facets"]), c.periods) for c in cases
+            if records.get(c.id, {}).get("facets") is not None]
     n = len(read)
+
+    def share(right) -> float | None:
+        return sum(right(asked, gold) for _id, asked, gold in read) / n if n else None
+
     return {
         "read": n,
         "not_read": len(cases) - n,
-        "company": company / n if n else None,
-        "exact": exact / n if n else None,
-        "consistent": consistent / n if n else None,
-        "misses": misses,
+        "company": share(lambda asked, gold: {g[0] for g in gold} == {a[0] for a in asked}),
+        "exact": share(lambda asked, gold: asked == gold),
+        "consistent": share(consistent),
+        "misses": [{"case_id": i, "asked": sorted(asked, key=str), "gold": sorted(gold, key=str)}
+                   for i, asked, gold in read if asked != gold],
     }

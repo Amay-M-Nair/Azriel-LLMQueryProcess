@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Source } from "../api";
-import { isNumeric, looksLikeTable, tableRows } from "../citations";
+import { isNumeric, isTable, tableRows } from "../citations";
 import { SourceLine } from "./SourceLine";
 
 const CLAMP = 900; // characters shown before "Show all"
@@ -9,7 +9,6 @@ type Props = { source: Source; cited: boolean; onClose?: () => void; bare?: bool
 
 /** One passage or table given to the answer (9.2). */
 export function SourceCard({ source, cited, onClose, bare }: Props) {
-  const isTable = source.kind === "table" || looksLikeTable(source.text);
   return (
     <div className={bare ? "source-card bare" : "source-card"}>
       {!bare && (
@@ -22,7 +21,7 @@ export function SourceCard({ source, cited, onClose, bare }: Props) {
           )}
         </div>
       )}
-      {isTable ? <TableView text={source.text} /> : <Passage text={source.text} />}
+      {isTable(source) ? <TableView text={source.text} /> : <Passage text={source.text} />}
       <p className="source-foot muted small">
         Accession {source.accession} · characters {source.start_char.toLocaleString()}–{source.end_char.toLocaleString()}
       </p>

@@ -1,8 +1,8 @@
-"""The FastAPI app (ROADMAP 2.5): `uvicorn api.app:app --port 8000`, from server/ (hosts set the port through $PORT).
+"""The FastAPI app (ROADMAP 2.5): `uvicorn api.app:app --port 8000`, from server/.
 
 - `POST /ask`: a question, answered as a stream of NDJSON events (api/events.py)
 - `GET /filings`: what is stored
-- `GET /health`: is the process up, without waking Neon; `?deep=1` checks the database too, but not on the public site
+- `GET /health`: is the process up; it does not wake Neon
 - `GET /`: the page, on the deployed site (`config.WEB_DIR`)
 """
 
@@ -12,19 +12,18 @@ import ipaddress
 import os
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Callable
 
 import anyio
 import psycopg
 from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
-from starlette.datastructures import MutableHeaders
 from starlette.staticfiles import StaticFiles
 
 from api.events import ask_events
-from api.limits import Allowance, RateLimiter, Refused, Ticket
+from api.limits import Limits, Refused
 from api.services import Services
 from db.connection import LIVE
 from db.store import Filters
@@ -55,10 +54,6 @@ class FilterChoice(BaseModel):
             raise ValueError("each value must be 1-12 characters")
         return [v.strip().upper() for v in values]
 
-    def to_filters(self) -> Filters:
-        return Filters(tickers=self.tickers, forms=self.forms, fiscal_years=self.fiscal_years,
-                       fiscal_periods=self.fiscal_periods)
-
 
 class AskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -68,10 +63,10 @@ class AskRequest(BaseModel):
 
 
 def client_address(request: Request) -> str:
-    """The visitor's address. Behind a proxy it is the last in X-Forwarded-For, which the proxy added; the ones before it
-    are whatever the visitor sent. An IPv6 visitor has a whole /64 network to pick addresses from, so that is counted."""
+    """The visitor's address. The deployed site is behind the host's proxy, which adds it at the end of X-Forwarded-For;
+    the ones before it are whatever the visitor sent. IPv6 is counted by its /64, which one visitor has to pick from."""
     address = request.client.host if request.client else ""
-    if config.API_TRUST_FORWARDED_FOR:
+    if config.WEB_DIR:
         address = ",".join(request.headers.getlist("x-forwarded-for")).split(",")[-1].strip() or address
     try:
         ip = ipaddress.ip_address(address)
@@ -80,81 +75,47 @@ def client_address(request: Request) -> str:
     return str(ipaddress.ip_network((ip, 64), strict=False)) if ip.version == 6 else str(ip)
 
 
-class SiteHeaders:
-    """What browsers are told about the deployed page: load nothing from another site, and let none show it in a frame.
-    The page's own files are named by their content, so they are kept for good."""
+class Page(StaticFiles):
+    """The built page. It loads nothing from another site, and none may show it in a frame. Its own files are named by
+    their content, so a browser keeps them for good."""
 
-    HEADERS = {
-        "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none';"
-                                   " form-action 'none'; frame-ancestors 'none'",
-        "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
-
-    def __init__(self, app):
-        self.app = app
-
-    async def __call__(self, scope, receive, send):
-        async def with_headers(message):
-            if message["type"] == "http.response.start":
-                headers = MutableHeaders(scope=message)
-                headers.update(self.HEADERS)
-                kept = message["status"] == 200 and scope["path"].startswith("/assets/")
-                headers.setdefault("Cache-Control", "public, max-age=31536000, immutable" if kept else "no-cache")
-            await send(message)
-
-        await self.app(scope, receive, with_headers if scope["type"] == "http" else send)
-
-
-class TooLarge(Exception):
-    pass
-
-
-async def read_capped(request: Request, cap: int) -> bytes:
-    """The body, refusing anything over `cap` bytes without reading it all."""
-    declared = request.headers.get("content-length")
-    if declared is not None and declared.isdigit() and int(declared) > cap:
-        raise TooLarge
-    body = bytearray()
-    async for chunk in request.stream():
-        body += chunk
-        if len(body) > cap:
-            raise TooLarge
-    return bytes(body)
+    def file_response(self, full_path, *args, **kwargs):
+        response = super().file_response(full_path, *args, **kwargs)
+        response.headers.update({
+            "Cache-Control": "public, max-age=31536000, immutable" if Path(full_path).parent.name == "assets" else "no-cache",
+            "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none';"
+                                       " form-action 'none'; frame-ancestors 'none'",
+            "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"})
+        return response
 
 
 def create_app(start: Callable[[], Services] = Services.start) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.services = await anyio.to_thread.run_sync(start)   # connects, loads the index
+        app.state.services = await anyio.to_thread.run_sync(start)   # loads the search model
+        app.state.limits = Limits(app.state.services.connect, os.environ.get(LIVE, ""))
         try:
             yield
         finally:
             app.state.services.close()
 
-    site = config.WEB_DIR                                        # set: the deployed, public site
-    docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if site else {}
+    # The public site does not show the API's own docs.
+    docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if config.WEB_DIR else {}
     app = FastAPI(title="Grounded QA for SEC Filings", version="0.3", lifespan=lifespan, **docs)
-    app.state.limiter = RateLimiter(config.API_RATE_PER_MINUTE)
-    app.state.allowance = Allowance(
-        config.API_QUESTIONS_PER_DAY, config.API_QUESTIONS_PER_VISITOR, config.API_CREDIT_USD,
-        config.API_QUESTION_RESERVE_USD, key=os.environ.get(LIVE, "")) if config.API_QUESTIONS_PER_DAY else None
-    app.add_middleware(CORSMiddleware, allow_origins=config.API_ALLOWED_ORIGINS,
-                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
-    if site:
-        app.add_middleware(SiteHeaders)
     listed: dict = {"until": 0.0, "body": None}                  # the last answer of /filings
 
     @app.exception_handler(psycopg.Error)
     def no_database(_request: Request, error: psycopg.Error):
         log.error("the database did not answer: %s", logs.redact(error))
-        return JSONResponse({"detail": "The filings could not be reached. Please try again in a moment."}, status_code=503)
+        return JSONResponse({"detail": "The filings could not be reached. Please try again in a moment."}, 503)
+
+    @app.exception_handler(Refused)
+    def over_a_limit(_request: Request, refused: Refused):
+        return JSONResponse({"detail": str(refused)}, 429, {"Retry-After": str(refused.seconds)})
 
     @app.get("/health")
-    def health(deep: bool = False):
-        if site or not deep:
-            return {"status": "ok"}
-        with app.state.services.connect() as conn:
-            chunks = conn.execute("SELECT count(*) FROM chunks").fetchone()[0]
-        return {"status": "ok", "database": "ok", "chunks": chunks}
+    def health():
+        return {"status": "ok"}
 
     @app.get("/filings")
     def filings():
@@ -171,63 +132,31 @@ def create_app(start: Callable[[], Services] = Services.start) -> FastAPI:
         listed.update(until=time.monotonic() + config.API_FILINGS_CACHE_SECONDS, body=body)
         return body
 
-    def take(address: str) -> Ticket:
-        with app.state.services.connect() as conn:
-            return app.state.allowance.take(conn, address)
-
-    def settling(ticket: Ticket) -> Callable[[float], None]:
-        def settle(cost: float) -> None:
-            try:
-                with app.state.services.connect() as conn:
-                    app.state.allowance.settle(conn, ticket, cost)
-            except psycopg.Error as error:                       # what was held for the question stays counted
-                log.warning("a question's cost was not recorded: %s", logs.redact(error))
-        return settle
-
     @app.post("/ask")
     async def ask(request: Request):
         # Another site's page can post plain text here from a visitor's browser, but not JSON.
         if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
-            return JSONResponse({"detail": "send the question as application/json"}, status_code=415)
+            return JSONResponse({"detail": "send the question as application/json"}, 415)
+        body = bytearray()
+        async for part in request.stream():
+            body += part
+            if len(body) > config.API_MAX_BODY_BYTES:
+                return JSONResponse({"detail": f"request larger than {config.API_MAX_BODY_BYTES} bytes"}, 413)
         try:
-            body = await read_capped(request, config.API_MAX_BODY_BYTES)
-        except TooLarge:
-            return JSONResponse({"detail": f"request larger than {config.API_MAX_BODY_BYTES} bytes"}, status_code=413)
-        try:
-            asked = AskRequest.model_validate_json(body)
+            asked = AskRequest.model_validate_json(bytes(body))
         except ValidationError as error:
             # Without the context: a validator's ValueError sits there, and is not JSON.
-            detail = error.errors(include_url=False, include_input=False, include_context=False)
-            return JSONResponse({"detail": detail}, status_code=422)
-        address, settle = client_address(request), None
-        wait = app.state.limiter.check(address)
-        if wait is not None:
-            seconds = max(1, int(wait + 0.999))
-            return JSONResponse({"detail": "too many questions; try again later", "retry_after": seconds},
-                                status_code=429, headers={"Retry-After": str(seconds)})
-        if app.state.allowance is not None:
-            try:
-                settle = settling(await anyio.to_thread.run_sync(take, address))
-            except Refused as refused:
-                return JSONResponse({"detail": str(refused)}, status_code=429,
-                                    headers={"Retry-After": str(refused.seconds)})
-        filters = asked.filters.to_filters() if asked.filters else None
+            return JSONResponse({"detail": error.errors(include_url=False, include_input=False, include_context=False)}, 422)
+        settle = await anyio.to_thread.run_sync(app.state.limits.take, client_address(request))
+        filters = Filters(**asked.filters.model_dump()) if asked.filters else None
         history = [turn.model_dump() for turn in asked.history]
         return StreamingResponse(
             ask_events(asked.question, history, filters or None, app.state.services, settle),
-            media_type="application/x-ndjson",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
+            media_type="application/x-ndjson", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
-    if site:
-        app.mount("/", StaticFiles(directory=site, html=True))   # last: the API's own paths come first
+    if config.WEB_DIR:
+        app.mount("/", Page(directory=config.WEB_DIR, html=True))   # last: the API's own paths come first
     return app
 
 
 app = create_app()
-
-
-if __name__ == "__main__":
-    import uvicorn
-
-    uvicorn.run("api.app:app", host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
