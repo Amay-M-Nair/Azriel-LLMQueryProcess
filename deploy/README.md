@@ -17,6 +17,17 @@ switched off by Google whenever nobody is asking. These are the owner's steps: a
 
 - **Neon, Groq, GitHub:** their free plans.
 
+## 0. Once, on your own PC
+
+The limits are counted in a small table that must be in the database first. Without it the site refuses every question.
+From the project's folder:
+
+```powershell
+cd server; ..\.venv\Scripts\python.exe -m db.migrate
+```
+
+It answers `applied 010_usage`, or that nothing is new. It adds one empty table and changes nothing else.
+
 ## 1. Put it on Google
 
 1. Sign up at https://cloud.google.com/free with your Google account.

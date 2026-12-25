@@ -45,8 +45,14 @@ case "${1:-}" in
           | xargs -r -n 1 gcloud secrets versions destroy --secret "$key" --quiet
       fi
       value=""
-      while [ -z "$value" ]; do read -rsp "Paste $key, then press Enter (it is not shown): " value; echo; done
-      printf %s "$value" | tr -d '\r\n ' | gcloud secrets versions add "$key" --data-file=- > /dev/null
+      while [ -z "$value" ]; do
+        read -rsp "Paste $key, then press Enter (it is not shown): " value; echo
+        value=$(printf %s "$value" | tr -d "\r\n\"' "); value=${value#"$key="}      # a whole line of .env will do
+        if [ "$key" = DATABASE_URL ] && [[ -n "$value" && "$value" != postgres* ]]; then
+          echo "  That does not start with postgres, so it is not the database's address. Try again."; value=""
+        fi
+      done
+      printf %s "$value" | gcloud secrets versions add "$key" --data-file=- > /dev/null
       unset value
       again gcloud secrets add-iam-policy-binding "$key" --member "serviceAccount:$runs_as" \
         --role roles/secretmanager.secretAccessor
@@ -88,7 +94,7 @@ case "${1:-}" in
 
   status)
     echo "Address: $(address)"
-    code=$(curl -s -o /dev/null -w '%{http_code}' "$(address)/health")
+    code=$(curl -s -o /dev/null -w '%{http_code}' "$(address)/health" || true)
     [ "$code" = 200 ] && echo "Open to anyone." || echo "Closed: a stranger gets $code."
     gcloud run services describe "$name" --region "$region" \
       --format 'yaml(spec.template.spec.containers[0].env, spec.template.spec.containers[0].resources.limits)'
