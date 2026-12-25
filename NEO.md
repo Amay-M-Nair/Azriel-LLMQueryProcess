@@ -232,7 +232,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 ## Decisions within the roadmap
 
 ### 9.4 — Putting it online (2026-12-25, owner: "Then we will deploy it")
-- **Status:** built and tested; **not online yet**. What is left is the owner's: the Google account, the three keys and the yes to open it (`deploy/README.md`, about 30 minutes). Migration 010 is not yet in the live database: the site refuses questions until it is.
+- **Status:** built and tested; **not online yet**. What is left is the owner's: the Google account, the three keys and the yes to open it (`deploy/README.md`, about 30 minutes). Migration 010 went into the live database on 2026-12-25 (owner: "Yes, add it"): it added the empty table `usage`, and the filings (216), passages (102,847) and facts (336,094) are as they were.
 - **One image** (`Dockerfile`): the built page, the API and the search model exported for onnxruntime, at one address. No PyTorch, tests, evaluation or keys in it. GitHub builds it on every push and starts it as Google would, with 1 CPU and 1 GB (`checks.yml`, `deploy/check_image.sh`).
 
 | Measured | |
@@ -245,8 +245,12 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 
 - **1 GB, not D12's 2:** the 2 GB were for the reranker, which D15 removed. The largest seen is 320 MB.
 - **Google builds it from this repository** (`deploy/google.sh`), with one command the owner runs in Google's own terminal. GitHub has no access to the Google account, so nothing in a public repository can publish.
+  - Built in Iowa, stored and run in Ohio (owner, 2026-12-25: "Yes, fix both"). Google has refused new accounts' builds in all but six regions, and Ohio is not one of the six. Its page no longer says so, so it may not apply. If Iowa fails, the script tries once more wherever Google chooses.
+  - The new commands were checked against Google's own pages, and the script was run with a stand-in for `gcloud`: all well, one region refused, both refused. It has not run on Google yet.
 - **The daily refresh runs on GitHub** (`refresh.yml`), not Cloud Scheduler: it is free, it outlives Google's 90-day trial, and it embeds with PyTorch as the stored filings were. GitHub switches such a job off after 60 days without a commit, so it switches itself on again each time. It needs two secrets there.
-- **Limits before it is public** (`api/limits.py`; the rest of 9.5 is open): 50 questions a day in all, 15 a visitor, 10 a minute, and $10 of credit ever. The owner has not chosen these numbers yet.
+- **Limits before it is public** (`api/limits.py`; the rest of 9.5 is open): 50 questions a day in all, 15 a visitor, 10 a minute, and $10 of credit ever. The owner chose the 50 (2026-12-25: "lower the daily limit to 50, we use bedrock as fallback. No problem") and has not confirmed the other three yet.
+  - **50 is more than Groq's free day, so Bedrock pays for the rest.** Measured on 2026-12-25 with the owner's key: 100 requests a day and 8,000 tokens a minute for each of the two models. A question's small steps take 2.8 requests, so that covers about 35 questions, not the 100 noted in earlier phases. The sorter's request (13,878 tokens at least) and 63% of the answers' are too long for Groq at any time.
+  - A question costs $0.0041 to $0.0054 of AWS credit. That is at most $0.27 a day, so the $10 last 37 days or more.
   - Kept in the database (`usage`, migration 010), because Google stops the program whenever nobody asks, and a count in memory would start again.
   - Each question holds $0.02 until its cost is known (the dearest so far: $0.011). One whose reader leaves keeps it, so the count is never below what was spent.
   - No address is stored: only a keyed hash, another one each day.

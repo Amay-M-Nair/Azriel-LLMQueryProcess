@@ -47,8 +47,22 @@ It answers `applied 010_usage`, or that nothing is new. It adds one empty table 
    bash deploy/google.sh setup
    ```
 
-   It asks for three keys, one at a time: `DATABASE_URL`, `GROQ_API_KEY` and `AWS_BEARER_TOKEN_BEDROCK`. Copy each from
-   your own `.env` file. They are not shown as you paste them, and Google keeps them encrypted.
+   It asks for three keys, one at a time. They are in your own `.env` file. On your PC, in PowerShell in the project's
+   folder, each of these copies one without showing it. Paste it where Google asks (Ctrl+V, then Enter):
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m dotenv get DATABASE_URL | Set-Clipboard
+   ```
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m dotenv get GROQ_API_KEY | Set-Clipboard
+   ```
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m dotenv get AWS_BEARER_TOKEN_BEDROCK | Set-Clipboard
+   ```
+
+   They are not shown as you paste them, and Google keeps them encrypted.
 
    ```bash
    bash deploy/google.sh deploy

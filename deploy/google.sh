@@ -31,7 +31,7 @@ case "${1:-}" in
       secretmanager.googleapis.com
     # A new project's builder may not publish what it builds until it is told so.
     number=$(gcloud projects describe "$project" --format 'value(projectNumber)')
-    again gcloud projects add-iam-policy-binding "$project" --condition None --role roles/run.builder \
+    again gcloud projects add-iam-policy-binding "$project" --condition None --role roles/cloudbuild.builds.builder \
       --member "serviceAccount:$number-compute@developer.gserviceaccount.com"
     gcloud iam service-accounts describe "$runs_as" > /dev/null 2>&1 \
       || gcloud iam service-accounts create "$name-site" --display-name "Azriel, as it runs"
@@ -63,15 +63,21 @@ case "${1:-}" in
 
   deploy)
     secrets=$(printf ',%s=%s:latest' $(for key in "${keys[@]}"; do echo "$key" "$key"; done))
-    export CLOUDSDK_BUILDS_TIMEOUT=2400                    # seconds: the first build takes about ten minutes
+    # Built in Iowa: Google has let new accounts build in six regions, and Ohio is not one. Stored in Ohio, where it runs.
+    gcloud artifacts repositories describe "$name" --location "$region" > /dev/null 2>&1 \
+      || gcloud artifacts repositories create "$name" --repository-format docker --location "$region"
+    image="$region-docker.pkg.dev/$project/$name/site:$(git rev-parse --short HEAD)"
+    build() { gcloud builds submit . --tag "$image" --timeout 2400 --quiet "$@"; }       # seconds: it takes about 600
+    build --region us-central1 \
+      || { echo; echo "That did not work. Once more in a minute, wherever Google chooses ..."; sleep 60; build; }
     # One instance at most, and none while nobody asks: the limits in the database count for one site.
-    gcloud run deploy "$name" --source . --region "$region" --service-account "$runs_as" --set-secrets "${secrets:1}" \
+    gcloud run deploy "$name" --image "$image" --region "$region" --service-account "$runs_as" --set-secrets "${secrets:1}" \
       --cpu 1 --memory 1Gi --cpu-boost --min-instances 0 --max-instances 1 --concurrency 20 --timeout 300 --quiet
     # Google keeps 0.5 GB of images for free: the newest two are enough to go back one.
     policy=$(mktemp)
     echo '[{"name": "newest", "action": {"type": "Keep"}, "mostRecentVersions": {"keepCount": 2}},
            {"name": "older", "action": {"type": "Delete"}, "condition": {"tagState": "any", "olderThan": "1d"}}]' > "$policy"
-    gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy --location "$region" --policy "$policy" \
+    gcloud artifacts repositories set-cleanup-policies "$name" --location "$region" --policy "$policy" \
       --no-dry-run > /dev/null || echo "(old images are not cleaned up yet: run this again later)"
     echo "Running at $(address), for you alone. Next:   bash deploy/google.sh try"
     ;;
