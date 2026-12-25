@@ -4,7 +4,7 @@ import hashlib
 from typing import Sequence
 
 from utils import config
-from utils.numbers import THROUGH_A_QUARTER
+from utils.numbers import totals_to_date
 
 INTENT_SYSTEM = """You classify a question for a system that answers from SEC filings
 (10-K annual reports and 10-Q quarterly reports) of the companies listed. You
@@ -326,10 +326,8 @@ def answer_check() -> str:
 def _reads(text: str) -> str:
     """What is said beside an excerpt's source about wording that misleads: a total "through the third quarter" was given
     as the quarter's own."""
-    found = THROUGH_A_QUARTER.search(text)
-    if not found or found.group(1).lower() == "first":
-        return ""
-    return f' (in it, "{found.group(0)}" counts everything up to that quarter\'s end, not that quarter alone)'
+    said = next((m.group(0) for m in totals_to_date(text) if m.group(1).lower() != "first"), None)
+    return f' (in it, "{said}" counts everything up to that quarter\'s end, not that quarter alone)' if said else ""
 
 
 def spotlit(blocks: list[tuple[int, str, str]], also: str = "") -> str:

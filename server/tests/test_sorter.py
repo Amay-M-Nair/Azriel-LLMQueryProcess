@@ -202,7 +202,8 @@ def test_the_build_sorts_a_wide_pool():
 
 def test_an_excerpt_that_totals_through_a_quarter_says_so_beside_its_source():
     text = "We delivered 1.32 million vehicles through the third quarter."
-    shown = prompts.spotlit([(1, "TSLA 10-Q", text), (2, "TSLA 10-Q", "through the first quarter"), (3, "TSLA 10-Q", "Vehicles.")])
+    shown = prompts.spotlit([(1, "TSLA 10-Q", text), (2, "TSLA 10-Q", "through the first quarter"), (3, "JPM 10-Q", "Fees from his hiring through the third quarter.")])
     first, second, third = (line for line in shown.splitlines() if line.startswith("["))
-    assert "not that quarter alone" in first and second.endswith("TSLA 10-Q") and third.endswith("TSLA 10-Q"), "a first quarter is itself"
+    assert "not that quarter alone" in first and second.endswith("TSLA 10-Q"), "a first quarter is itself"
+    assert third.endswith("JPM 10-Q"), "it says where it starts"
     assert text in shown, "the filing's words are untouched"

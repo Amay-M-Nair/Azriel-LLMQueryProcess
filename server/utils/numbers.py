@@ -20,14 +20,22 @@ SCALES = (1.0, 1e-3, 1e3, 1e-6, 1e6)
 
 Figure = tuple[float, int]          # (value, decimal places as written)
 
-#: "Delivered 1.3 million vehicles through the third quarter": the year's first nine months of them.
-THROUGH_A_QUARTER = re.compile(r"\bthrough the (?:end of the )?(first|second|third|fourth) (?:fiscal )?quarter\b", re.IGNORECASE)
+_THROUGH_A_QUARTER = re.compile(r"\bthrough the (?:end of the )?(first|second|third|fourth) (?:fiscal )?quarter\b", re.IGNORECASE)
+_FROM = re.compile(r"\bfrom\b[^.;]*$", re.IGNORECASE)
 _TO_DATE = {"first": "first three months", "second": "first six months", "third": "first nine months", "fourth": "full year"}
+
+
+def totals_to_date(text: str) -> list[re.Match]:
+    """Where `text` totals the year so far: "delivered 1.3 million vehicles through the third quarter" is its first nine
+    months. "From 2021 through the third quarter" says its own start."""
+    return [m for m in _THROUGH_A_QUARTER.finditer(text) if not _FROM.search(text[:m.start()])]
 
 
 def to_date(text: str) -> str:
     """`text`, with "through the third quarter" said as what it covers: "in the first nine months"."""
-    return THROUGH_A_QUARTER.sub(lambda m: f"in the {_TO_DATE[m.group(1).lower()]}", text)
+    for m in reversed(totals_to_date(text)):
+        text = f"{text[:m.start()]}in the {_TO_DATE[m.group(1).lower()]}{text[m.end():]}"
+    return text
 
 
 def numbers_in(text: str) -> list[tuple[float, int, str, int]]:
