@@ -717,6 +717,8 @@ The filings settle which periods a question is about, not the model alone (`back
 - A whole-year facet read "FY2026 FY".
 - Web tests: 15. **For 9.4:** search took 13–19 s of 22–36 s a question on this desktop, so time it on Cloud Run.
 
+**9.1–9.3 ticked (owner, 2026-12-25: "first tick 9.1 - 9.3 as its done").** The page itself did not change. `tests/test_web.py` has one test for each, and needs no Node.js: the page has what ROADMAP.md lists, and reads exactly the events and fields the service sends, which nothing compared before. Twelve faults put into copies of the page, or into the service, each failed the right test and no other.
+
 ### 6.1 — The split route (2026-12-15; on the filing text, as the owner chose: "start 6.1 on the filing text")
 P6 (XBRL facts) stays an open proposal; this builds 6.1 as ROADMAP.md words it.
 

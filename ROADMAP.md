@@ -39,7 +39,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 6 Routing and cost | 3/3 | complete |
 | 7 Verification | 5/5 | complete |
 | 8 Safety and tracing | 3/3 | complete |
-| 9 React frontend and deployment | 0/6 | 9.1 React app |
+| 9 React frontend and deployment | 3/6 | 9.4 Render deployment |
 <!-- status:end -->
 
 ## Results
@@ -387,11 +387,11 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 ## Phase 9 — React frontend and deployment
 *Goal: a live, public demo.*
 
-- [ ] **9.1 React app**
+- [x] **9.1 React app**
   - Vite + React + TypeScript; an NDJSON stream reader; a company/year/quarter filter.
-- [ ] **9.2 Answer view**
+- [x] **9.2 Answer view**
   - Expandable citations (passage or table) and the verdict badge.
-- [ ] **9.3 Trace panel and sample questions**
+- [x] **9.3 Trace panel and sample questions**
   - Intent, route, rewrites, chunks, tokens, $, timings.
   - One sample-question button per question type.
 - [ ] **9.4 Render deployment**
