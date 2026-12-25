@@ -52,6 +52,6 @@ jobs:
         working-directory: server
         run: python -m db.refresh ${{ inputs.dry_run && '--dry-run' || '' }}
       # GitHub switches a schedule off after 60 days without a commit. Switching it on starts the count again.
-      - run: gh workflow enable refresh.yml --repo "$GITHUB_REPOSITORY"
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/refresh.yml/enable"
         env:
           GH_TOKEN: ${{ github.token }}
