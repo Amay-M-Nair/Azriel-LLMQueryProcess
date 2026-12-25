@@ -231,7 +231,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 ## Decisions within the roadmap
 
 ### Before 9.4: dates in a question (2026-12-25, owner: "ok keep the blend and fix the date reading, this is the final change I am gonna do. Then we will deploy it")
-- **Status:** built on the branch `date-reading` and scored (row 62). It goes to `main` on the owner's yes, once the numbers are seen.
+- **Status:** done, scored (row 62) and merged on the owner's yes (2026-12-25, from the numbers below: "Merge it"). The last change to the answers before deployment.
 - **What was wrong:** the model reads a question's companies and periods, and the rules settled only exact dates ("September 30, 2026") and whole years. A month, a range of months, "last quarter" or a year not filed yet was left as the model read it. It confuses fiscal and calendar quarters for the companies whose year is not the calendar's, and guesses 2025 and 2024 when no year is given, whatever has been filed since.
 
 **The right filing among those searched** (live index; the model's readings are the same for both builds)
