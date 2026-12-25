@@ -1,7 +1,7 @@
 """Ask the running site one question of each kind, and check that a visitor cannot dodge its limits. Python alone, nothing
 to install.
 
-    python deploy/try_site.py https://azriel.onrender.com
+    python deploy/try_site.py https://azriel-1epo.onrender.com
 
 It uses up your own questions for the day (15), and that many of the site's 50.
 """

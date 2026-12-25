@@ -12,18 +12,16 @@ Meta, Tesla, Coca-Cola, Disney, Boeing and UnitedHealth, each with its last thre
 
 ## In short
 
-<!-- short:start -->
 - **Built and deployed** a question-answering service over more than 180 SEC filings of 15 companies: FastAPI, React and TypeScript, Postgres with pgvector, gpt-oss-120b on Groq and AWS Bedrock.
 - **Made every answer show its sources** and checked each figure against them: 0.988 faithfulness over 131 answers, and 18 of 18 questions that the filings cannot answer were declined.
 - **Split questions of several steps** (growth, margins, a fourth quarter no filing prints) into one search per filing, and left the arithmetic to code: 20 of 22 right.
 - **Measured every change,** with confidence intervals, on a set of questions that grew to 149: 62 recorded runs decided what stayed. Multi-query search, rank fusion and a cross-encoder reranker did not.
 - **Attacked it on purpose:** attacks written after the guards were finished succeed 25.6% of the time, down from 43.6%. Of 339 errors planted in its answers, all but 3 are marked for the reader.
 - **Kept it small and cheap:** $0.0054 a question, one 209 MB image on a free host with 512 MB of memory, spending limits, and tests on every push.
-<!-- short:end -->
 
 The plan and every measured run are in **[ROADMAP.md](ROADMAP.md)**; the decisions along the way, with their reasons and
-measurements, in **[NEO.md](NEO.md)**. The scores in this file are written by `python -m tools.readme` from the files in
-`server/evaluation/results/`, not typed.
+measurements, in **[NEO.md](NEO.md)**. The scores in this file are those of the runs recorded in
+`server/evaluation/results/`.
 
 ## How it works
 
@@ -69,7 +67,6 @@ The evaluation runs on a pinned snapshot: 15 companies, three fiscal years, one 
 its accession number and SHA-256. 101 questions on the first six companies were verified by a person (`golden.jsonl`); 48 on
 the other nine were checked by script only (`golden_added.jsonl`).
 
-<!-- scores:start -->
 | Measure | All 149 questions [95% interval] | The 101 a person verified |
 |---|---|---|
 | Faithfulness: what it says is in the passages it was given | 0.988 [0.969, 1.000] | 0.989 |
@@ -85,11 +82,9 @@ the other nine were checked by script only (`golden_added.jsonl`).
 | Wait on a home PC: typical / 1 in 20 is longer | 21 s / 44 s | 22 s / 44 s |
 
 The first six rows are over the 131 questions that the filings can answer. Claude also read each of those answers against its reference: 126 are right, 2 are wrong, 2 summaries are partly wrong, and 1 says that the filing does not say when it does. They are the first 5 cases under [Where it fails](#where-it-fails).
-<!-- scores:end -->
 
 Correctness compares an answer with one reference text, so a right answer loses points for being shorter or longer.
 
-<!-- checks:start -->
 - **Filings it was not built on:** 48 questions about newer ones, written only once run 59's version was finished: 2 answered wrongly (10 by the version before it).
 - **Planted errors** (a changed figure, unit, period, direction, company or citation): 3 of 339 reach the reader without a mark.
 - **The judge** behind the first two scores (DeepSeek v3.2, not one of the models that answer) was compared with 50 labels, 10 by the owner and 40 by Claude: Cohen's kappa 0.78 [0.38, 1.00].
@@ -99,11 +94,9 @@ Correctness compares an answer with one reference text, so a right answer loses 
 | The 30 the guards were built on | 46.7% | 0.0% |
 | 12 reworded, used to improve them | 33.3% | 13.9% |
 | **13 written after the guards were final: the fair test** | **43.6%** | **25.6%** |
-<!-- checks:end -->
 
 ### On the public site
 
-<!-- live:start -->
 | Sample question on the public site | Answered in | Right |
 |---|---|---|
 | What were Apple's total net sales in fiscal 2026? | 13 s | yes |
@@ -115,7 +108,6 @@ Correctness compares an answer with one reference text, so a right answer loses 
 | How many Apple Vision Pro units did Apple sell in fiscal 2026? | 6 s | yes (declined) |
 
 Asked on 2026-12-25, $0.044 for all 7. The first sign of an answer comes in under a second.
-<!-- live:end -->
 
 ## Where it fails
 
@@ -206,7 +198,6 @@ Run these from `server/`, with `../.venv/Scripts/python.exe -m ...`:
 | `evaluation.golden` | Validate the golden set against the filings |
 | `evaluation.adversarial run --out X` | Phase 8's attacks (injection, personal data, instructions planted in filings) and how many succeed (`--set original\|reworded\|unseen`, `--guards none` for the build without guards); `report --out X` prints every reply, `score --out X` rescores saved replies with no calls |
 | `evaluation.judge` | Check the RAGAS judge is reachable |
-| `tools.readme` | Write this file's numbers again from the results (`--check` to only compare); `tools.roadmap` does it for ROADMAP.md |
 | `tools.onnx_export` | Export the search model to ONNX, to serve it without PyTorch |
 | `pytest`, `ruff check .` (from the repository root) | The tests and lint. GitHub runs both, and the web tests and build, on every push (`.github/workflows/checks.yml`); the paid evaluation is never run there |
 | `uvicorn api.app:app` | Serve the API locally: `POST /ask` (streamed answers and the verdict), `GET /filings`, `GET /health` |
@@ -239,7 +230,7 @@ Everything Python is under `server/`:
 | `ingestion/` | EDGAR fetching, filing text and tables, XBRL facts, chunking, embedding, retrieval |
 | `db/` | Neon: connections, migrations, the pgvector store, keyword search, stored tables, ingest and the filing refresh |
 | `evaluation/` | Snapshot, golden set, metrics, RAGAS judge, the evaluation run, regression floors, attacks, planted errors, the judge calibration, MLflow runs and traces |
-| `tools/` | The numbers in ROADMAP.md and in this file, the search model's ONNX export |
+| `tools/` | The ROADMAP.md generator, the search model's ONNX export |
 | `utils/` | Settings (`config.py`), logging with secret redaction, prompts, the shared number reader |
 | `tests/` | The test suite; `@pytest.mark.roadmap("x.y")` marks each subphase's "done when" check |
 

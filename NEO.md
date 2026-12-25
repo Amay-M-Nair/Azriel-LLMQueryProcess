@@ -244,7 +244,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 | The program's own processor time (this PC, live index, stand-ins for the models) | 1.8 s to start, 0.14 to 0.25 s a question; ten times that or more on a tenth of a processor |
 | The image with a tenth of a processor and 512 MB (GitHub's check) | ready after 8 s, 260 MB idle; a question's vector 0.08 s; a connection to Groq 0.04 s and to Bedrock 0.06 s, after 1.0 s and 2.8 s for the first, which load the libraries |
 | The seven sample questions, in an environment with only the served packages | all right, $0.043 |
-| **The same seven on the public site** (`results/live_site.json`) | **all right**, 6 to 31 s each, $0.044, the first sign of an answer in under a second |
+| **The same seven on the public site** (2026-12-25) | **all right**, 6 to 31 s each, $0.044, the first sign of an answer in under a second |
 
 - **Render's free plan, as ROADMAP.md says, not Google Cloud Run** (D12 withdrawn; owner, 2026-12-25: "so how about render")
   - Google was ready (`deploy/google.sh`, in the history until 1c157b5), but its free trial could not be used. That left a paid account, and the owner wants no Google bill.
@@ -266,8 +266,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 
 ### 9.6 — The write-up (2026-12-25, owner: "yes do it and also with it finish 9.6 , the final subphase")
 - **Status:** done. README.md is the final one: what it is, the site, how it works, how good it is, where it fails, and how to run it.
-- **The scores are generated:** `tools/readme.py` writes four blocks of it from `evaluation/results/`, as `tools/roadmap.py` does for ROADMAP.md. `tests/test_readme.py` fails when they differ, when a failure told is in no file, or when an answer known to be wrong is not told. It marks 9.6.
-- **Two new files there:** `live_site.json` (the seven questions on the public site) and `read_answers.json` (which of the scored answers are wrong, and the two asked again below).
+- **The scores were written by a script** from the files in `evaluation/results/`, not typed, and a test held README.md to them and every failure it tells to a record. That test ticked 9.6. The owner then had the script, its test and their two data files removed, since the site does not need them (2026-12-25: "delete the newly created files that is not required for the site to build"). After another scored run, README.md is updated by hand.
 - **The bullets under "In short" are the resume bullets.** Each says what was built and what was measured. The daily refresh is left out of them until it has run once.
 - **Nine failure cases,** each read back through its saved trace: the five wrong, partly wrong or missed answers of row 62, two asked again of today's build ($0.013), one planted lie and one false alarm of the verdict, seen on the public site.
 - **Corrected on the way:**
