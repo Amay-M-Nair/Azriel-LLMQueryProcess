@@ -209,6 +209,7 @@ def address_of(*sent: str, header="cf-connecting-ip"):
     return api_app.client_address(Request({"type": "http", "headers": headers, "client": ("10.0.0.1", 1)}))
 
 
+@pytest.mark.roadmap("9.5")
 def test_a_visitor_cannot_claim_another_address(monkeypatch):
     assert address_of("1.2.3.4") == "10.0.0.1", "with no proxy in front, the header is anyone's to write"
     monkeypatch.setattr(config, "WEB_DIR", "/app/web")
@@ -244,6 +245,7 @@ def refused(limits, address) -> Refused:
     return caught.value
 
 
+@pytest.mark.roadmap("9.5")
 def test_a_visitor_has_so_many_questions_a_minute(monkeypatch):
     monkeypatch.setattr(config, "API_RATE_PER_MINUTE", 2)
     clock = [TEN_PM]
@@ -255,6 +257,7 @@ def test_a_visitor_has_so_many_questions_a_minute(monkeypatch):
     limits.take("a")
 
 
+@pytest.mark.roadmap("9.5")
 def test_a_visitor_and_the_site_have_so_many_questions_a_day(limited):
     clock = [TEN_PM]
     limits = limited(clock, per_day=3, per_visitor=2)
@@ -269,6 +272,7 @@ def test_a_visitor_and_the_site_have_so_many_questions_a_day(limited):
     limits.take("1.1.1.1")
 
 
+@pytest.mark.roadmap("9.5")
 def test_the_credit_limit_never_counts_less_than_was_spent(limited, db):
     limits = limited([TEN_PM], credit=0.05)
     limits.take("1.1.1.1")(0.005)
@@ -280,6 +284,7 @@ def test_the_credit_limit_never_counts_less_than_was_spent(limited, db):
     assert "budget" in str(refused(limits, "3.3.3.3")), "0.045 is counted, and the next one could pass 0.05"
 
 
+@pytest.mark.roadmap("9.5")
 def test_no_address_is_stored_and_none_can_be_followed_from_day_to_day(limited, db):
     clock = [TEN_PM]
     limits = limited(clock)
@@ -290,6 +295,7 @@ def test_no_address_is_stored_and_none_can_be_followed_from_day_to_day(limited, 
     assert len(set(kept)) == 2 and "203.0.113.7" not in str(kept)
 
 
+@pytest.mark.roadmap("9.5")
 def test_the_site_counts_a_question_and_what_it_cost(client_for, limited, db):
     limited([0.0], per_day=2)
     provider, question = Staged(), "What were Apple's total net sales in fiscal 2025?"
@@ -313,6 +319,7 @@ def site(tmp_path, monkeypatch, client_for):
     return client_for(WEB_DIR=str(tmp_path))
 
 
+@pytest.mark.roadmap("9.4")
 def test_the_site_serves_the_page_beside_the_api(site):
     page = site.get("/")
     assert page.status_code == 200 and "Azriel" in page.text and page.headers["cache-control"] == "no-cache"
@@ -322,6 +329,7 @@ def test_the_site_serves_the_page_beside_the_api(site):
     assert site.get("/../../.env").status_code == site.get("/nothing").status_code == 404
 
 
+@pytest.mark.roadmap("9.4")
 def test_the_site_shows_no_docs(site):
     assert site.get("/docs").status_code == site.get("/openapi.json").status_code == 404
 

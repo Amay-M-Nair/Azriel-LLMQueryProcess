@@ -39,7 +39,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 6 Routing and cost | 3/3 | complete |
 | 7 Verification | 5/5 | complete |
 | 8 Safety and tracing | 3/3 | complete |
-| 9 React frontend and deployment | 4/6 | 9.4 Render deployment |
+| 9 React frontend and deployment | 6/6 | complete |
 <!-- status:end -->
 
 ## Results
@@ -394,12 +394,12 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 - [x] **9.3 Trace panel and sample questions**
   - Intent, route, rewrites, chunks, tokens, $, timings.
   - One sample-question button per question type.
-- [ ] **9.4 Render deployment**
+- [x] **9.4 Render deployment**
   - `render.yaml` with a static site and a FastAPI web service.
   - Env vars: Neon `DATABASE_URL`, `GROQ_API_KEY`, `SEC_USER_AGENT`, allowed origin.
   - The deployed service installs only what it serves: no Streamlit (the golden-set review tool stays local) and no evaluation-only packages (RAGAS and its dependencies).
   - The 2.7 refresh runs on a schedule: a Render cron job, or a GitHub Actions scheduled workflow if the free tier rules that out (checked at this step). Daily is enough: filings arrive a few times a year per company.
-- [ ] **9.5 Public hardening**
+- [x] **9.5 Public hardening**
   - Per-IP and daily LLM caps; an optional bring-your-own-key header that is never logged.
   - *Done when:* the live URL answers all 7 doc question types within its memory limit.
 - [x] **9.6 Write-up**
