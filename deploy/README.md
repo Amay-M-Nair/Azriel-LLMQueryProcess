@@ -49,11 +49,11 @@ cd server; ..\.venv\Scripts\python.exe -m db.migrate
    ```
 
 3. Press the deploy button. **From then on the site is public**, with the limits above. Building it takes about 15 minutes.
-4. Its address is at the top of its page at Render: `https://azriel.onrender.com`, or with a few more letters if that name
-   is taken. Try it from your PC, with that address:
+4. Its address is at the top of its page at Render: https://azriel-1epo.onrender.com (the plain name was taken). Try it from
+   your PC:
 
    ```powershell
-   .\.venv\Scripts\python.exe deploy\try_site.py https://azriel.onrender.com
+   .\.venv\Scripts\python.exe deploy\try_site.py https://azriel-1epo.onrender.com
    ```
 
    This asks one question of each kind (about $0.04 of your credit) and checks the limits. Every line should start with `ok`.

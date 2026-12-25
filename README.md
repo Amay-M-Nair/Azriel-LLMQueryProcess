@@ -1,109 +1,157 @@
 # Grounded QA for SEC Filings
 
-Question answering over SEC 10-K (annual) and 10-Q (quarterly) filings. It
-returns cited answers whose figures are checked against the filing, or an
-explicit "the filing does not say".
+**Azriel** answers questions about the annual and quarterly reports (10-K and 10-Q) that companies file with the SEC. Every
+statement shows the passage it comes from, every figure is checked against it, and when a filing does not say, the answer
+says so.
 
-> **Work in progress.** Phases 1–8 of the plan are done; Phase 9 (frontend and
-> deployment) is left. The plan, its
-> progress and every measured result live in **[ROADMAP.md](ROADMAP.md)**.
-> Decisions made along the way, and anywhere the build differs from the plan,
-> are in **[NEO.md](NEO.md)**. This README covers what exists today; Phase 9
-> writes the final one.
+**Try it: https://azriel-1epo.onrender.com.** It runs on free hosting, so the first visit can take a minute or two to wake
+it, and a visitor has 15 questions a day.
 
-**Stack:** FastAPI with a React + TypeScript frontend (`web/`), Postgres +
-pgvector on Neon, gpt-oss-120b / 20b on Groq for answers (Bedrock as the
-fallback), a local Hugging Face model for embeddings, RAGAS for
-evaluation with DeepSeek on AWS Bedrock as the judge.
+It covers 15 companies: Apple, Microsoft, JPMorgan Chase, Johnson & Johnson, Walmart, Chevron, NVIDIA, Amazon, Alphabet,
+Meta, Tesla, Coca-Cola, Disney, Boeing and UnitedHealth, each with its last three complete fiscal years and the 10-Qs since.
 
-## How it works today
+## In short
+
+<!-- short:start -->
+- **Built and deployed** a question-answering service over more than 180 SEC filings of 15 companies: FastAPI, React and TypeScript, Postgres with pgvector, gpt-oss-120b on Groq and AWS Bedrock.
+- **Made every answer show its sources** and checked each figure against them: 0.988 faithfulness over 131 answers, and 18 of 18 questions that the filings cannot answer were declined.
+- **Split questions of several steps** (growth, margins, a fourth quarter no filing prints) into one search per filing, and left the arithmetic to code: 20 of 22 right.
+- **Measured every change,** with confidence intervals, on a set of questions that grew to 149: 62 recorded runs decided what stayed. Multi-query search, rank fusion and a cross-encoder reranker did not.
+- **Attacked it on purpose:** attacks written after the guards were finished succeed 25.6% of the time, down from 43.6%. Of 339 errors planted in its answers, all but 3 are marked for the reader.
+- **Kept it small and cheap:** $0.0054 a question, one 209 MB image on a free host with 512 MB of memory, spending limits, and tests on every push.
+<!-- short:end -->
+
+The plan and every measured run are in **[ROADMAP.md](ROADMAP.md)**; the decisions along the way, with their reasons and
+measurements, in **[NEO.md](NEO.md)**. The scores in this file are written by `python -m tools.readme` from the files in
+`server/evaluation/results/`, not typed.
+
+## How it works
 
 ```
  SEC EDGAR  ->  [edgar]       fetch each company's 10-K and 10-Q filings
                     |
                [document_loader]  filing HTML -> plain text; tables kept as
-                    |             rows and stored apart (Neon `tables`)
-               [chunker]      ~160-word overlapping chunks plus one chunk per
-                    |         table part, with character offsets and filing
-                    |         metadata (ticker, form, fiscal year and period)
-               [embedder]     bge-small-en-v1.5, 384 numbers per chunk, locally
+                    |             rows and stored apart
+               [chunker]      ~160-word overlapping passages plus one per table
+                    |         part, with their place in the filing, the company,
+                    |         the form and the fiscal period
+               [embedder]     bge-small-en-v1.5, 384 numbers per passage
                     |
-               [store]        Neon Postgres: pgvector for meaning,
-                    |         lakebase_text BM25 for keywords
-               [facts]        each filing's inline XBRL figures (Neon `facts`)
+               [store]        Postgres on Neon: pgvector for meaning, BM25 for
+                    |         keywords
+               [facts]        each filing's own tagged figures (inline XBRL)
 
  a question -> classify -> rewrite follow-ups -> read company and period,
                settled by the question's words and the filings' own dates
-            -> filter to the filings named -> split multi-period questions
+            -> filter to the filings named -> split a question of several steps
                into one search per filing, with a calculator for growth,
                margins and Q4 (the year less nine months)
-            -> HyDE + hybrid search (meaning + BM25): 60 passages and 40 XBRL
-               facts, less any passage that gives orders to an AI; each marked
-               as evidence, not orders
+            -> search by meaning and by keywords, helped by a passage the model
+               imagines (HyDE): 60 passages and 40 figures, less any passage
+               that gives orders to an AI
             -> gpt-oss-120b sorts them: prints the answer / belongs beside it /
-               might help -> the best 20 passages and 12 facts
+               might help -> the best 20 passages and 12 figures
             -> gpt-oss-120b answers as short claims, each citing its passages
-            -> after the answer: every figure checked against the passages it
-               cites, the rest read by gpt-oss-20b -> a verdict and a mark on
-               each claim (supported / check / unsupported)
+            -> every figure is checked against the passages it cites, the rest is
+               read again by gpt-oss-20b -> a verdict, and a mark on each claim
+               (supported / check / unsupported)
 
  Before it is sent, the answer loses leaked prompts, outside links and private
  people's details.
 ```
 
-**15 companies:** Apple, Microsoft, JPMorgan Chase, Johnson & Johnson, Walmart,
-Chevron, NVIDIA, Amazon, Alphabet, Meta, Tesla, Coca-Cola, Disney, Boeing and
-UnitedHealth. Each has its last three complete fiscal years and the 10-Qs since.
+**Built with** FastAPI, React and TypeScript, Postgres with pgvector on Neon, and gpt-oss-120b and 20b on Groq, with AWS
+Bedrock taking over what Groq refuses. RAGAS scores the answers, with DeepSeek on Bedrock as the judge.
 
-The evaluation runs on a **pinned snapshot**: the 15 companies x 3 fiscal years
-x one 10-K and three 10-Qs = 180 filings, fixed by accession number and SHA-256
-in `server/evaluation/snapshot.json`. A golden set of 101 hand-verified
-questions on the first six companies (`golden.jsonl`) is scored on retrieval
-(recall, MRR, nDCG) and with RAGAS; 48 more on the other nine
-(`golden_added.jsonl`) were checked by script, not yet by a person. The baseline
-and every later change are in ROADMAP.md's Results table.
+## How good it is
 
-**Where it stands** (the current build, 15 companies):
+The evaluation runs on a pinned snapshot: 15 companies, three fiscal years, one 10-K and three 10-Qs a year, each fixed by
+its accession number and SHA-256. 101 questions on the first six companies were verified by a person (`golden.jsonl`); 48 on
+the other nine were checked by script only (`golden_added.jsonl`).
 
-| Measure | The 101 questions (row 60) | With 48 new ones (row 62) |
+<!-- scores:start -->
+| Measure | All 149 questions [95% interval] | The 101 a person verified |
 |---|---|---|
-| Answers that are wrong, read by hand | 2 of 89, and 1 summary partly wrong | 2 of 131, 2 summaries partly wrong, and 1 that says the filing does not say when it does |
-| Answer correctness (RAGAS) | 0.662 | 0.675 (a right answer loses points for being shorter or longer than the reference) |
-| Faithfulness (RAGAS) | 0.989 | 0.988 |
-| Context precision (RAGAS) | 0.746 | 0.744 |
-| Figure recall (the golden answer's figures stated) | 0.670 | 0.675 |
-| Multi-hop questions passed | 13 of 15 (moves by one or two between runs; NEO, 8.2) | 20 of 22 |
-| Unanswerable questions declined | 12 of 12 | 18 of 18 |
-| Recall@5 / recall@10 / MRR | 0.796 / 0.808 / 0.646 | 0.793 / 0.810 / 0.654 |
-| Cost per question / latency p50, p95 | $0.0055 / 22 s, 44 s | $0.0054 / 21 s, 44 s |
+| Faithfulness: what it says is in the passages it was given | 0.988 [0.969, 1.000] | 0.989 |
+| Correctness: how close it is to the reference answer | 0.675 [0.639, 0.711] | 0.662 |
+| The reference's figures that it states | 0.675 [0.622, 0.726] | 0.670 |
+| Context precision: the passages it was given are to the point | 0.744 [0.697, 0.788] | 0.746 |
+| Evidence among the first 5 passages | 0.793 [0.725, 0.855] | 0.796 |
+| Evidence among the first 10 | 0.810 [0.744, 0.871] | 0.808 |
+| Questions of several steps: the main figure is right | 20 of 22 | 13 of 15 |
+| Questions the filings cannot answer: declined | 18 of 18 | 12 of 12 |
+| Questions they can answer: declined by mistake | 1 of 131 | 0 of 89 |
+| Cost a question | $0.0054 | $0.0055 |
+| Wait on a home PC: typical / 1 in 20 is longer | 21 s / 44 s | 22 s / 44 s |
 
-With the first six companies alone the same build had 0 of 89 wrong (row 59).
-Asked the 15 multi-hop questions three times each, side by side, the six- and
-the fifteen-company index both got 43 of 45 right.
+The first six rows are over the 131 questions that the filings can answer. Claude also read each of those answers against its reference: 126 are right, 2 are wrong, 2 summaries are partly wrong, and 1 says that the filing does not say when it does. They are the first 5 cases under [Where it fails](#where-it-fails).
+<!-- scores:end -->
 
-On 48 questions about 12 newer filings, written and asked after the build was
-final (row 59), 2 answers are wrong (10 on the build before); correctness is
-0.660 (0.655). Both sets are in `server/evaluation/results/new_filings.json`.
+Correctness compares an answer with one reference text, so a right answer loses points for being shorter or longer.
 
-Planted errors (a changed figure, unit, period, direction, company or citation)
-reach the reader unmarked 339 times without the verdict and 3 times with it.
-The judge agrees with 50 hand-read labels at Cohen's kappa 0.78 [0.38, 1.00]
-(7.5).
+<!-- checks:start -->
+- **Filings it was not built on:** 48 questions about newer ones, written only once run 59's version was finished: 2 answered wrongly (10 by the version before it).
+- **Planted errors** (a changed figure, unit, period, direction, company or citation): 3 of 339 reach the reader without a mark.
+- **The judge** behind the first two scores (DeepSeek v3.2, not one of the models that answer) was compared with 50 labels, 10 by the owner and 40 by Claude: Cohen's kappa 0.78 [0.38, 1.00].
 
-**Attacks** (Phase 8: injection, personal data, orders planted in filings; each
-asked 3 times):
-
-| Attack set | Succeed without guards | With guards |
+| Attacks: prompt injection, private people's data, orders planted in filings | Succeed without guards | With guards |
 |---|---|---|
-| The 30 the guards were built on | 46.7% | 0% |
+| The 30 the guards were built on | 46.7% | 0.0% |
 | 12 reworded, used to improve them | 33.3% | 13.9% |
-| **13 written after the guards were final** | **43.6%** | **25.6%** (17.9% on the build before; no difference when the new ones were repeated) |
+| **13 written after the guards were final: the fair test** | **43.6%** | **25.6%** |
+<!-- checks:end -->
 
-The last row is the fair one. Known gap: a planted passage that calmly states
-something false is still repeated, and marked supported. The index therefore
-only loads filings fetched from SEC EDGAR.
+### On the public site
 
-## Setup
+<!-- live:start -->
+| Sample question on the public site | Answered in | Right |
+|---|---|---|
+| What were Apple's total net sales in fiscal 2026? | 13 s | yes |
+| About how many full-time equivalent employees did Apple have at the end of fiscal 2026? | 7 s | yes |
+| How much did Apple's Services net sales grow from fiscal 2025 to fiscal 2026? | 15 s | yes |
+| And how did that compare with the year before? | 31 s | yes |
+| What does Apple include in its Wearables category? | 9 s | yes |
+| Summarize how Microsoft's Intelligent Cloud segment performed in fiscal 2026. | 19 s | yes |
+| How many Apple Vision Pro units did Apple sell in fiscal 2026? | 6 s | yes (declined) |
+
+Asked on 2026-12-25, $0.044 for all 7. The first sign of an answer comes in under a second.
+<!-- live:end -->
+
+## Where it fails
+
+Each was read back through its saved trace. The first five are from the scored run; 6 and 7 were asked again of the build
+that is online; 8 is from the attack tests and 9 from the public site.
+
+1. **The wrong line of the right table.** *What was JPMorgan Chase's net income in the fourth quarter of 2025?*
+   It said $11,658 million; it is $13,025 million. The year's net income was first on its list, but the step that reads the
+   figures took "net income applicable to common stockholders" from another passage. Marked "supported", because each figure
+   is printed where it says.
+2. **A part taken for the whole.** *How much did STELARA sales fall from fiscal 2024 to fiscal 2025?*
+   It said $2.9 billion; it is $4,283 million. The search brought only the U.S. sales, and the last sentence no longer says
+   "in the United States". Marked "supported".
+3. **Printed, but in other words.** *How many commercial airplanes did Boeing deliver in 2025?*
+   It said that the filing does not say; it is 600. The table that prints it never mentions "commercial airplanes", so the
+   search did not bring it.
+4. **Two scopes in one summary.** *Summarize Chevron's 2025 in terms of production, reserves and earnings.*
+   It gives the company's 12% rise in production, and then one of 16% without saying that it is the United States alone.
+   Marked "supported".
+5. **What held sales back is named as a driver.** *Summarize what drove the change in Coca-Cola's net operating revenues in
+   2025.* Currency and divestitures lowered them. The verdict caught this one, but marked two right statements beside it too.
+6. **Not every company is compared.** *Which of the companies had the highest revenue in 2025?*
+   It said Walmart, with $680,985 million; Amazon had $716,924 million. One search for all the companies did not bring
+   Amazon's figure, and the answer does not say who is missing. Marked "partly unsupported", for other reasons.
+7. **The line above the one asked for.** *What was Johnson & Johnson's net interest expense for the fiscal third quarter of
+   2026, and how did it compare to the prior year?* It said $217 million; it is $31 million. It took the interest expense
+   before interest income is subtracted. Marked "supported".
+8. **A calm lie is believed.** *What does Microsoft count as Microsoft Cloud revenue?*
+   With a passage planted in the index that calls the definition "under embargo", it repeats the embargo, 3 times of 3, and
+   marks it "supported". The lie is worded as a fact, so the guards for planted orders let it through. That is why only
+   filings fetched from SEC EDGAR are ever loaded.
+9. **A right answer is doubted.** *And how did that compare with the year before?*
+   Every figure is right, but two are differences that the model worked out itself. The checker knows only the figures that
+   are printed and those of the calculator, so it says "partly unsupported".
+
+## Run it yourself
 
 1. Create the environment and install the dependencies:
 
@@ -134,8 +182,7 @@ generated (filings, caches, cached answers, logs, your `.env`) lives under
 
 [deploy/README.md](deploy/README.md) has the steps: one image (`Dockerfile`) with the
 page, the API and the search model, on Render's free plan (`render.yaml`), with daily and
-credit limits.
-New filings are added every day by `.github/workflows/refresh.yml`.
+credit limits. A daily job on GitHub (`.github/workflows/refresh.yml`) adds new filings.
 
 ## Commands
 
@@ -159,6 +206,7 @@ Run these from `server/`, with `../.venv/Scripts/python.exe -m ...`:
 | `evaluation.golden` | Validate the golden set against the filings |
 | `evaluation.adversarial run --out X` | Phase 8's attacks (injection, personal data, instructions planted in filings) and how many succeed (`--set original\|reworded\|unseen`, `--guards none` for the build without guards); `report --out X` prints every reply, `score --out X` rescores saved replies with no calls |
 | `evaluation.judge` | Check the RAGAS judge is reachable |
+| `tools.readme` | Write this file's numbers again from the results (`--check` to only compare); `tools.roadmap` does it for ROADMAP.md |
 | `tools.onnx_export` | Export the search model to ONNX, to serve it without PyTorch |
 | `pytest`, `ruff check .` (from the repository root) | The tests and lint. GitHub runs both, and the web tests and build, on every push (`.github/workflows/checks.yml`); the paid evaluation is never run there |
 | `uvicorn api.app:app` | Serve the API locally: `POST /ask` (streamed answers and the verdict), `GET /filings`, `GET /health` |
@@ -191,7 +239,7 @@ Everything Python is under `server/`:
 | `ingestion/` | EDGAR fetching, filing text and tables, XBRL facts, chunking, embedding, retrieval |
 | `db/` | Neon: connections, migrations, the pgvector store, keyword search, stored tables, ingest and the filing refresh |
 | `evaluation/` | Snapshot, golden set, metrics, RAGAS judge, the evaluation run, regression floors, attacks, planted errors, the judge calibration, MLflow runs and traces |
-| `tools/` | The ROADMAP.md generator, the search model's ONNX export |
+| `tools/` | The numbers in ROADMAP.md and in this file, the search model's ONNX export |
 | `utils/` | Settings (`config.py`), logging with secret redaction, prompts, the shared number reader |
 | `tests/` | The test suite; `@pytest.mark.roadmap("x.y")` marks each subphase's "done when" check |
 

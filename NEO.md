@@ -232,7 +232,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 ## Decisions within the roadmap
 
 ### 9.4 — Putting it online (2026-12-25, owner: "Then we will deploy it")
-- **Status:** built and tested; **not online yet**. What is left is the owner's: the Render account, the three keys and the yes to make it public, which a free site at Render is from its first minute (`deploy/README.md`, about 20 minutes). Migration 010 went into the live database on 2026-12-25 (owner: "Yes, add it"): it added the empty table `usage`, and the filings (216), passages (102,847) and facts (336,094) are as they were.
+- **Status:** **online since 2026-12-25 at https://azriel-1epo.onrender.com**, put there by the owner. Still open: the daily refresh needs its two secrets on GitHub and one run seen to work, and Render's own memory graph has not been read. Migration 010 went into the live database on 2026-12-25 (owner: "Yes, add it"): it added the empty table `usage`, and the filings (216), passages (102,847) and facts (336,094) are as they were.
 - **One image** (`Dockerfile`): the built page, the API and the search model exported for onnxruntime, at one address. No PyTorch, tests, evaluation or keys in it. GitHub builds it on every push and starts it with what Render's free plan gives, a tenth of a processor and 512 MB (`checks.yml`, `deploy/check_image.sh`).
 
 | Measured | |
@@ -242,8 +242,9 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 | Start | 2 to 3 s; the database is woken by the first question, not by the start |
 | The search model against the vectors in the database | they differ by at most 5.6e-07; 7 ms a question on 1 CPU |
 | The program's own processor time (this PC, live index, stand-ins for the models) | 1.8 s to start, 0.14 to 0.25 s a question; ten times that or more on a tenth of a processor |
-| A new connection to Groq, which every model call makes | 0.56 s of processor on this PC, nearly all of it Windows reading the list of certificate authorities; GitHub's check measures it on Linux |
+| The image with a tenth of a processor and 512 MB (GitHub's check) | ready after 8 s, 260 MB idle; a question's vector 0.08 s; a connection to Groq 0.04 s and to Bedrock 0.06 s, after 1.0 s and 2.8 s for the first, which load the libraries |
 | The seven sample questions, in an environment with only the served packages | all right, $0.043 |
+| **The same seven on the public site** (`results/live_site.json`) | **all right**, 6 to 31 s each, $0.044, the first sign of an answer in under a second |
 
 - **Render's free plan, as ROADMAP.md says, not Google Cloud Run** (D12 withdrawn; owner, 2026-12-25: "so how about render")
   - Google was ready (`deploy/google.sh`, in the history until 1c157b5), but its free trial could not be used. That left a paid account, and the owner wants no Google bill.
@@ -254,14 +255,24 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **One service, not ROADMAP's two** (`render.yaml`): the page and the API share an address, so there is no origin to allow. `SEC_USER_AGENT` is only for the refresh. A push puts nothing online; the owner does, at Render.
 - **One process** (`--workers 1`): Render sets `WEB_CONCURRENCY`, which uvicorn obeys, and every process would hold a search model of its own.
 - **The daily refresh runs on GitHub** (`refresh.yml`), not as a Render cron job, which costs at least $1 a month. It embeds with PyTorch, as the stored filings were. GitHub switches such a job off after 60 days without a commit, so it switches itself on again each time. It needs two secrets there.
-- **Limits before it is public** (`api/limits.py`; the rest of 9.5 is open): 50 questions a day in all, 15 a visitor, 10 a minute, and $10 of credit ever. The owner chose the 50 (2026-12-25: "lower the daily limit to 50, we use bedrock as fallback. No problem") and has not confirmed the other three yet.
+- **Limits before it is public** (`api/limits.py`; the rest of 9.5 is open): 50 questions a day in all, 15 a visitor, 10 a minute, and $10 of credit ever. The owner chose the 50 (2026-12-25: "lower the daily limit to 50, we use bedrock as fallback. No problem"), had all four explained before the site went up, weighed 100 a day, and answered "Keep 50".
   - **50 is more than Groq's free day, so Bedrock pays for the rest.** Measured on 2026-12-25 with the owner's key: 100 requests a day and 8,000 tokens a minute for each of the two models. A question's small steps take 2.8 requests, so that covers about 35 questions, not the 100 noted in earlier phases. The sorter's request (13,878 tokens at least) and 63% of the answers' are too long for Groq at any time.
   - A question costs $0.0041 to $0.0054 of AWS credit. That is at most $0.27 a day, so the $10 last 37 days or more.
   - Kept in the database (`usage`, migration 010), because Render stops the program whenever nobody asks, and a count in memory would start again.
   - Each question holds $0.02 until its cost is known (the dearest so far: $0.011). One whose reader leaves keeps it, so the count is never below what was spent.
   - No address is stored: only a keyed hash, another one each day.
-- **A visitor's address was the first in `X-Forwarded-For`, which the visitor writes.** It is now `CF-Connecting-IP`, which Cloudflare, in front of every site at Render, writes itself; an IPv6 visitor is counted by its /64 network. Render's documentation does not name the header, so `deploy/try_site.py` checks on the site that it cannot be made up, and `usage` will show whether visitors are told apart.
+- **A visitor's address was the first in `X-Forwarded-For`, which the visitor writes.** It is now `CF-Connecting-IP`, which Cloudflare, in front of every site at Render, writes itself; an IPv6 visitor is counted by its /64 network. Render's documentation does not name the header, so it was checked on the site: `usage` holds this PC under its real address; a made-up `X-Forwarded-For`, `True-Client-IP` or `X-Real-IP` changes nothing; and Cloudflare itself refuses a request that brings a `CF-Connecting-IP` (403, error 1000).
 - **For the public page:** it loads nothing from other sites and cannot be put in another's frame, another site cannot ask through a visitor's browser, the API's own docs are hidden, and the list of filings is kept for six hours so that visits alone do not wake the database. The page says answers are written by AI, can be wrong and are not investment advice.
+
+### 9.6 — The write-up (2026-12-25, owner: "yes do it and also with it finish 9.6 , the final subphase")
+- **Status:** done. README.md is the final one: what it is, the site, how it works, how good it is, where it fails, and how to run it.
+- **The scores are generated:** `tools/readme.py` writes four blocks of it from `evaluation/results/`, as `tools/roadmap.py` does for ROADMAP.md. `tests/test_readme.py` fails when they differ, when a failure told is in no file, or when an answer known to be wrong is not told. It marks 9.6.
+- **Two new files there:** `live_site.json` (the seven questions on the public site) and `read_answers.json` (which of the scored answers are wrong, and the two asked again below).
+- **The bullets under "In short" are the resume bullets.** Each says what was built and what was measured. The daily refresh is left out of them until it has run once.
+- **Nine failure cases,** each read back through its saved trace: the five wrong, partly wrong or missed answers of row 62, two asked again of today's build ($0.013), one planted lie and one false alarm of the verdict, seen on the public site.
+- **Corrected on the way:**
+  - The old README spoke of "50 hand-read labels" and of answers "read by hand". 40 of the 50 labels are Claude's (7.5), and so is the reading of the answers. It says so now.
+  - "Which of the companies had the highest revenue in 2025?" is not cut short by the four parts a question may have, as "Open" below says. It is not split at all: one search over all the filings returned 32 excerpts, none with Amazon's revenue.
 
 ### 9.4 — The code cleaned again (2026-12-25, owner: "clean the code like before, so that redundant parts are removed")
 - **Status:** done. 22,684 lines became 22,072: the service 8,932 to 8,558, the page 1,600 to 1,493, evaluation 3,020 to 2,993, tests 8,628 to 8,525. All 896 tests pass. The cleanup of 2026-12-24 had already removed a third of the Python, so this one is small.
