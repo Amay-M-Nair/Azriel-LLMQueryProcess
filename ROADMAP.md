@@ -39,7 +39,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | 6 Routing and cost | 3/3 | complete |
 | 7 Verification | 5/5 | complete |
 | 8 Safety and tracing | 3/3 | complete |
-| 9 React frontend and deployment | 3/6 | 9.4 Render deployment |
+| 9 React frontend and deployment | 4/6 | 9.4 Render deployment |
 <!-- status:end -->
 
 ## Results
@@ -402,7 +402,7 @@ Temperature starts at OpenAI's recommended 1.0 for gpt-oss. 1.0 vs 0.3 is run as
 - [ ] **9.5 Public hardening**
   - Per-IP and daily LLM caps; an optional bring-your-own-key header that is never logged.
   - *Done when:* the live URL answers all 7 doc question types within its memory limit.
-- [ ] **9.6 Write-up**
+- [x] **9.6 Write-up**
   - README with generated numbers, 5–10 failure cases, and resume bullets limited to what is built.
 
 ## Later (not scheduled)
