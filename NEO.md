@@ -232,7 +232,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 ## Decisions within the roadmap
 
 ### 9.4 — Putting it online (2026-12-25, owner: "Then we will deploy it")
-- **Status:** **online since 2026-12-25 at https://azriel-1epo.onrender.com**, put there by the owner. Still open: the daily refresh needs its two secrets on GitHub and one run seen to work, and Render's own memory graph has not been read. Migration 010 went into the live database on 2026-12-25 (owner: "Yes, add it"): it added the empty table `usage`, and the filings (216), passages (102,847) and facts (336,094) are as they were.
+- **Status:** **online since 2026-12-25 at https://azriel-1epo.onrender.com**, put there by the owner. Everything 9.4 and 9.5 ask for has been seen to work there. Migration 010 went into the live database on 2026-12-25 (owner: "Yes, add it"): it added the empty table `usage`, and the filings (216), passages (102,847) and facts (336,094) are as they were.
 - **One image** (`Dockerfile`): the built page, the API and the search model exported for onnxruntime, at one address. No PyTorch, tests, evaluation or keys in it. GitHub builds it on every push and starts it with what Render's free plan gives, a tenth of a processor and 512 MB (`checks.yml`, `deploy/check_image.sh`).
 
 | Measured | |
@@ -245,6 +245,8 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 | The image with a tenth of a processor and 512 MB (GitHub's check) | ready after 8 s, 260 MB idle; a question's vector 0.08 s; a connection to Groq 0.04 s and to Bedrock 0.06 s, after 1.0 s and 2.8 s for the first, which load the libraries |
 | The seven sample questions, in an environment with only the served packages | all right, $0.043 |
 | **The same seven on the public site** (2026-12-25) | **all right**, 6 to 31 s each, $0.044, the first sign of an answer in under a second |
+| Waking up, after 15 minutes without a visitor | 18 s (one try) |
+| Memory at Render | under 512 MB: Render stops a program that passes its limit, and all seven were answered in a row without a break. Its memory graph is only on paid plans; its page gives the processor limit as 0.15 |
 
 - **Render's free plan, as ROADMAP.md says, not Google Cloud Run** (D12 withdrawn; owner, 2026-12-25: "so how about render")
   - Google was ready (`deploy/google.sh`, in the history until 1c157b5), but its free trial could not be used. That left a paid account, and the owner wants no Google bill.
@@ -254,13 +256,16 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
   - Hugging Face Spaces was ruled out: a Docker program needs its paid plan ($9 a month), and it blocks the database's port.
 - **One service, not ROADMAP's two** (`render.yaml`): the page and the API share an address, so there is no origin to allow. `SEC_USER_AGENT` is only for the refresh. A push puts nothing online; the owner does, at Render.
 - **One process** (`--workers 1`): Render sets `WEB_CONCURRENCY`, which uvicorn obeys, and every process would hold a search model of its own.
-- **The daily refresh runs on GitHub** (`refresh.yml`), not as a Render cron job, which costs at least $1 a month. It embeds with PyTorch, as the stored filings were. GitHub switches such a job off after 60 days without a commit, so it switches itself on again each time. It needs two secrets there.
-- **Limits before it is public** (`api/limits.py`; the rest of 9.5 is open): 50 questions a day in all, 15 a visitor, 10 a minute, and $10 of credit ever. The owner chose the 50 (2026-12-25: "lower the daily limit to 50, we use bedrock as fallback. No problem"), had all four explained before the site went up, weighed 100 a day, and answered "Keep 50".
+- **The daily refresh runs on GitHub** (`refresh.yml`), not as a Render cron job, which costs at least $1 a month. It embeds with PyTorch, as the stored filings were. GitHub switches such a job off after 60 days without a commit, so it switches itself on again each time.
+  - The owner set its two secrets on 2026-12-25. A dry run found one new filing and stored nothing. The real run then added it in 38 s: Walmart's 10-Q for the quarter ended October 31, 2026 (255 passages, 789 figures, 37 tables), the 217th filing. A question about that quarter finds it, with the right revenue ($188,835 million) among its sources.
+  - The first run by the schedule came the same evening, at 17:52 UTC: all 15 companies checked, nothing new, no failure. GitHub started it six and a half hours after the time set (11:23 UTC), so it is daily, but not punctual.
+- **The public site's limits** (9.5; `api/limits.py`): 50 questions a day in all, 15 a visitor, 10 a minute, and $10 of credit ever. The owner chose the 50 (2026-12-25: "lower the daily limit to 50, we use bedrock as fallback. No problem"), had all four explained before the site went up, weighed 100 a day, and answered "Keep 50".
   - **50 is more than Groq's free day, so Bedrock pays for the rest.** Measured on 2026-12-25 with the owner's key: 100 requests a day and 8,000 tokens a minute for each of the two models. A question's small steps take 2.8 requests, so that covers about 35 questions, not the 100 noted in earlier phases. The sorter's request (13,878 tokens at least) and 63% of the answers' are too long for Groq at any time.
   - A question costs $0.0041 to $0.0054 of AWS credit. That is at most $0.27 a day, so the $10 last 37 days or more.
   - Kept in the database (`usage`, migration 010), because Render stops the program whenever nobody asks, and a count in memory would start again.
   - Each question holds $0.02 until its cost is known (the dearest so far: $0.011). One whose reader leaves keeps it, so the count is never below what was spent.
   - No address is stored: only a keyed hash, another one each day.
+- **No header for a visitor's own key** (9.5's optional part; owner, 2026-12-25: "Yes, skip it"). The sorter's request alone, 13,878 tokens at least, is more than a free Groq key may send in a minute, so such a key could not answer a question by itself.
 - **A visitor's address was the first in `X-Forwarded-For`, which the visitor writes.** It is now `CF-Connecting-IP`, which Cloudflare, in front of every site at Render, writes itself; an IPv6 visitor is counted by its /64 network. Render's documentation does not name the header, so it was checked on the site: `usage` holds this PC under its real address; a made-up `X-Forwarded-For`, `True-Client-IP` or `X-Real-IP` changes nothing; and Cloudflare itself refuses a request that brings a `CF-Connecting-IP` (403, error 1000).
 - **For the public page:** it loads nothing from other sites and cannot be put in another's frame, another site cannot ask through a visitor's browser, the API's own docs are hidden, and the list of filings is kept for six hours so that visits alone do not wake the database. The page says answers are written by AI, can be wrong and are not investment advice.
 
