@@ -1,0 +1,21 @@
+# The site on Render's free plan (ROADMAP 9.4). The owner's steps are in deploy/README.md.
+#
+# One service: the program in the image serves the page and the API. Its public limits are set in the Dockerfile.
+services:
+  - type: web
+    name: azriel
+    runtime: docker
+    plan: free                    # 512 MB and a tenth of a processor; asleep after 15 minutes without a visitor
+    region: ohio                  # where the database is
+    healthCheckPath: /health
+    autoDeployTrigger: "off"      # a new version goes online when the owner says so, not with every push
+    envVars:
+      - key: PORT
+        value: "8080"
+      # Render asks for these three when the site is made. They are never in the repository.
+      - key: DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: AWS_BEARER_TOKEN_BEDROCK
+        sync: false

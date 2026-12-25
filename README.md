@@ -133,7 +133,8 @@ generated (filings, caches, cached answers, logs, your `.env`) lives under
 ## Put it online
 
 [deploy/README.md](deploy/README.md) has the steps: one image (`Dockerfile`) with the
-page, the API and the search model, on Google Cloud Run, with daily and credit limits.
+page, the API and the search model, on Render's free plan (`render.yaml`), with daily and
+credit limits.
 New filings are added every day by `.github/workflows/refresh.yml`.
 
 ## Commands

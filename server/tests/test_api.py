@@ -204,18 +204,20 @@ def test_a_page_elsewhere_cannot_ask_from_a_visitors_browser(client_for):
     assert "access-control-allow-origin" not in asked_first.headers
 
 
-def address_of(forwarded: list[str], host="10.0.0.1"):
-    headers = [(b"x-forwarded-for", f.encode()) for f in forwarded]
-    return api_app.client_address(Request({"type": "http", "headers": headers, "client": (host, 1)}))
+def address_of(*sent: str, header="cf-connecting-ip"):
+    headers = [(header.encode(), value.encode()) for value in sent]
+    return api_app.client_address(Request({"type": "http", "headers": headers, "client": ("10.0.0.1", 1)}))
 
 
 def test_a_visitor_cannot_claim_another_address(monkeypatch):
-    assert address_of(["1.2.3.4"]) == "10.0.0.1", "with no proxy in front, the header is anyone's to write"
+    assert address_of("1.2.3.4") == "10.0.0.1", "with no proxy in front, the header is anyone's to write"
     monkeypatch.setattr(config, "WEB_DIR", "/app/web")
-    assert address_of(["1.2.3.4, 203.0.113.7"]) == address_of(["203.0.113.7"]) == "203.0.113.7", "the proxy adds the last"
-    assert address_of(["1.2.3.4", "9.9.9.9, 203.0.113.7"]) == "203.0.113.7", "nor by sending the header twice"
-    assert address_of(["2001:db8:1:2:aaaa::1"]) == address_of(["2001:db8:1:2:bbbb::9"]) == "2001:db8:1:2::/64"
-    assert address_of(["not an address"]) == "unknown"
+    assert address_of("203.0.113.7") == "203.0.113.7", "Cloudflare, in front of the site, writes it"
+    assert address_of("1.2.3.4", "203.0.113.7") == address_of("1.2.3.4, 203.0.113.7") == "203.0.113.7", "its own is the last"
+    for header in ("x-forwarded-for", "true-client-ip", "x-real-ip"):
+        assert address_of("1.2.3.4", header=header) == "10.0.0.1", "a visitor can write this one"
+    assert address_of("2001:db8:1:2:aaaa::1") == address_of("2001:db8:1:2:bbbb::9") == "2001:db8:1:2::/64"
+    assert address_of("not an address") == "unknown"
 
 
 # --- The limits; the public site's are kept in the database (9.5) ----------------------

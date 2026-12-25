@@ -63,11 +63,11 @@ class AskRequest(BaseModel):
 
 
 def client_address(request: Request) -> str:
-    """The visitor's address. The deployed site is behind the host's proxy, which adds it at the end of X-Forwarded-For;
-    the ones before it are whatever the visitor sent. IPv6 is counted by its /64, which one visitor has to pick from."""
+    """The visitor's address. The deployed site is behind Cloudflare, which writes it in CF-Connecting-IP; X-Forwarded-For
+    and the rest hold whatever the visitor sent. IPv6 is counted by its /64, which one visitor has to pick from."""
     address = request.client.host if request.client else ""
     if config.WEB_DIR:
-        address = ",".join(request.headers.getlist("x-forwarded-for")).split(",")[-1].strip() or address
+        address = ",".join(request.headers.getlist("cf-connecting-ip")).split(",")[-1].strip() or address
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:

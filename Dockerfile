@@ -43,4 +43,5 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PORT=8080 \
     QUESTIONS_PER_DAY=50 QUESTIONS_PER_VISITOR=15 CREDIT_USD=10
 USER site
 EXPOSE 8080
-CMD exec uvicorn api.app:app --host 0.0.0.0 --port "$PORT" --no-server-header
+# One process, though the host may suggest more (WEB_CONCURRENCY): each would hold a search model of its own.
+CMD exec uvicorn api.app:app --host 0.0.0.0 --port "$PORT" --workers 1 --no-server-header

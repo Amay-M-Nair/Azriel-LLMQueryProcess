@@ -190,7 +190,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **What changes:** 9.4 deploys to Google Cloud (the service and the memory size are settled at 9.4: Cloud Run with 2 GiB is the obvious fit for one FastAPI container), not `render.yaml`. 0.7's memory budget becomes 2 GB, so the reranker no longer has to be the smallest that fits. 9.4's refresh schedule becomes Cloud Scheduler or GitHub Actions, checked then.
 - **What stays the same:** the ONNX-only serving path (onnxruntime + tokenizers, no torch) and 0.7's rule that a model's export is checked against the original before it is kept; 9.4's *done when*.
 - **Before 9.4:** time the chosen reranker on the instance's CPU (Cloud Run's vCPUs, not this desktop), and re-measure memory (R12).
-- **At 9.4 (2026-12-25):** 1 GB, since D15 removed the reranker and the service peaks at 320 MB. Details: "9.4 — Putting it online" below.
+- **Withdrawn on 2026-12-25** (owner: "so how about render"): back to Render's free plan, as ROADMAP.md says. The 2 GB were for the reranker, which D15 removed. Details: "9.4 — Putting it online" below.
 
 ### D13. gpt-oss-20b falls back to AWS Bedrock too
 - **Status:** asked for by the owner on 2026-12-14 ("yes add the 20b Bedrock fallback"), after the 5.2 runs hit Groq's limit.
@@ -232,31 +232,36 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 ## Decisions within the roadmap
 
 ### 9.4 — Putting it online (2026-12-25, owner: "Then we will deploy it")
-- **Status:** built and tested; **not online yet**. What is left is the owner's: the Google account, the three keys and the yes to open it (`deploy/README.md`, about 30 minutes). Migration 010 went into the live database on 2026-12-25 (owner: "Yes, add it"): it added the empty table `usage`, and the filings (216), passages (102,847) and facts (336,094) are as they were.
-- **One image** (`Dockerfile`): the built page, the API and the search model exported for onnxruntime, at one address. No PyTorch, tests, evaluation or keys in it. GitHub builds it on every push and starts it as Google would, with 1 CPU and 1 GB (`checks.yml`, `deploy/check_image.sh`).
+- **Status:** built and tested; **not online yet**. What is left is the owner's: the Render account, the three keys and the yes to make it public, which a free site at Render is from its first minute (`deploy/README.md`, about 20 minutes). Migration 010 went into the live database on 2026-12-25 (owner: "Yes, add it"): it added the empty table `usage`, and the filings (216), passages (102,847) and facts (336,094) are as they were.
+- **One image** (`Dockerfile`): the built page, the API and the search model exported for onnxruntime, at one address. No PyTorch, tests, evaluation or keys in it. GitHub builds it on every push and starts it with what Render's free plan gives, a tenth of a processor and 512 MB (`checks.yml`, `deploy/check_image.sh`).
 
 | Measured | |
 |---|---|
-| Image | 209 MB (Google stores 500 MB for free) |
+| Image | 209 MB |
 | Memory, started / after three questions at once | 254 MB / 320 MB on this PC; 259 MB in the image, idle |
 | Start | 2 to 3 s; the database is woken by the first question, not by the start |
 | The search model against the vectors in the database | they differ by at most 5.6e-07; 7 ms a question on 1 CPU |
+| The program's own processor time (this PC, live index, stand-ins for the models) | 1.8 s to start, 0.14 to 0.25 s a question; ten times that or more on a tenth of a processor |
+| A new connection to Groq, which every model call makes | 0.56 s of processor on this PC, nearly all of it Windows reading the list of certificate authorities; GitHub's check measures it on Linux |
 | The seven sample questions, in an environment with only the served packages | all right, $0.043 |
 
-- **1 GB, not D12's 2:** the 2 GB were for the reranker, which D15 removed. The largest seen is 320 MB.
-- **Google builds it from this repository** (`deploy/google.sh`), with one command the owner runs in Google's own terminal. GitHub has no access to the Google account, so nothing in a public repository can publish.
-  - Built in Iowa, stored and run in Ohio (owner, 2026-12-25: "Yes, fix both"). Google has refused new accounts' builds in all but six regions, and Ohio is not one of the six. Its page no longer says so, so it may not apply. If Iowa fails, the script tries once more wherever Google chooses.
-  - The new commands were checked against Google's own pages, and the script was run with a stand-in for `gcloud`: all well, one region refused, both refused. It has not run on Google yet.
-- **The daily refresh runs on GitHub** (`refresh.yml`), not Cloud Scheduler: it is free, it outlives Google's 90-day trial, and it embeds with PyTorch as the stored filings were. GitHub switches such a job off after 60 days without a commit, so it switches itself on again each time. It needs two secrets there.
+- **Render's free plan, as ROADMAP.md says, not Google Cloud Run** (D12 withdrawn; owner, 2026-12-25: "so how about render")
+  - Google was ready (`deploy/google.sh`, in the history until 1c157b5), but its free trial could not be used. That left a paid account, and the owner wants no Google bill.
+  - 512 MB is enough: the largest seen is 320 MB.
+  - It is free with no end date, and Render says it needs no card. Past a monthly limit (750 hours, 5 GB sent) a site without a card is paused, not charged.
+  - Against it: a tenth of a processor; asleep after 15 minutes without a visitor, then about a minute to wake and the program's own start; public from its first minute.
+  - Hugging Face Spaces was ruled out: a Docker program needs its paid plan ($9 a month), and it blocks the database's port.
+- **One service, not ROADMAP's two** (`render.yaml`): the page and the API share an address, so there is no origin to allow. `SEC_USER_AGENT` is only for the refresh. A push puts nothing online; the owner does, at Render.
+- **One process** (`--workers 1`): Render sets `WEB_CONCURRENCY`, which uvicorn obeys, and every process would hold a search model of its own.
+- **The daily refresh runs on GitHub** (`refresh.yml`), not as a Render cron job, which costs at least $1 a month. It embeds with PyTorch, as the stored filings were. GitHub switches such a job off after 60 days without a commit, so it switches itself on again each time. It needs two secrets there.
 - **Limits before it is public** (`api/limits.py`; the rest of 9.5 is open): 50 questions a day in all, 15 a visitor, 10 a minute, and $10 of credit ever. The owner chose the 50 (2026-12-25: "lower the daily limit to 50, we use bedrock as fallback. No problem") and has not confirmed the other three yet.
   - **50 is more than Groq's free day, so Bedrock pays for the rest.** Measured on 2026-12-25 with the owner's key: 100 requests a day and 8,000 tokens a minute for each of the two models. A question's small steps take 2.8 requests, so that covers about 35 questions, not the 100 noted in earlier phases. The sorter's request (13,878 tokens at least) and 63% of the answers' are too long for Groq at any time.
   - A question costs $0.0041 to $0.0054 of AWS credit. That is at most $0.27 a day, so the $10 last 37 days or more.
-  - Kept in the database (`usage`, migration 010), because Google stops the program whenever nobody asks, and a count in memory would start again.
+  - Kept in the database (`usage`, migration 010), because Render stops the program whenever nobody asks, and a count in memory would start again.
   - Each question holds $0.02 until its cost is known (the dearest so far: $0.011). One whose reader leaves keeps it, so the count is never below what was spent.
   - No address is stored: only a keyed hash, another one each day.
-- **A visitor's address was the first in `X-Forwarded-For`, which the visitor writes.** It is now the last, which the proxy adds; an IPv6 visitor is counted by its /64 network. Google's documentation does not say this for Cloud Run, so `deploy/google.sh try` checks it on the site itself.
+- **A visitor's address was the first in `X-Forwarded-For`, which the visitor writes.** It is now `CF-Connecting-IP`, which Cloudflare, in front of every site at Render, writes itself; an IPv6 visitor is counted by its /64 network. Render's documentation does not name the header, so `deploy/try_site.py` checks on the site that it cannot be made up, and `usage` will show whether visitors are told apart.
 - **For the public page:** it loads nothing from other sites and cannot be put in another's frame, another site cannot ask through a visitor's browser, the API's own docs are hidden, and the list of filings is kept for six hours so that visits alone do not wake the database. The page says answers are written by AI, can be wrong and are not investment advice.
-- **Google's terms, read on 2026-12-25:** $300 for 90 days, nothing billed in that time. At its end the site stops and is deleted 30 days later, unless the account is upgraded. After an upgrade the free plan covers it (about a fifth of 180,000 CPU-seconds a month), but a card can be charged.
 
 ### 9.4 — The code cleaned again (2026-12-25, owner: "clean the code like before, so that redundant parts are removed")
 - **Status:** done. 22,684 lines became 22,072: the service 8,932 to 8,558, the page 1,600 to 1,493, evaluation 3,020 to 2,993, tests 8,628 to 8,525. All 896 tests pass. The cleanup of 2026-12-24 had already removed a third of the Python, so this one is small.
@@ -432,7 +437,7 @@ A search is filtered to the filings asked about, so the new passages never compe
 | Neon storage, 1,024 MB (`neon.max_cluster_size`) | 705 MB, 86 MB of it old test tables; about 146 MB more a year | new filings are refused, the site still answers |
 | Neon compute, 100 CU-hours a month | up to 69, if every question wakes the database alone (0.5 CU while busy) | the database stops until the next month |
 | Neon transfer, 5 GB a month | 0.48 GB (0.32 MB a question, counted over 48 questions) | the database stops until the next month |
-| Google Cloud Run, 180,000 vCPU-seconds a month | about 22% | the 90-day trial does not bill |
+| Render, 750 hours awake and 5 GB sent a month | a month is 744 hours at most | the site is paused until the next month |
 | AWS credit | $8.13 a month ($0.0054 a question) | on the Paid plan the card is charged |
 | Groq, GitHub | free plans | Groq refuses and AWS answers instead |
 

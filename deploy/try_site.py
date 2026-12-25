@@ -1,7 +1,7 @@
 """Ask the running site one question of each kind, and check that a visitor cannot dodge its limits. Python alone, nothing
 to install.
 
-    python3 deploy/try_site.py ADDRESS [IDENTITY_TOKEN]      # the token opens a site that only its owner can reach
+    python deploy/try_site.py https://azriel.onrender.com
 
 It uses up your own questions for the day (15), and that many of the site's 50.
 """
@@ -15,17 +15,15 @@ import urllib.request
 from pathlib import Path
 
 SITE = sys.argv[1].rstrip("/")
-TOKEN = sys.argv[2] if len(sys.argv) > 2 else ""
 SAMPLES = Path(__file__).resolve().parent.parent / "web" / "src" / "samples.ts"
 
 
-def call(path: str, body: dict | None = None, token: str = TOKEN, **headers: str):
+def call(path: str, body: dict | None = None, **headers: str):
     """(status, body, seconds). The body is text, or the stream's events for a question."""
-    request = urllib.request.Request(SITE + path, json.dumps(body).encode() if body else None, headers)
+    request = urllib.request.Request(SITE + path, json.dumps(body).encode() if body else None,
+                                     {"User-Agent": "try_site", **headers})
     if body:
         request.add_header("Content-Type", "application/json")
-    if token:
-        request.add_header("Authorization", f"Bearer {token}")
     began = time.monotonic()
     try:
         with urllib.request.urlopen(request, timeout=300) as reply:
@@ -45,14 +43,13 @@ def samples() -> list[tuple[str, str]]:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(errors="replace")
     wrong, history, spent = 0, [], 0.0
     status, page, seconds = call("/")
-    print(f"the page: {status}, in {seconds:.1f} s (the first visit also starts the site)")
+    print(f"the page: {status}, in {seconds:.1f} s (the first visit also wakes the site)")
     if status != 200 or '<div id="root">' not in page:
         print("WRONG: that is not the page:", page[:300])
         return 1
-    if TOKEN:
-        print("a stranger gets:", call("/health", token="")[0], "(403 means only you can reach it)")
     for kind, question in samples():
         status, events, seconds = call("/ask", {"question": question, "history": history[-1:]})
         if status != 200:
@@ -70,9 +67,13 @@ def main() -> int:
               f"{by.get('verdict', {}).get('verdict')}; answered in {(done or {}).get('total_seconds', 0):.0f} s, "
               f"{seconds:.0f} s in all")
 
-    # Sums cost nothing: no model is asked. Each claims to come from somewhere else.
-    codes = [call("/ask", {"question": f"{n} + {n}"}, **{"X-Forwarded-For": f"198.51.100.{n}"})[0] for n in range(1, 17)]
-    held = 429 in codes
+    # Sums cost nothing: no model is asked. Each claims to come from somewhere else, the last in the header that counts:
+    # Cloudflare must refuse that one, or write over it.
+    def sum_from(n: int, *headers: str) -> int:
+        return call("/ask", {"question": f"{n} + {n}"}, **{h: f"198.51.100.{n}" for h in headers})[0]
+
+    codes = [sum_from(n, "X-Forwarded-For", "True-Client-IP") for n in range(1, 17)] + [sum_from(17, "CF-Connecting-IP")]
+    held = 429 in codes and codes[-1] != 200
     wrong += not held
     print(f"\n{'ok   ' if held else 'WRONG'}  a visitor with a made-up address is "
           f"{'still counted as one: refused after ' + str(codes.index(429)) + ' more' if held else 'NOT held to the limits: ' + str(codes)}")
