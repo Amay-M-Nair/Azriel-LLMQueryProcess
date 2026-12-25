@@ -107,7 +107,7 @@ snapshot. Each upgrade is measured against a baseline before it counts.
 | Wide pool, sorter and period rules | 0.769 [0.684–0.847] | 0.655 [0.572–0.734] | 0.658 [0.585–0.728] | 0.998 [0.995–1.000] | 2.0% [0.5%–4.1%] | 91.7% [75.0%–100.0%] · 0.0% of answerable declined | $0.0056 | 38.2s | 2026-12-24 · 455b58a · v1 |
 | 15 companies: the same 101 questions | 0.796 [0.716–0.872] | 0.646 [0.565–0.726] | 0.645 [0.569–0.719] | 0.989 [0.966–1.000] | 1.8% [0.3%–3.8%] | 100.0% [100.0%–100.0%] · 0.0% of answerable declined | $0.0055 | 44.0s | 2026-12-24 · 98e4d05 · v2 |
 | 15 companies: the 101 and 48 new questions | 0.778 [0.708–0.842] | 0.639 [0.571–0.705] | 0.641 [0.577–0.702] | 0.988 [0.969–1.000] | 2.1% [0.6%–3.9%] | 100.0% [100.0%–100.0%] · 0.8% of answerable declined | $0.0054 | 44.0s | 2026-12-24 · 175bc53 · v2 |
-| Dates read from the filings' own calendar | 0.793 [0.725–0.855] | 0.654 [0.586–0.719] | 0.656 [0.593–0.717] | 0.988 [0.969–1.000] | 2.1% [0.6%–3.9%] | 100.0% [100.0%–100.0%] · 0.8% of answerable declined | $0.0054 | 44.0s | 2026-12-25 · 5a14288 · v2 |
+| Dates read from the filings' own calendar | 0.793 [0.725–0.855] | 0.654 [0.586–0.719] | 0.656 [0.593–0.717] | 0.988 [0.969–1.000] | 2.1% [0.6%–3.9%] | 100.0% [100.0%–100.0%] · 0.8% of answerable declined | $0.0054 | 44.0s | 2026-12-25 · 755b525 · v2 |
 <!-- results:end -->
 
 ## Model settings per stage

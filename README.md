@@ -130,6 +130,12 @@ The first run downloads the embedding model, once. Everything
 generated (filings, caches, cached answers, logs, your `.env`) lives under
 `data/` and is not tracked.
 
+## Put it online
+
+[deploy/README.md](deploy/README.md) has the steps: one image (`Dockerfile`) with the
+page, the API and the search model, on Google Cloud Run, with daily and credit limits.
+New filings are added every day by `.github/workflows/refresh.yml`.
+
 ## Commands
 
 Run these from `server/`, with `../.venv/Scripts/python.exe -m ...`:
@@ -179,21 +185,21 @@ Everything Python is under `server/`:
 
 | Package | Job |
 |---|---|
-| `api/` | The FastAPI app: the streamed `/ask`, rate limits, shared services |
+| `api/` | The FastAPI app: the streamed `/ask`, the limits, shared services, and the page on the deployed site |
 | `backend/` | The question pipeline: classify, rewrite, facets and filters, route, split and calculate, HyDE, the passage sorter, answer, the XBRL fact search, the guards, the claim checker, the numeric verifier, the verdict and the MLflow trace; `providers/` holds Groq and Bedrock |
 | `ingestion/` | EDGAR fetching, filing text and tables, XBRL facts, chunking, embedding, retrieval |
 | `db/` | Neon: connections, migrations, the pgvector store, keyword search, stored tables, ingest and the filing refresh |
 | `evaluation/` | Snapshot, golden set, metrics, RAGAS judge, the evaluation run, regression floors, attacks, planted errors, the judge calibration, MLflow runs and traces |
-| `tools/` | The ROADMAP.md generator, ONNX export and runtime |
+| `tools/` | The ROADMAP.md generator, the search model's ONNX export |
 | `utils/` | Settings (`config.py`), logging with secret redaction, prompts, the shared number reader |
 | `tests/` | The test suite; `@pytest.mark.roadmap("x.y")` marks each subphase's "done when" check |
 
 `web/` holds the React app (Vite + TypeScript): the stream reader, the
 company/year/quarter filter, cited answers with the verdict badge and claim
-marks, the trace panel and sample questions. Phase 9 finishes and deploys it.
+marks, the trace panel and sample questions.
 
 ## Logs and secrets
 
-Logs go to stderr and `data/groundedqa.log`. API keys, database URLs and the
+Logs go to stderr and `data/groundedqa.log` (stderr only on the deployed site). API keys, database URLs and the
 EDGAR contact email are redacted before anything is logged, and tests plant
 secrets to prove it.

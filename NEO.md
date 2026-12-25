@@ -190,6 +190,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **What changes:** 9.4 deploys to Google Cloud (the service and the memory size are settled at 9.4: Cloud Run with 2 GiB is the obvious fit for one FastAPI container), not `render.yaml`. 0.7's memory budget becomes 2 GB, so the reranker no longer has to be the smallest that fits. 9.4's refresh schedule becomes Cloud Scheduler or GitHub Actions, checked then.
 - **What stays the same:** the ONNX-only serving path (onnxruntime + tokenizers, no torch) and 0.7's rule that a model's export is checked against the original before it is kept; 9.4's *done when*.
 - **Before 9.4:** time the chosen reranker on the instance's CPU (Cloud Run's vCPUs, not this desktop), and re-measure memory (R12).
+- **At 9.4 (2026-12-25):** 1 GB, since D15 removed the reranker and the service peaks at 320 MB. Details: "9.4 — Putting it online" below.
 
 ### D13. gpt-oss-20b falls back to AWS Bedrock too
 - **Status:** asked for by the owner on 2026-12-14 ("yes add the 20b Bedrock fallback"), after the 5.2 runs hit Groq's limit.
@@ -229,6 +230,29 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 ---
 
 ## Decisions within the roadmap
+
+### 9.4 — Putting it online (2026-12-25, owner: "Then we will deploy it")
+- **Status:** built and tested; **not online yet**. What is left is the owner's: the Google account, the three keys and the yes to open it (`deploy/README.md`, about 30 minutes). Migration 010 is not yet in the live database: the site refuses questions until it is.
+- **One image** (`Dockerfile`): the built page, the API and the search model exported for onnxruntime, at one address. No PyTorch, tests, evaluation or keys in it. GitHub builds it on every push and starts it as Google would, with 1 CPU and 1 GB (`checks.yml`, `deploy/check_image.sh`).
+
+| Measured | |
+|---|---|
+| Image | 209 MB (Google stores 500 MB for free) |
+| Memory, started / after three questions at once | 254 MB / 320 MB on this PC; 259 MB in the image, idle |
+| Start | 2 to 3 s; the database is woken by the first question, not by the start |
+| The search model against the vectors in the database | they differ by at most 5.6e-07; 7 ms a question on 1 CPU |
+| The seven sample questions, in an environment with only the served packages | all right, $0.043 |
+
+- **1 GB, not D12's 2:** the 2 GB were for the reranker, which D15 removed. The largest seen is 320 MB.
+- **Google builds it from this repository** (`deploy/google.sh`), with one command the owner runs in Google's own terminal. GitHub has no access to the Google account, so nothing in a public repository can publish.
+- **The daily refresh runs on GitHub** (`refresh.yml`), not Cloud Scheduler: it is free, it outlives Google's 90-day trial, and it embeds with PyTorch as the stored filings were. GitHub switches such a job off after 60 days without a commit, so it switches itself on again each time. It needs two secrets there.
+- **Limits before it is public** (`api/limits.py`; the rest of 9.5 is open): 50 questions a day in all, 15 a visitor, 10 a minute, and $10 of credit ever. The owner has not chosen these numbers yet.
+  - Kept in the database (`usage`, migration 010), because Google stops the program whenever nobody asks, and a count in memory would start again.
+  - Each question holds $0.02 until its cost is known (the dearest so far: $0.011). One whose reader leaves keeps it, so the count is never below what was spent.
+  - No address is stored: only a keyed hash, another one each day.
+- **A visitor's address was the first in `X-Forwarded-For`, which the visitor writes.** It is now the last, which the proxy adds; an IPv6 visitor is counted by its /64 network. Google's documentation does not say this for Cloud Run, so `deploy/google.sh try` checks it on the site itself.
+- **For the public page:** it loads nothing from other sites and cannot be put in another's frame, another site cannot ask through a visitor's browser, the API's own docs and the deep health check are hidden, and the list of filings is kept for six hours so that visits alone do not wake the database. The page says answers are written by AI, can be wrong and are not investment advice.
+- **Google's terms, read on 2026-12-25:** $300 for 90 days, nothing billed in that time. At its end the site stops and is deleted 30 days later, unless the account is upgraded. After an upgrade the free plan covers it (about a fifth of 180,000 CPU-seconds a month), but a card can be charged.
 
 ### Before 9.4: dates in a question (2026-12-25, owner: "ok keep the blend and fix the date reading, this is the final change I am gonna do. Then we will deploy it")
 - **Status:** done, scored (row 62) and merged on the owner's yes (2026-12-25, from the numbers below: "Merge it"). The last change to the answers before deployment.
