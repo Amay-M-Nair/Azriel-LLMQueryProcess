@@ -2,11 +2,11 @@
   "configuration": "Dates read from the filings' own calendar",
   "order": 62,
   "date": "2026-12-25",
-  "timestamp": 1798194941,
-  "commit": "755b525fd69ffc851ffd4587a483c9b8ab7d1dd6",
+  "timestamp": 1798199009,
+  "commit": "9811073e089f2d417d6ff73ef20b317fcbe44439",
   "uncommitted_changes": false,
   "snapshot": "v2",
-  "answers": "ffcc271ba9c5",
+  "answers": "07421907f054",
   "judge": "ragas-0.4.4/deepseek.v3.2/sentence-transformers/all-MiniLM-L6-v2",
   "questions": {
     "all": 149,
@@ -138,7 +138,7 @@
     "compound_claim_rate": {
       "value": 0.045239760239760236,
       "ci": [
-        0.016280469530469556,
+        0.016280469530469528,
         0.08170575258075254
       ],
       "n": 130
@@ -3164,7 +3164,7 @@
       "figures": 0.0,
       "sort": 0.0
     },
-    "prompts": "b39f47e8776d",
+    "prompts": "23539a80ddaf",
     "schemas": "914ffccfb153",
     "structured_retries": 1,
     "company_names": {
