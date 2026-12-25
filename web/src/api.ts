@@ -244,8 +244,11 @@ async function errorFrom(response: Response): Promise<AskEvent> {
     /* not JSON */
   }
   if (response.status === 429) {
-    return { type: "error", message: "Too many questions for now.", retry_after: retryAfter };
+    // A short wait comes in seconds; for the day's limits the service says in words when to come back.
+    const words = retryAfter === undefined && typeof detail === "string" ? detail : "Too many questions for now.";
+    return { type: "error", message: words, retry_after: retryAfter };
   }
+  if (response.status === 503 && typeof detail === "string") return { type: "error", message: detail };
   if (response.status === 413) return { type: "error", message: "That question is too long." };
   if (response.status === 422 && Array.isArray(detail)) {
     const first = detail[0] as { msg?: string; loc?: unknown[] } | undefined;

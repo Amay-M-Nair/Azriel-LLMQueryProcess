@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { apply, answerText, endTurn, historyOf, newTurn, readNdjson, type AskEvent, type Source, type Turn } from "./api";
+import { describe, expect, it, vi } from "vitest";
+import {
+  apply, answerText, ask, endTurn, historyOf, newTurn, NO_FILTER, readNdjson, type AskEvent, type Source, type Turn,
+} from "./api";
 import { splitCitations, tableRows } from "./citations";
 import { verdictOf } from "./components/Badge";
 import { periodLabel, searchScores } from "./components/TracePanel";
@@ -67,6 +69,24 @@ describe("apply", () => {
     expect(turn.status).toBe("working");
     turn = apply(turn, { type: "error", message: "rate limited", retry_after: 12 });
     expect(turn).toMatchObject({ status: "error", error: { message: "rate limited", retry_after: 12 } });
+  });
+
+  it("says in the service's own words when a day's limit is reached, and counts seconds only for a short wait", async () => {
+    const answers = (status: number, body: unknown) =>
+      vi.stubGlobal("fetch", async () => new Response(JSON.stringify(body), { status }));
+    const heard: AskEvent[] = [];
+    answers(429, { detail: "It opens again at midnight UTC." });
+    await ask("q", [], NO_FILTER, (e) => heard.push(e));
+    answers(429, { detail: "too many questions; try again later", retry_after: 34 });
+    await ask("q", [], NO_FILTER, (e) => heard.push(e));
+    answers(503, { detail: "The filings could not be reached." });
+    await ask("q", [], NO_FILTER, (e) => heard.push(e));
+    vi.unstubAllGlobals();
+    expect(heard).toEqual([
+      { type: "error", message: "It opens again at midnight UTC.", retry_after: undefined },
+      { type: "error", message: "Too many questions for now.", retry_after: 34 },
+      { type: "error", message: "The filings could not be reached." },
+    ]);
   });
 
   it("shows a declined answer as declined, and a Phase 7 verdict over everything", () => {

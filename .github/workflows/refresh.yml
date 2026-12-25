@@ -1,0 +1,57 @@
+# New 10-K and 10-Q filings, once a day, into the database the site reads (ROADMAP 2.7 and 9.4).
+#
+# Needs two repository secrets: DATABASE_URL, and SEC_USER_AGENT (a name and an email: the SEC refuses programs that do
+# not say who they are). Without them it does nothing.
+name: refresh
+
+on:
+  schedule:
+    - cron: "23 11 * * *"      # after the SEC's day; off the hour, when GitHub is less busy
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only list what is new; store nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: write               # to keep its own schedule on (last step)
+
+concurrency:
+  group: refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+    steps:
+      - id: keys
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ -n "$SEC_USER_AGENT" ]; then echo "set=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice::DATABASE_URL and SEC_USER_AGENT are not set, so nothing was refreshed"; fi
+      - if: steps.keys.outputs.set
+        uses: actions/checkout@v7
+      - if: steps.keys.outputs.set
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - if: steps.keys.outputs.set
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: huggingface-${{ hashFiles('server/utils/config.py') }}
+          restore-keys: huggingface-
+      - if: steps.keys.outputs.set
+        run: pip install -r requirements.txt
+      - if: steps.keys.outputs.set
+        working-directory: server
+        run: python -m db.refresh ${{ inputs.dry_run && '--dry-run' || '' }}
+      # GitHub switches a schedule off after 60 days without a commit. Switching it on starts the count again.
+      - run: gh workflow enable refresh.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

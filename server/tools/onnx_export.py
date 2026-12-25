@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.onnx_runtime import OnnxEmbedder
+from ingestion.onnx_embedder import OnnxEmbedder
 from utils import config
 
 OUT = config.DATA_DIR / "models" / "embedder"

@@ -16,6 +16,8 @@ from utils import config
 if TYPE_CHECKING:
     from sentence_transformers import SentenceTransformer
 
+    from ingestion.onnx_embedder import OnnxEmbedder
+
 
 def _build(local_only: bool) -> SentenceTransformer:
     import torch
@@ -39,8 +41,18 @@ def get_model() -> SentenceTransformer:
         return _build(local_only=False)
 
 
+@lru_cache(maxsize=1)
+def exported() -> OnnxEmbedder:
+    """The same model exported for onnxruntime, loaded once."""
+    from ingestion.onnx_embedder import OnnxEmbedder
+
+    return OnnxEmbedder(config.EMBED_ONNX)
+
+
 def embed(texts: list[str]) -> np.ndarray:
     """A (len(texts), dim) float32 array of unit vectors, so a dot product is a cosine similarity."""
     if not texts:
         return np.zeros((0, config.EMBED_DIM), dtype="float32")
+    if config.EMBED_ONNX:
+        return np.asarray(exported().embed(list(texts)), dtype="float32")
     return np.asarray(get_model().encode(list(texts), batch_size=32, show_progress_bar=False), dtype="float32")

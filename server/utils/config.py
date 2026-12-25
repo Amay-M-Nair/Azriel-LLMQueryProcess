@@ -17,6 +17,8 @@ DATA_DIR = REPO_ROOT / "data"
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
 EMBED_DIM = 384
 EMBED_MAX_TOKENS = 512     # the rest of a chunk is never seen by the search
+# Set where there is no PyTorch (the deployed service): the folder of the same model exported by tools/onnx_export.py.
+EMBED_ONNX = os.environ.get("EMBED_ONNX", "")
 
 CHUNK_WORDS = 160
 CHUNK_OVERLAP_WORDS = 40   # so a sentence split across chunks isn't lost
@@ -159,15 +161,23 @@ JUDGE_CACHE_DIR = DATA_DIR / "judge_cache"
 ANSWER_CACHE_DIR = DATA_DIR / "answer_cache"
 
 # --- The API ---------------------------------------------------------------
+# The folder of the built page (web/dist). Set, this is the deployed site: it serves the page beside the API, hides the
+# API's own docs, and logs to stderr only.
+WEB_DIR = os.environ.get("WEB_DIR", "")
 API_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get(
     "ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
 API_RATE_PER_MINUTE = 10       # questions per visitor (IP address)
-API_RATE_PER_DAY = 100
+# The public site's limits, kept in the database (api/limits.py). 0 questions a day: none, for your own machine.
+API_QUESTIONS_PER_DAY = int(os.environ.get("QUESTIONS_PER_DAY", "0"))
+API_QUESTIONS_PER_VISITOR = int(os.environ.get("QUESTIONS_PER_VISITOR", "15"))
+API_CREDIT_USD = float(os.environ.get("CREDIT_USD", "10"))      # in all; raise it to go on
+API_QUESTION_RESERVE_USD = 0.02     # held for a question until its cost is known; the dearest so far cost $0.011
+API_FILINGS_CACHE_SECONDS = 6 * 3600   # the list of filings changes a few times a month, and asking wakes the database
 API_MAX_BODY_BYTES = 8_192
 API_MAX_QUESTION_CHARS = 1_000
 API_MAX_HISTORY_TURNS = 4
 API_MAX_HISTORY_CHARS = 4_000  # per turn
-# Trust X-Forwarded-For only behind a proxy, or anyone can claim any address and dodge the rate limit.
+# Trust X-Forwarded-For's last address only behind a proxy, which adds it: anyone can write the ones before it.
 API_TRUST_FORWARDED_FOR = os.environ.get("TRUST_FORWARDED_FOR", "") == "1"
 
 # --- Tracing and logging ---------------------------------------------------
@@ -176,7 +186,7 @@ TRACING = os.environ.get("TRACING", "") == "1"
 MLFLOW_DIR = DATA_DIR / "mlflow"
 MLFLOW_URI = os.environ.get("MLFLOW_TRACKING_URI") or f"sqlite:///{(MLFLOW_DIR / 'mlflow.db').as_posix()}"
 LOG_LEVEL = "INFO"
-LOG_FILE = DATA_DIR / "groundedqa.log"   # None: stderr only
+LOG_FILE = None if WEB_DIR else DATA_DIR / "groundedqa.log"   # None: stderr only
 
 # --- Conversation ----------------------------------------------------------
 HISTORY_TURNS = 4            # past exchanges the rewriter and the direct answer see

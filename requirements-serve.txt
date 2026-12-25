@@ -1,0 +1,14 @@
+# What the deployed service installs, and nothing else (Dockerfile). Exact pins, as in requirements.txt, which adds the rest.
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+python-dotenv==1.2.4
+groq==1.7.0
+openai==3.69.1            # the same models on AWS Bedrock; the evaluation's judge too
+psycopg[binary]==3.3.9    # the binary extra ships libpq
+psycopg-pool==3.3.3
+pgvector==0.5.1
+numpy==2.4.6
+# The search model without PyTorch (server/ingestion/onnx_embedder.py).
+onnxruntime==1.32.0
+tokenizers==0.23.2

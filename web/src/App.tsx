@@ -111,6 +111,10 @@ export default function App() {
                 answer, it says <q>The filing does not say</q> rather than guessing.
               </p>
               <p className="muted">Pick a sample question, or type your own below.</p>
+              <p className="muted small">
+                Answers are written by AI and can be wrong, so check the passages they cite. This is not investment
+                advice, and the site has no link to the companies or the SEC.
+              </p>
             </section>
           ) : (
             turns.map((turn) => <TurnView key={turn.id} turn={turn} />)

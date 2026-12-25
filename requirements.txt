@@ -1,24 +1,13 @@
 # Exact pins (ROADMAP.md, "Versions checked"). A newer major is taken on purpose, with the tests that prove it.
 
-# --- The service -------------------------------------------------------------
-fastapi==0.165.0
-uvicorn==0.55.0
-pydantic==2.14.4
-python-dotenv==1.2.4
-groq==1.7.0
-openai==3.69.1            # the same models on AWS Bedrock; the evaluation's judge too
-psycopg[binary]==3.3.9    # the binary extra ships libpq
-psycopg-pool==3.3.3
-pgvector==0.5.1
+# --- The service: all that is deployed ------------------------------------------
+-r requirements-serve.txt
 
-# The search model. On Linux PyPI's torch bundles 2.5 GB of NVIDIA libraries: ask the CPU index instead.
+# --- The search model, as the filings are embedded with it -----------------------
+# On Linux PyPI's torch bundles 2.5 GB of NVIDIA libraries: ask the CPU index instead.
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch==2.15.0
 sentence-transformers==6.3.0
-numpy==2.4.6
-# The same model without torch, for 9.4 (server/tools/onnx_export.py).
-onnxruntime==1.32.0
-tokenizers==0.23.2
 
 # --- Filings: fetch, read, split ----------------------------------------------
 httpx==0.28.1

@@ -19,11 +19,12 @@ class Services:
         """`connect` lends a connection with pgvector registered, in autocommit."""
         self.connect, self.provider = connect, provider
         self._close = close
+        self._checked = False
 
     @classmethod
     def start(cls) -> Services:
-        """The real thing: Neon's live index, Groq, the embedder. The pool closes idle connections, so Neon can
-        scale to zero when nobody is asking."""
+        """The real thing: Neon's live index, Groq, the embedder. Neon is left asleep until somebody asks, and the pool
+        closes idle connections, so it can go back to sleep."""
         from pgvector.psycopg import register_vector
         from psycopg_pool import ConnectionPool
 
@@ -37,11 +38,8 @@ class Services:
 
         pool = ConnectionPool(connection.url(connection.LIVE), min_size=0, max_size=4, max_idle=60,
                               kwargs={"connect_timeout": 15}, configure=configure, open=True)
-        services = cls(pool.connection, get_provider(), close=pool.close)
-        with services.connect() as conn:
-            check_embed_model(conn)
         embedder.embed(["warm-up"])
-        return services
+        return cls(pool.connection, get_provider(), close=pool.close)
 
     def close(self) -> None:
         if self._close:
@@ -49,4 +47,7 @@ class Services:
 
     def store(self, conn: psycopg.Connection, filters: Filters | None = None) -> PgVectorStore:
         """A store over the live index, narrowed to `filters` (the reader's company / year / quarter choice)."""
+        if not self._checked:                                    # once, with the first question
+            check_embed_model(conn)
+            self._checked = True
         return PgVectorStore(conn, scope=filters, keyword=LakebaseKeyword.live(conn))

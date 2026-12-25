@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import queue
 import threading
-from typing import Iterator
+from typing import Callable, Iterator
 
 from backend import query_processor, tracing
 from backend.providers.base import ProviderError, ProviderNotReady
@@ -36,13 +36,28 @@ def error_event(error: BaseException) -> str:
     return line(event)
 
 
-def ask_events(question: str, history: list[dict], filters: Filters | None, services) -> Iterator[str]:
+def peak_memory() -> str:
+    """The most memory this process has held, for the host's log: "320 MB". Only Linux says."""
+    try:
+        import resource
+    except ImportError:
+        return "unknown"
+    return f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB"
+
+
+def ask_events(question: str, history: list[dict], filters: Filters | None, services,
+               settle: Callable[[float], None] | None = None) -> Iterator[str]:
     """The events for one question. However it ends (answered, failed, or the reader gone), it is traced when tracing is
-    on."""
+    on. `settle` is told what it cost, when it ran to its end and every call's cost is known."""
     kept: list = []          # the question's trace, as soon as there is one
     said: list[str] = []     # what the reader was sent
     try:
         yield from _events(question, history, filters, services, kept.append, said)
+        cost = kept[0].cost if kept else None
+        log.info("answered in %.0f s for $%s; peak memory %s", kept[0].total_seconds if kept else 0,
+                 "?" if cost is None else f"{cost:.4f}", peak_memory())
+        if settle is not None and cost is not None:
+            settle(cost)
     finally:
         tracing.log_question(kept[0] if kept else None, "".join(said) or None)
 

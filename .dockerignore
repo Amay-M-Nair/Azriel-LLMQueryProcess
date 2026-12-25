@@ -1,0 +1,11 @@
+# Nothing goes into the image unless it is named here: not .env, not data/.
+*
+!requirements.txt
+!requirements-serve.txt
+!server
+!web
+server/tests
+server/evaluation
+**/__pycache__
+web/node_modules
+web/dist

@@ -84,8 +84,9 @@ def test_migrations_apply_to_a_fresh_branch(fresh):
     assert tables_in(fresh) == set()
     assert migrate.migrate(fresh) == ["001_schema", "002_chunk_words", "003_lakebase_keyword", "004_tables",
                                      "005_embed_model", "006_facts", "007_facts_search",
-                                     "008_facts_search_index", "009_headings"]
-    assert tables_in(fresh) == {"schema_migrations", "filings", "chunks", "tables", "eval_runs", "facts", "headings"}
+                                     "008_facts_search_index", "009_headings", "010_usage"]
+    assert tables_in(fresh) == {"schema_migrations", "filings", "chunks", "tables", "eval_runs", "facts", "headings",
+                                "usage"}
     dims = fresh.execute(
         "SELECT atttypmod FROM pg_attribute WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'"
     ).fetchone()[0]
@@ -93,7 +94,8 @@ def test_migrations_apply_to_a_fresh_branch(fresh):
     assert migrate.status(fresh) == ["applied  001_schema", "applied  002_chunk_words", "applied  003_lakebase_keyword",
                                      "applied  004_tables", "applied  005_embed_model",
                                      "applied  006_facts", "applied  007_facts_search",
-                                     "applied  008_facts_search_index", "applied  009_headings"]
+                                     "applied  008_facts_search_index", "applied  009_headings",
+                                     "applied  010_usage"]
 
 
 def test_a_second_run_applies_nothing(fresh):

@@ -3,13 +3,16 @@ a stand-in answer model and embedder."""
 
 import hashlib
 import json
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
+from datetime import datetime, timedelta, timezone
 
+import psycopg
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 from api import app as api_app
-from api.limits import RateLimiter
+from api.limits import Allowance, RateLimiter, Refused
 from api.services import Services
 from backend.providers.base import ProviderError
 from db import ingest
@@ -204,16 +207,132 @@ def test_cors_allows_only_the_configured_origins(client_for):
 
 def test_limiter_windows():
     now = [1_000_000.0]
-    limiter = RateLimiter(per_minute=2, per_day=3, clock=lambda: now[0])
+    limiter = RateLimiter(per_minute=2, clock=lambda: now[0])
     assert limiter.check("a") is None and limiter.check("a") is None
     assert 0 < limiter.check("a") <= 60, "third in a minute waits"
     assert limiter.check("b") is None, "visitors are counted apart"
     now[0] += 61
     assert limiter.check("a") is None
-    now[0] += 61
-    assert limiter.check("a") > 60, "the fourth of the day waits for tomorrow"
-    now[0] += 86_400
-    assert limiter.check("a") is None
+
+
+def test_a_page_elsewhere_cannot_ask_from_a_visitors_browser(client_for):
+    """A browser lets any site post plain text to another; JSON needs that site's leave (CORS)."""
+    refused = client_for().post("/ask", content=b'{"question": "Net sales?"}', headers={"content-type": "text/plain"})
+    assert refused.status_code == 415
+
+
+def address_of(forwarded: list[str], host="10.0.0.1"):
+    headers = [(b"x-forwarded-for", f.encode()) for f in forwarded]
+    return api_app.client_address(Request({"type": "http", "headers": headers, "client": (host, 1)}))
+
+
+def test_a_visitor_cannot_claim_another_address(monkeypatch):
+    assert address_of(["1.2.3.4"]) == "10.0.0.1", "with no proxy in front, the header is anyone's to write"
+    monkeypatch.setattr(config, "API_TRUST_FORWARDED_FOR", True)
+    assert address_of(["1.2.3.4, 203.0.113.7"]) == address_of(["203.0.113.7"]) == "203.0.113.7", "the proxy adds the last"
+    assert address_of(["1.2.3.4", "9.9.9.9, 203.0.113.7"]) == "203.0.113.7", "nor by sending the header twice"
+    assert address_of(["2001:db8:1:2:aaaa::1"]) == address_of(["2001:db8:1:2:bbbb::9"]) == "2001:db8:1:2::/64"
+    assert address_of(["not an address"]) == "unknown"
+
+
+# --- The public site's limits (9.5), kept in the database ----------------------------
+
+@pytest.fixture
+def usage(db):
+    db.execute("TRUNCATE usage")
+    return db
+
+
+def allowance(**limits):
+    now = limits.pop("now", [datetime(2026, 12, 25, 22, 0, tzinfo=timezone.utc)])
+    return Allowance(**{"per_day": 3, "per_visitor": 2, "credit": 1.0, "reserve": 0.02, "key": "k", **limits}, now=lambda: now[0])
+
+
+def refused(allowed, conn, address) -> Refused:
+    with pytest.raises(Refused) as caught:
+        allowed.take(conn, address)
+    return caught.value
+
+
+def test_a_visitor_and_the_site_have_so_many_questions_a_day(usage):
+    now = [datetime(2026, 12, 25, 22, 0, tzinfo=timezone.utc)]
+    allowed = allowance(now=now)
+    allowed.take(usage, "1.1.1.1"), allowed.take(usage, "1.1.1.1")
+    mine = refused(allowed, usage, "1.1.1.1")
+    assert "your 2 questions" in str(mine) and mine.seconds == 2 * 3600 + 1, "until midnight UTC"
+    allowed.take(usage, "2.2.2.2")
+    assert "3 questions a day" in str(refused(allowed, usage, "3.3.3.3")), "the site's own limit"
+    assert "3 questions a day" in str(refused(allowance(now=now), usage, "3.3.3.3")), "a new instance counts on"
+    now[0] += timedelta(hours=3)
+    allowed.take(usage, "1.1.1.1")
+
+
+def test_the_credit_limit_never_counts_less_than_was_spent(usage):
+    allowed = allowance(credit=0.05, per_day=100, per_visitor=100)
+    ticket = allowed.take(usage, "1.1.1.1")
+    allowed.settle(usage, ticket, 0.005)
+    spent = lambda: usage.execute("SELECT sum(cost_usd) FROM usage").fetchone()[0]
+    assert spent() == pytest.approx(0.005), "what it cost, in place of what was held"
+    allowed.take(usage, "1.1.1.1")                               # its reader left: its cost is never known
+    assert spent() == pytest.approx(0.025)
+    allowed.take(usage, "2.2.2.2")
+    assert "budget" in str(refused(allowed, usage, "3.3.3.3")), "0.045 is counted, and the next one could pass 0.05"
+
+
+def test_no_address_is_stored_and_none_can_be_followed_from_day_to_day(usage):
+    now = [datetime(2026, 12, 25, tzinfo=timezone.utc)]
+    allowed = allowance(now=now)
+    first = allowed.take(usage, "203.0.113.7")
+    now[0] += timedelta(days=1)
+    second = allowed.take(usage, "203.0.113.7")
+    kept = str(usage.execute("SELECT * FROM usage").fetchall())
+    assert "203.0.113.7" not in kept and first.visitor != second.visitor
+
+
+def test_the_site_counts_a_question_and_what_it_cost(client_for, usage):
+    client = client_for(API_QUESTIONS_PER_DAY=1)
+    done = ask(client, question="What were Apple's total net sales in fiscal 2025?")[-1]
+    assert done["type"] == "done"
+    questions, cost = usage.execute("SELECT questions, cost_usd FROM usage").fetchone()
+    assert questions == 1 and cost == pytest.approx(done["cost"] if done["cost"] is not None else config.API_QUESTION_RESERVE_USD)
+    over = client.post("/ask", json={"question": "Net sales?"})
+    assert over.status_code == 429 and "1 questions a day" in over.json()["detail"] and int(over.headers["retry-after"]) > 0
+    assert "retry_after" not in over.json(), "the message says when; the page would count seconds"
+
+
+# --- The deployed site --------------------------------------------------------------
+
+@pytest.fixture
+def site(tmp_path, monkeypatch, client_for):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<title>Azriel</title>")
+    (tmp_path / "assets" / "index-1a2b.js").write_text("1")
+    return client_for(WEB_DIR=str(tmp_path))
+
+
+def test_the_site_serves_the_page_beside_the_api(site):
+    page = site.get("/")
+    assert page.status_code == 200 and "Azriel" in page.text and page.headers["cache-control"] == "no-cache"
+    assert "immutable" in site.get("/assets/index-1a2b.js").headers["cache-control"]
+    assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
+    assert len(site.get("/filings").json()["filings"]) == 2 and ask(site, question="Net sales?")[-1]["type"] == "done"
+    assert site.get("/../../.env").status_code == site.get("/nothing").status_code == 404
+
+
+def test_the_site_shows_no_docs_and_checks_no_database_for_a_stranger(site):
+    assert site.get("/docs").status_code == site.get("/openapi.json").status_code == 404
+    assert site.get("/health", params={"deep": 1}).json() == {"status": "ok"}
+
+
+def test_without_its_database_the_service_says_so():
+    @contextmanager
+    def down():
+        raise psycopg.OperationalError("connection to postgresql://me:secret@host failed")
+        yield
+
+    with TestClient(api_app.create_app(start=lambda: Services(down, Staged()))) as client:
+        answer = client.get("/filings")
+    assert answer.status_code == 503 and "secret" not in answer.text
 
 
 # --- The other endpoints ------------------------------------------------------------
@@ -225,6 +344,12 @@ def test_health_does_not_touch_the_database_unless_asked(client_for, db):
         assert client.get("/health").json() == {"status": "ok"} and lent == []
         deep = client.get("/health", params={"deep": 1}).json()
         assert deep["database"] == "ok" and deep["chunks"] > 0 and lent == [1]
+
+
+def test_the_list_of_filings_wakes_the_database_once(client_for, db):
+    lent = []
+    with TestClient(api_app.create_app(start=lambda: Services(lambda: lent.append(1) or nullcontext(db), Staged()))) as client:
+        assert client.get("/filings").json() == client.get("/filings").json() and lent == [1]
 
 
 def test_filings_lists_what_is_stored(client_for):
