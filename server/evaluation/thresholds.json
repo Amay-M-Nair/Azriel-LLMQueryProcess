@@ -1,10 +1,10 @@
 {
-  "result": "fifteen_companies_101",
-  "configuration": "15 companies: the same 101 questions",
+  "result": "date_reading",
+  "configuration": "Dates read from the filings' own calendar",
   "snapshot": "v2",
   "set_from": {
-    "date": "2026-12-24",
-    "commit": "98e4d05afadd04c7c89cca774934d9cd6c066b1c"
+    "date": "2026-12-25",
+    "commit": "5a14288262039daa9295641c9a00743dfa5b9e50"
   },
   "floors": {
     "recall_at_5": 0.684,

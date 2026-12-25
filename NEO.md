@@ -230,8 +230,58 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 
 ## Decisions within the roadmap
 
+### Before 9.4: dates in a question (2026-12-25, owner: "ok keep the blend and fix the date reading, this is the final change I am gonna do. Then we will deploy it")
+- **Status:** built on the branch `date-reading` and scored (row 62). It goes to `main` on the owner's yes, once the numbers are seen.
+- **What was wrong:** the model reads a question's companies and periods, and the rules settled only exact dates ("September 30, 2026") and whole years. A month, a range of months, "last quarter" or a year not filed yet was left as the model read it. It confuses fiscal and calendar quarters for the companies whose year is not the calendar's, and guesses 2025 and 2024 when no year is given, whatever has been filed since.
+
+**The right filing among those searched** (live index; the model's readings are the same for both builds)
+
+| Questions | Before | After |
+|---|---|---|
+| 136 wordings written while building, 7 companies | 93 | 136 |
+| 190 that another model (DeepSeek) wrote for the 8 other companies | 169 | 189 |
+| 76 more by it that give no year | 64 | 76 |
+| The 96 on newer filings (`new_filings.json`) | 89 | 88 |
+| Filings searched a question, on the 190 / the 96 | 21.1 / 3.5 | 1.9 / 1.3 |
+
+The questions by DeepSeek were read, and 6 of 272 dropped as unclear and one key corrected, before either build was run on them. The one lost of the 96 asks about a trial in April 2025: its source is a 2026 report, and the answer from 2025's is still right.
+
+**The 149 questions**
+
+| | Row 61 | Row 62 | Difference [95%] |
+|---|---|---|---|
+| Correctness | 0.672 | 0.675 | +0.003 [0.000, +0.009] |
+| Faithfulness | 0.988 | 0.988 | 0 |
+| Answer relevancy | 0.875 | 0.883 | +0.008 [0.000, +0.023] |
+| Context precision | 0.729 | 0.744 | +0.015 [0.000, +0.038] |
+| Context recall | 0.953 | 0.969 | +0.015 [0.000, +0.038] |
+| Recall@5 / @20 | 0.778 / 0.830 | 0.793 / 0.845 | +0.015 [0.000, +0.038] both |
+| MRR | 0.639 | 0.654 | +0.015 [0.000, +0.038] |
+| Figure recall | 0.662 | 0.675 | +0.013 [0.000, +0.034] |
+| Multi-step right, unanswerable declined | 20 of 22, 18 of 18 | the same | |
+| Cost, wait p50 / p95 | $0.0054, 21 s / 44 s | the same | |
+
+- **142 of the 149 answers are row 61's:** every reading, filter, figure length and excerpt behind them was worked out with both builds and is the same. The other 7 were asked again. The 101 questions score as in row 60.
+- **Two answers are fixed and stay fixed:** `meta-capex-outlook-2026` and `meta-daily-people-q3-2025` were missed 4 times of 4 before and are right 4 times of 4. The other five say the same as before. None got worse.
+- **Live, side by side:** Apple's quarter ended March 2026 (was the December quarter's), NVIDIA's August to October 2026 (was declined), Chevron's 2026 outlook (was past production) and Microsoft's last two years (stopped at fiscal 2025) are now right; five others were right on both. The app's seven sample questions are right.
+
+**The rules** (`backend/filters.py`; none names a company or a question)
+- A month, a range of months or 9/30/2026 is the filing whose own period ends then: "the quarter ended October 2025" is Walmart's third quarter of fiscal 2026. A range's length picks the figures: January through September is nine months.
+- What happened in a month is searched in the report of its quarter and the year's 10-K, and until that is filed in the newest reports. On 46 events drawn from the filings this found 41, the quarter's report alone 35, the newest reports alone 30.
+- "Last quarter", "so far this year", "over the last two years" and "the third quarter" with no year count from the newest filing.
+- A year no filing is of is asked of the company's filings that speak to it, not of all 216: the newest for a year ahead, the first that prints it for one before. An outlook for the year under way is searched in the last 10-K too: only there does Chevron give its 2026 growth.
+- **An outlook in several reports is the newest one's** (`prompts.NEWEST_OUTLOOK`, said only then): Meta's four became "$115 to $145 billion"; now $135 to $145 billion, 8 of 8 outlooks right.
+- **A total "through the third quarter" is said to be one, beside the excerpt's source** (`prompts._reads`): Tesla's was given as the quarter's 9 times of 9, and 0 of 9 with it. The figure check read it as three months too, and marks it now.
+  - The note first went beside "from the time the account holder became employed ... through the third quarter" too, in JPMorgan's 10-Q. Its quarter's summary then gave the $7.9 billion Visa gain of 2024, from a footnote cut off before its date, as the quarter's in 2 of 12 tries (0 of 12 without the note). That wording says its own start, so it gets no note.
+
+**Known limits**
+- "The final three months of calendar year 2024" is still read as the fiscal year's for Disney.
+- One month's revenue is in no filing: the answer says so, at times with the quarter's beside it, named as such.
+- The latest news of an event in an earlier year is not searched for: only that year's reports.
+- About $1 of AWS credit in all. The question sets, readings and scripts are in `data/date_reading/`.
+
 ### RRF or the blend, measured again (2026-12-25, owner: "should I delve into this thing or leave it as it is")
-- **Status:** measured, nothing changed. **Recommended: leave the blend, at 0.35.**
+- **Status:** measured, nothing changed. The owner kept the blend, at 0.35, the same day.
 - **Why it was worth asking again:** 4.5's two runs were a tie (2026-12-07), but they came before bge-small, HyDE, the sorter and the nine companies, and the weight had never been tuned. Today the blend only picks the 60 passages the sorter reads; the sorter orders them.
 - **How:** retrieval only, no model called, no credit spent. Both scores of every search behind 227 questions were read once from Neon, then fused each way offline: the golden 89 and the added 42 with their saved queries, hypothetical passages, sub-questions and filters, and the 96 questions on newer filings, each in its own filing. For 130 of the 131 golden questions the rebuilt pool holds every passage the saved answer was given.
 
@@ -248,7 +298,7 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 - **Tuning the weight does not carry over.** The best of 21 settings on the golden 89 (0.1, names left out) gains nothing on the other 138 (-0.004 [-0.033, +0.025]). Low weights suit the golden set and high ones the newer filings; 0.35 sits between.
 - **Correction: leaving out company names is withdrawn.** "What the bigger index changes", below, ran only each question's own search and left out the split route's sub-questions. With them, 87 old questions have 0.896 of their evidence with 6 companies, 0.884 with 15 (-0.011 [-0.034, 0.000]) and 0.902 with 15 and the names left out; on the added 42 leaving them out loses a little. A tie, not a gain.
 - **What still costs answers is mostly not the ranking.** No setting brings in the evidence for the two wrong and the three missed answers:
-  - **The wrong filing was searched, for two of the three missed.** `meta-capex-outlook-2026` searched every filing and `meta-daily-people-q3-2025` only the 10-K. In the right filing the passage comes first for both. With Tesla's "through the third quarter" (Open, below), three known mistakes come from reading the period. **Proposed, not built:** a month names the quarter that ends in it, "through the third quarter" is nine months, and a year no filing covers keeps the company's newest filings.
+  - **The wrong filing was searched, for two of the three missed.** `meta-capex-outlook-2026` searched every filing and `meta-daily-people-q3-2025` only the 10-K. In the right filing the passage comes first for both. With Tesla's "through the third quarter" (Open, below), three known mistakes come from reading the period. **Built the same day:** "Before 9.4: dates in a question", above.
   - Boeing's deliveries and STELARA's sales are not in the first 160 either; their passages say little about what they hold. JPMorgan's fourth quarter had the right fact first, and the wrong column was read.
 - **A wider pool does find more** (80 passages: 0.925, 100: 0.944), for about $0.0015 more a question at 100. Not proposed: correctness is 0.690 where all the evidence is in the 60 (110 questions) and 0.578 where some is missing (21), so finding all of it would add about 0.02 at most, less than a run can show.
 - Scripts and both scores of every search: `data/fusion/`.
@@ -345,8 +395,7 @@ A search is filtered to the filings asked about, so the new passages never compe
 
 - **The 48 added questions have not been reviewed by a person.** One reference was corrected after its answer was read: Boeing prints two net losses for 2024 ($11,829 million, of which $11,817 million the shareholders'), and it gave only the second.
 - **A question across all the companies gets a wrong answer.** "Which of the companies had the highest revenue in 2025?" names Walmart; Amazon's $716,924 million is higher. A question is split into at most four parts, and nothing says the rest were left out.
-- **"Through the third quarter" was read as the third quarter:** asked live, Tesla's 1.32 million deliveries for nine months of 2026 were given as one quarter's, and marked "supported".
-- **A month named without its quarter** ("in September 2025") is read as the whole year, so only the 10-K is searched.
+- Fixed the same day ("Before 9.4: dates in a question", above): "through the third quarter" read as the quarter (Tesla's deliveries), and a month named without its quarter read as the whole year.
 - **Two old test tables in Neon** (`eval_kw.snapshot_v1` and `snapshot_v1_text_table`, 86 MB) are read by no code now. The first is rebuilt by any run on the old snapshot. Not dropped: the owner's to decide.
 
 ### Before 9.4: the cleanup (2026-12-24, owner: "check the codebase and delete any redundancy, bloat or something that is increasing the LOC with no purpose, also shorten the comments")

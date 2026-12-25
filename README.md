@@ -65,16 +65,16 @@ and every later change are in ROADMAP.md's Results table.
 
 **Where it stands** (the current build, 15 companies):
 
-| Measure | The 101 questions (row 60) | With 48 new ones (row 61) |
+| Measure | The 101 questions (row 60) | With 48 new ones (row 62) |
 |---|---|---|
-| Answers that are wrong, read by hand | 2 of 89, and 1 summary partly wrong | 2 of 131, 2 summaries partly wrong, and 3 that say the filing does not say when it does |
-| Answer correctness (RAGAS) | 0.662 | 0.672 (a right answer loses points for being shorter or longer than the reference) |
+| Answers that are wrong, read by hand | 2 of 89, and 1 summary partly wrong | 2 of 131, 2 summaries partly wrong, and 1 that says the filing does not say when it does |
+| Answer correctness (RAGAS) | 0.662 | 0.675 (a right answer loses points for being shorter or longer than the reference) |
 | Faithfulness (RAGAS) | 0.989 | 0.988 |
-| Context precision (RAGAS) | 0.746 | 0.729 |
-| Figure recall (the golden answer's figures stated) | 0.670 | 0.662 |
+| Context precision (RAGAS) | 0.746 | 0.744 |
+| Figure recall (the golden answer's figures stated) | 0.670 | 0.675 |
 | Multi-hop questions passed | 13 of 15 (moves by one or two between runs; NEO, 8.2) | 20 of 22 |
 | Unanswerable questions declined | 12 of 12 | 18 of 18 |
-| Recall@5 / recall@10 / MRR | 0.796 / 0.808 / 0.646 | 0.778 / 0.795 / 0.639 |
+| Recall@5 / recall@10 / MRR | 0.796 / 0.808 / 0.646 | 0.793 / 0.810 / 0.654 |
 | Cost per question / latency p50, p95 | $0.0055 / 22 s, 44 s | $0.0054 / 21 s, 44 s |
 
 With the first six companies alone the same build had 0 of 89 wrong (row 59).
