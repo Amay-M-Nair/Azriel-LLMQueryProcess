@@ -4,11 +4,12 @@ from datetime import date
 
 import pytest
 
-from backend import filters
+from backend import filters, rag
 from backend.query_processor import answer_now, process
 from ingestion.chunker import Chunk
 from schemas import QueryFacets
 from tests.fakes import FakeProvider, FilingStore, answer_reply, facets_reply
+from utils import prompts
 
 pytestmark = pytest.mark.roadmap("4.3")
 
@@ -34,8 +35,8 @@ def asked(*periods) -> QueryFacets:
                        metric=None)
 
 
-def chosen(*periods, store=None):
-    f = filters.filters_for(asked(*periods), store or Store()).filters
+def chosen(*periods, store=None, question=""):
+    f = filters.filters_for(asked(*periods), store or Store(), question).filters
     return sorted(f.accessions) if f else None
 
 
@@ -70,10 +71,35 @@ def test_a_comparison_searches_every_period_it_names():
 
 
 def test_when_nothing_matches_the_search_is_not_narrowed():
-    assert chosen(("AAPL", 2019, "FY")) is None, "a year the index does not hold"
-    assert chosen(("AAPL", 2019, "FY"), ("AAPL", 2026, "FY")) == ["a-fy26"], "the matching periods still count"
+    assert chosen(("JPM", 2026, "FY")) is None, "a company the index does not hold"
+    assert chosen((None, 2019, "FY")) is None, "a year it does not hold, of no company"
+    assert chosen((None, 2019, "FY"), ("AAPL", 2026, "FY")) == ["a-fy26"], "the matching periods still count"
     assert filters.filters_for(None, Store()).filters is None
     assert filters.filters_for(asked(), Store()).filters is None
+
+
+@pytest.mark.parametrize("period, filings", [
+    ((2027, None), ["a-fy26"]), ((2027, "Q3"), ["a-fy26"]),               # not filed yet: the newest speak to it
+    ((2024, "FY"), ["a-fy25"]), ((2024, "Q3"), ["a-q3-25"]),              # printed as the year before
+    ((2023, None), ["a-fy25"]),
+])
+def test_a_year_no_filing_is_of_is_asked_of_the_companys_filings_that_speak_to_it(period, filings):
+    assert chosen(("AAPL", *period)) == filings
+
+
+def test_an_unfiled_period_beside_a_filed_one_adds_nothing():
+    assert chosen(("AAPL", 2026, "Q3"), ("AAPL", 2027, "FY")) == ["a-q3-26"]
+    assert chosen(("AAPL", 2024, "FY"), ("AAPL", 2026, "FY")) == ["a-fy25", "a-fy26"], "an earlier year is printed in a later 10-K"
+
+
+def test_an_outlook_for_the_year_under_way_is_in_the_last_10k_too():
+    store = Store()
+    store.filings = lambda: [f for f in FILINGS if f[0] != "a-fy26"]
+    year = ("AAPL", 2026, None)
+    assert chosen(year, store=store, question="What does Apple expect to spend in fiscal 2026?") == ["a-fy25", "a-q1-26", "a-q3-26"]
+    assert chosen(year, store=store, question="What has Apple spent in fiscal 2026?") == ["a-q1-26", "a-q3-26"]
+    assert chosen(year, question="What does Apple expect to spend in fiscal 2026?") == ["a-fy26", "a-q1-26", "a-q3-26"], \
+        "a year with its 10-K is over"
 
 
 def test_the_readers_choice_wins():
@@ -119,7 +145,9 @@ def test_a_quarter_that_ends_with_the_year_is_its_fourth():
 
 
 @pytest.mark.parametrize("question, periods", [
-    ("What did Apple announce on June 27, 2026?", [("AAPL", 2026, None)]),                        # a day, not a period
+    ("When do Apple's notes due May 2026 mature?", [("AAPL", 2026, None)]),                       # a date, not a period
+    ("What has Apple bought since May 2026?", [("AAPL", 2026, None)]),
+    ("What did Apple announce in May 2029?", [("AAPL", 2029, None)]),                             # no filing holds it
     ("Apple's cash as of March 28, 2026?", [("AAPL", 2026, "Q2")]),                               # no filing ends then
     ("Apple's net sales for the year ended September 26, 2026?", [("AAPL", 2026, "FY")]),         # read right already
     ("What were Apple's net sales in fiscal 2026?", [("AAPL", 2026, "FY")]),                      # no date
@@ -130,9 +158,69 @@ def test_otherwise_the_reading_stays(question, periods):
     assert matched(question, *periods) == periods
 
 
+@pytest.mark.parametrize("question, period", [
+    ("Apple's net sales in the quarter ended December 2025?", (2026, "Q1")),
+    ("How did Apple do in the June quarter of 2026?", (2026, "Q3")),
+    ("Apple's cash at the end of June 2026?", (2026, "Q3")),
+    ("Apple's cash as of 6/27/2026?", (2026, "Q3")), ("Apple's cash as of 2026-06-27?", (2026, "Q3")),
+    ("Apple's net sales from April through June 2026?", (2026, "Q3")),
+    ("Apple's net sales between late March and late June 2026?", (2026, "Q3")),
+    ("Apple's net sales from March 29, 2026 to June 27, 2026?", (2026, "Q3")),
+    ("Apple's net sales from July to September 2026?", (2026, "Q4")),                             # the year less nine months
+    ("Apple's net sales for the year ended September 2026?", (2026, "FY")),
+    ("Apple's net sales from October 2025 through September 2026?", (2026, "FY")),
+])
+def test_a_period_given_by_its_month_is_the_filing_that_ends_then(question, period):
+    assert matched(question, ("AAPL", 2025, "Q2")) == [("AAPL", *period)]
+
+
+@pytest.mark.parametrize("question", ["What did Apple launch in May 2026?", "What did Apple launch in June 2026?",
+                                      "What did Apple announce on May 4, 2026?"])
+def test_what_happened_in_a_month_is_in_its_quarters_report_and_the_years(question):
+    assert matched(question, ("AAPL", 2026, "FY")) == [("AAPL", 2026, "Q3")]
+    assert chosen(("AAPL", 2026, "Q3"), question=question) == ["a-fy26", "a-q3-26"]
+    store = Store()
+    store.filings = lambda: [f for f in FILINGS if f[0] != "a-fy26"]
+    assert chosen(("AAPL", 2026, "Q3"), store=store, question=question) == ["a-fy25", "a-q1-26", "a-q3-26"], \
+        "until the year's 10-K is filed, the newest reports"
+
+
 def settled(question, *periods, store=None):
     read = filters.settled(question, asked(*periods), store or Dated())
     return [(p.ticker, p.fiscal_year, p.fiscal_period) for p in read.periods]
+
+
+def since_the_10k():
+    """The store once Apple's first quarter of fiscal 2027 is filed."""
+    later = Dated()
+    later.filings = lambda: [*FILINGS, ("a-q1-27", "AAPL", "10-Q", 2027, "Q1")]
+    later.period_ends = lambda: {**ENDS, "a-q1-27": date(2026, 12, 26)}
+    return later
+
+
+@pytest.mark.parametrize("question, guessed, periods", [
+    ("How have Apple's sales changed over the last two years?", [(2024, "FY"), (2023, "FY")], [(2026, "FY"), (2025, "FY")]),
+    ("How did Apple's net income compare with last year?", [(2024, None), (2023, None)], [(2026, "FY"), (2025, "FY")]),
+    ("What were Apple's sales in the third quarter?", [(2025, "Q3")], [(2026, "Q3")]),
+    ("How did Apple's sales last quarter compare with a year earlier?", [(2025, "Q4"), (2024, "Q4")], [(2027, "Q1"), (2026, "Q1")]),
+    ("How did Apple's sales last quarter compare with the quarter before?", [(2025, "Q4"), (2025, "Q3")], [(2027, "Q1"), (2026, "Q4")]),
+    ("How did Apple's sales in 2025 compare with the year before?", [(2025, "FY"), (2024, "FY")], [(2025, "FY"), (2024, "FY")]),
+    ("What has Apple said of the App Store?", [(2024, "FY")], [(2024, "FY")]),      # nothing says when: the reading stays
+])
+def test_a_question_that_gives_no_year_counts_from_the_newest_filing(question, guessed, periods):
+    assert settled(question, *(("AAPL", *g) for g in guessed), store=since_the_10k()) == [("AAPL", *p) for p in periods]
+
+
+def test_the_last_quarter_and_the_year_so_far_are_the_newest_filing():
+    later = since_the_10k()
+    guess = ("AAPL", None, "Q4")
+    for question in ("What were Apple's sales last quarter?", "Apple's sales in its most recent quarter?",
+                     "Apple's sales so far this year?"):
+        assert settled(question, guess, store=later) == [("AAPL", 2027, "Q1")]
+    assert settled("What were Apple's sales last quarter?", ("AAPL", None, None)) == [("AAPL", 2026, "Q4")], \
+        "the 10-K is the newest: the quarter it ends with"
+    assert settled("Apple's sales so far this year?", ("AAPL", None, None)) == [("AAPL", 2026, "FY")]
+    assert settled("Apple's sales in the last quarter of 2025?", ("AAPL", 2025, "Q4"), store=later) == [("AAPL", 2025, "Q4")]
 
 
 def test_a_year_with_no_quarter_is_its_10k():
@@ -206,3 +294,11 @@ def test_the_pipeline_searches_with_the_filter(plain_search):
     answer_now(plan)
     assert sorted(store.searched[-1].accessions) == ["a-fy26", "a-q3-26"]
     assert plan.trace.filter.reason == "2 filing(s) asked about"
+
+
+def test_an_outlook_from_several_reports_is_the_newest_ones():
+    old, new = (Chunk("We expect to spend $115 to $135 billion.", f"META {n}", 1, n, accession=n) for n in ("10-K", "10-Q"))
+    ask = "How much does Meta expect to spend in 2026?"
+    assert prompts.NEWEST_OUTLOOK in rag.build_prompt(ask, [(old, 0.9), (new, 0.8)])
+    assert prompts.NEWEST_OUTLOOK not in rag.build_prompt(ask, [(old, 0.9)]), "one report has one outlook"
+    assert prompts.NEWEST_OUTLOOK not in rag.build_prompt("How much did Meta spend in 2025?", [(old, 0.9), (new, 0.8)])

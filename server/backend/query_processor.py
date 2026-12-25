@@ -284,7 +284,7 @@ def process(
             trace.answer = Answer(claims=[], declined=True, decline_reason=why)
             trace.notes.append("declined before searching: the periods asked about are not indexed")
             return Plan(trace, answer=trace.answer.text())
-        trace.filter = filters.filters_for(trace.facets.result, store)
+        trace.filter = filters.filters_for(trace.facets.result, store, trace.search_query)
 
         if config.DECOMPOSE and (why := decompose.wanted(trace.intent, trace.facets.result)):
             split = _split(trace, store, provider, why, say, length, history, connect)

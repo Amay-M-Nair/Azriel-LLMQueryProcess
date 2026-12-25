@@ -156,7 +156,7 @@ def step_filter(sub: SubQuestion, store, fallback: FacetFilter) -> FacetFilter:
         return fallback
     facets = QueryFacets(periods=[AskedPeriod(ticker=sub.ticker, fiscal_year=sub.fiscal_year,
                                               fiscal_period=sub.fiscal_period)], metric=None)
-    found = filters.filters_for(facets, store)
+    found = filters.filters_for(facets, store, sub.question, nearest=False)
     return found if found.filters is not None else fallback
 
 

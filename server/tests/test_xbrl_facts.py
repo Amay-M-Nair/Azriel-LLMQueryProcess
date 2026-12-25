@@ -160,6 +160,9 @@ def test_the_text_search_is_asked_for_content_words_only():
     ("net sales for the nine months ended June 27", [], {"9M"}), ("the fourth quarter net income", ["Q4"], {"FY", "9M"}),
     ("net sales in the third quarter", ["Q3"], {"3M"}), ("net sales in fiscal 2026", ["FY"], {"FY"}),
     ("net sales", [], set()),
+    ("vehicles delivered through the third quarter", ["Q3"], {"9M"}), ("net sales so far this year", ["Q2"], {"6M"}),
+    ("net sales from January through September 2026", ["Q3"], {"9M"}), ("net sales through June 2026", ["Q2"], {"6M"}),
+    ("net sales in the quarter ended September 2026", ["Q4"], {"FY", "9M"}),
 ])
 def test_which_period_lengths_a_question_wants(question, periods, wanted):
     assert facts.wants_durations(question, periods) == wanted

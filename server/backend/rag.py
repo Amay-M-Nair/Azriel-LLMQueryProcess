@@ -1,6 +1,6 @@
 """The answer, from the excerpts (every claim cites one) or, for a general question, from the model alone."""
 
-from backend import refusal
+from backend import filters, refusal
 from backend.llm import InvalidReply, Provider, ProviderError, ProviderNotReady, get_provider
 from ingestion.chunker import Chunk
 from schemas import Answer
@@ -33,9 +33,11 @@ def build_prompt(
         preamble = f"Conversation so far:\n{conversation}\n\n---\n\n"
 
     calculated = f"---\n\n{worked}\n\n" if worked else ""
+    reports = {chunk.accession for chunk, _score in retrieved}
+    outlook = prompts.NEWEST_OUTLOOK if len(reports) > 1 and filters.looks_ahead(question) else ""
     return (
         f"{preamble}Here are the source excerpts:\n\n{excerpts}\n\n"
-        f"{calculated}---\n\nQuestion: {question}{prompts.answer_check() if blocks else ''}"
+        f"{calculated}---\n\nQuestion: {question}{outlook}{prompts.answer_check() if blocks else ''}"
     )
 
 

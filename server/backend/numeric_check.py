@@ -135,7 +135,7 @@ def checkable(fig: ClaimFigure) -> bool:
 
 def period_of_text(text: str) -> str | None:
     """The period words name: 3M, 6M, 9M, FY, or Q4 (the year less nine months); None for none, or several."""
-    t = text.lower()
+    t = numbers.to_date(text).lower()
     for hyphen in _HYPHENS:
         t = t.replace(hyphen, " ")
     found = set()

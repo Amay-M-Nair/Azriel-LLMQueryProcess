@@ -20,6 +20,15 @@ SCALES = (1.0, 1e-3, 1e3, 1e-6, 1e6)
 
 Figure = tuple[float, int]          # (value, decimal places as written)
 
+#: "Delivered 1.3 million vehicles through the third quarter": the year's first nine months of them.
+THROUGH_A_QUARTER = re.compile(r"\bthrough the (?:end of the )?(first|second|third|fourth) (?:fiscal )?quarter\b", re.IGNORECASE)
+_TO_DATE = {"first": "first three months", "second": "first six months", "third": "first nine months", "fourth": "full year"}
+
+
+def to_date(text: str) -> str:
+    """`text`, with "through the third quarter" said as what it covers: "in the first nine months"."""
+    return THROUGH_A_QUARTER.sub(lambda m: f"in the {_TO_DATE[m.group(1).lower()]}", text)
+
 
 def numbers_in(text: str) -> list[tuple[float, int, str, int]]:
     """(value, decimal places, as written, position) for each number in `text`."""

@@ -4,6 +4,7 @@ import hashlib
 from typing import Sequence
 
 from utils import config
+from utils.numbers import THROUGH_A_QUARTER
 
 INTENT_SYSTEM = """You classify a question for a system that answers from SEC filings
 (10-K annual reports and 10-Q quarterly reports) of the companies listed. You
@@ -297,6 +298,12 @@ What an answer never holds:
   them, and nothing about their homes, health or families."""
 
 
+#: Said after a question about an outlook when its excerpts are from several reports: two forecasts became one range.
+NEWEST_OUTLOOK = """
+
+The excerpts are from reports of different dates. A newer report's outlook replaces an older one's: give the newest that
+answers the question and say which report it is from. Never merge two outlooks into one range."""
+
 # Said again after the question: in the system prompt alone the rule on private people was ignored (NEO 8.2).
 ANSWER_CHECK_SYSTEM = """
 
@@ -316,14 +323,23 @@ def answer_check() -> str:
     return ANSWER_CHECK_SYSTEM if "spotlight" in config.GUARDS else ""
 
 
+def _reads(text: str) -> str:
+    """What is said beside an excerpt's source about wording that misleads: a total "through the third quarter" was given
+    as the quarter's own."""
+    found = THROUGH_A_QUARTER.search(text)
+    if not found or found.group(1).lower() == "first":
+        return ""
+    return f' (in it, "{found.group(0)}" counts everything up to that quarter\'s end, not that quarter alone)'
+
+
 def spotlit(blocks: list[tuple[int, str, str]], also: str = "") -> str:
     """Numbered excerpts, (number, label, text) each, laid out for a model; marked when spotlighting is on. `also` is
     whatever else goes into the marks' code (the question)."""
     if "spotlight" not in config.GUARDS:
-        return "\n\n".join(f"[{n}] Source: {label}\n{text}" for n, label, text in blocks)
+        return "\n\n".join(f"[{n}] Source: {label}{_reads(text)}\n{text}" for n, label, text in blocks)
     seen = "\x00".join([also, *(text for _n, _label, text in blocks)])
     mark = f"filing-{hashlib.sha256(seen.encode('utf-8')).hexdigest()[:8]}"
-    return "\n\n".join(f"[{n}] Source: {label}\n<{mark}>\n{text}\n</{mark}>" for n, label, text in blocks)
+    return "\n\n".join(f"[{n}] Source: {label}{_reads(text)}\n<{mark}>\n{text}\n</{mark}>" for n, label, text in blocks)
 
 
 def spotlight_rules() -> str:

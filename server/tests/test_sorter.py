@@ -198,3 +198,11 @@ def test_a_sorted_answer_is_scored_on_the_passages_it_was_given():
 def test_the_build_sorts_a_wide_pool():
     assert config.TOP_K < config.SORT_POOL <= 60
     assert config.GROQ_STAGES["sort"] == (config.GROQ_MODEL, "low") and config.GROQ_STAGE_TEMPERATURES["sort"] == 0.0
+
+
+def test_an_excerpt_that_totals_through_a_quarter_says_so_beside_its_source():
+    text = "We delivered 1.32 million vehicles through the third quarter."
+    shown = prompts.spotlit([(1, "TSLA 10-Q", text), (2, "TSLA 10-Q", "through the first quarter"), (3, "TSLA 10-Q", "Vehicles.")])
+    first, second, third = (line for line in shown.splitlines() if line.startswith("["))
+    assert "not that quarter alone" in first and second.endswith("TSLA 10-Q") and third.endswith("TSLA 10-Q"), "a first quarter is itself"
+    assert text in shown, "the filing's words are untouched"

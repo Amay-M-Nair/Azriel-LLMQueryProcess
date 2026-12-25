@@ -98,6 +98,7 @@ def test_the_direction_a_claim_gives_its_last_figure(text, direction):
     ("for the first nine months of fiscal 2026", "9M"), ("for the fiscal year ended September 26, 2026", "FY"),
     ("in fiscal 2026", "FY"), ("in the fourth quarter of fiscal 2026", "Q4"),
     ("for the three and nine months ended", None), ("as of June 30, 2026", None),
+    ("delivered 1.32 million vehicles through the third quarter", "9M"), ("through the second fiscal quarter", "6M"),
 ])
 def test_the_period_words_name(text, period):
     assert nc.period_of_text(text) == period
@@ -205,6 +206,12 @@ def test_the_calculators_result_counts_only_with_its_inputs_cited():
 
 
 SALES = table([["(In millions)", "2026", "2025"]], [("iPhone", ["$254,098", "$209,586"])], "(In millions)")
+
+
+def test_a_total_through_a_quarter_is_not_that_quarters():
+    text = "In 2026, we delivered approximately 1.32 million consumer vehicles through the third quarter."
+    assert status("Tesla delivered 1.32 million vehicles in the third quarter of 2026.", [1], [excerpt(1, text=text)]) == [nc.WRONG_COLUMN]
+    assert status("Tesla delivered 1.32 million vehicles in the first nine months of 2026.", [1], [excerpt(1, text=text)]) == [nc.FOUND]
 
 
 def test_a_change_between_two_cells_of_one_period_in_a_row_the_claim_names_is_derived():

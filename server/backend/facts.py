@@ -15,9 +15,11 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
+from backend.filters import dates_in
 from ingestion.chunker import Chunk
 from ingestion.facts import concept_words
 from utils import config
+from utils.numbers import to_date
 
 #: Question words, period words and company names: they say nothing about which fact.
 STOP = {
@@ -55,9 +57,12 @@ def tokens(text: str, camel: bool = False) -> set[str]:
 def wants_durations(question: str, periods: list[str | None]) -> set[str]:
     """The period lengths a question is about: "nine months" 9M, a quarter 3M, a year FY. A fourth quarter is the year
     less the nine months, so it wants both."""
-    t = question.lower()
-    found = set()
-    if re.search(r"nine months|year[- ]to[- ]date|first nine", t):
+    t = to_date(question).lower()
+    # "January through September 2026". A fourth quarter's own three months are not filed.
+    found = {given.length for given in dates_in(question)[0] if given.length} - ({"3M"} if "Q4" in periods else set())
+    if "YTD" in found or re.search(r"year[- ]to[- ]date|\bytd\b|\bso far\b", t):
+        found = found - {"YTD"} | {{"Q1": "3M", "Q2": "6M", "FY": "FY"}.get(period, "9M") for period in periods or [None]}
+    if re.search(r"nine months|first nine", t):
         found.add("9M")
     if re.search(r"six months|first half|first six", t):
         found.add("6M")
