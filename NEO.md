@@ -230,6 +230,29 @@ Last checked against ROADMAP.md: 2026-12-08 (Phases 5–9 reviewed, see *Review 
 
 ## Decisions within the roadmap
 
+### RRF or the blend, measured again (2026-12-25, owner: "should I delve into this thing or leave it as it is")
+- **Status:** measured, nothing changed. **Recommended: leave the blend, at 0.35.**
+- **Why it was worth asking again:** 4.5's two runs were a tie (2026-12-07), but they came before bge-small, HyDE, the sorter and the nine companies, and the weight had never been tuned. Today the blend only picks the 60 passages the sorter reads; the sorter orders them.
+- **How:** retrieval only, no model called, no credit spent. Both scores of every search behind 227 questions were read once from Neon, then fused each way offline: the golden 89 and the added 42 with their saved queries, hypothetical passages, sub-questions and filters, and the 96 questions on newer filings, each in its own filing. For 130 of the 131 golden questions the rebuilt pool holds every passage the saved answer was given.
+
+| Evidence among the 60 passages | Golden 89 | Added 42 | Newer filings 96 | All 227 |
+|---|---|---|---|---|
+| **Blend at 0.35 (the build)** | 0.887 | 0.839 | 0.927 | 0.895 |
+| RRF (k = 60) | 0.898 | 0.839 | 0.927 | 0.899 (+0.004 [0.000, +0.013]) |
+| Blend at 0.2 | 0.904 | 0.839 | 0.917 | 0.897 (+0.002 [-0.015, +0.020]) |
+| Blend at 0.5 | 0.867 | 0.810 | 0.938 | 0.886 (-0.009 [-0.023, +0.006]) |
+| Blend at 0.35, company names left out | 0.904 | 0.827 | 0.938 | 0.904 (+0.009 [-0.004, +0.026]) |
+| Blend at 0.1, company names left out | 0.930 | 0.851 | 0.917 | 0.910 (+0.015 [-0.009, +0.040]) |
+
+- **RRF changes one question of 227** (`jnj-employees-fy2025`, already answered right) and loses none. The two pools share 94% of their passages. Before the sorter, RRF's first 20 are a little worse on the golden 89 (0.719 against 0.758, -0.039 [-0.084, -0.006]).
+- **Tuning the weight does not carry over.** The best of 21 settings on the golden 89 (0.1, names left out) gains nothing on the other 138 (-0.004 [-0.033, +0.025]). Low weights suit the golden set and high ones the newer filings; 0.35 sits between.
+- **Correction: leaving out company names is withdrawn.** "What the bigger index changes", below, ran only each question's own search and left out the split route's sub-questions. With them, 87 old questions have 0.896 of their evidence with 6 companies, 0.884 with 15 (-0.011 [-0.034, 0.000]) and 0.902 with 15 and the names left out; on the added 42 leaving them out loses a little. A tie, not a gain.
+- **What still costs answers is mostly not the ranking.** No setting brings in the evidence for the two wrong and the three missed answers:
+  - **The wrong filing was searched, for two of the three missed.** `meta-capex-outlook-2026` searched every filing and `meta-daily-people-q3-2025` only the 10-K. In the right filing the passage comes first for both. With Tesla's "through the third quarter" (Open, below), three known mistakes come from reading the period. **Proposed, not built:** a month names the quarter that ends in it, "through the third quarter" is nine months, and a year no filing covers keeps the company's newest filings.
+  - Boeing's deliveries and STELARA's sales are not in the first 160 either; their passages say little about what they hold. JPMorgan's fourth quarter had the right fact first, and the wrong column was read.
+- **A wider pool does find more** (80 passages: 0.925, 100: 0.944), for about $0.0015 more a question at 100. Not proposed: correctness is 0.690 where all the evidence is in the 60 (110 questions) and 0.578 where some is missing (21), so finding all of it would add about 0.02 at most, less than a run can show.
+- Scripts and both scores of every search: `data/fusion/`.
+
 ### Before 9.4: nine more companies (2026-12-25, owner: "add these 9 with same number of years as the prev 6. Then do an eval run on the old questions , then a new eval run with new + old questions. Then push it if it doesnt significantly reduce the project metrics")
 - **Status:** loaded, scored and pushed on the owner's terms: no final score drops clearly, and asked side by side the old and the new build do equally well.
 - **Loaded:** 132 filings (108 pinned, 24 filed since): 42,976 passages, 10,906 table chunks, 7,469 tables and 150,893 XBRL facts. The index now holds 216 filings. No company needed a rule of its own.
@@ -302,7 +325,7 @@ A search is filtered to the filings asked about, so the new passages never compe
 | 6, the company's name left out of the keyword half | 0.902 | 0.779 | 0.396 |
 | **15, the company's name left out** | **0.902 (+0.025 [+0.002, +0.056])** | 0.785 | 0.391 |
 
-- With the name left out, the index can grow without moving this. Four questions gain evidence over row 59 and none loses any. **Proposed, not built:** it changes how passages are found, so it needs the owner's yes and a scored run.
+- With the name left out, the index can grow without moving this. Four questions gain evidence over row 59 and none loses any. **Withdrawn the same day:** this table leaves out the split route's own searches, and with them it is a tie ("RRF or the blend, measured again", above).
 
 **Free limits, measured or worked out at 50 questions a day**
 
